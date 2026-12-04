@@ -140,7 +140,8 @@ interface CorporateViewProps {
     corpId: string,
     amount: number,
     accountCode: string,
-    paymentSplits?: PaymentSplit[]
+    paymentSplits?: PaymentSplit[],
+    targetInvoiceId?: string
   ) => void;
   onAddCorporateRewash?: (params: {
     corporateId: string;
@@ -268,6 +269,7 @@ export function CorporateView({
   const defaultCorpMoneyCode =
     moneyAccounts.find((a) => a.channel === 'Bank')?.code || moneyAccounts[0]?.code || '1020';
   const [corpInvErr, setCorpInvErr] = useState('');
+  const [targetPayInvoiceId, setTargetPayInvoiceId] = useState('');
   const [paySplits, setPaySplits] = useState<PaymentSplit[]>(() => [
     {
       accountCode: defaultCorpMoneyCode,
@@ -1677,8 +1679,10 @@ export function CorporateView({
                             activeCorp.id,
                             totalAmt,
                             valid[0].accountCode,
-                            valid
+                            valid,
+                            targetPayInvoiceId.trim() || undefined
                           );
+                          setTargetPayInvoiceId('');
                           setPaySplits([
                             {
                               accountCode: defaultCorpMoneyCode,
@@ -1687,8 +1691,35 @@ export function CorporateView({
                             },
                           ]);
                         }}
-                        className="flex flex-col sm:flex-row sm:items-end gap-2 w-full lg:w-auto lg:min-w-[350px]"
+                        className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto lg:min-w-[460px]"
                       >
+                        <div className="sm:w-52">
+                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            Invoice # (Optional)
+                          </label>
+                          <input
+                            type="text"
+                            list={`corp-pay-inv-${activeCorp.id}`}
+                            value={targetPayInvoiceId}
+                            onChange={(e) => setTargetPayInvoiceId(e.target.value)}
+                            placeholder="Auto: Oldest Unpaid"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                          />
+                          <datalist id={`corp-pay-inv-${activeCorp.id}`}>
+                            {[...corpInvoices]
+                              .filter((inv) => inv.dueAmount > 0)
+                              .sort(
+                                (a, b) =>
+                                  new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime()
+                              )
+                              .map((inv) => (
+                                <option
+                                  key={inv.id}
+                                  value={inv.id}
+                                >{`${inv.id} · Due ${formatMoney(inv.dueAmount, sym)} (${new Date(inv.issuedAt).toLocaleDateString()})`}</option>
+                              ))}
+                          </datalist>
+                        </div>
                         <div className="flex-1">
                           <SplitPaymentInput
                             accounts={state.accounts}
@@ -1720,7 +1751,7 @@ export function CorporateView({
                     ) : (
                       <div className="divide-y divide-slate-200/60">
                         {corpInvoices.map((inv) => (
-                          <div key={inv.id} className="py-3 flex items-center justify-between text-xs">
+                          <div key={inv.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div>
                               <p className="font-mono font-semibold text-slate-900">
                                 {inv.id} · <span className="font-sans text-[#0071E3]">{inv.billingBasis}</span>
@@ -1729,11 +1760,34 @@ export function CorporateView({
                                 {inv.periodCovered} · Issued {new Date(inv.issuedAt).toLocaleDateString()}
                               </p>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2.5">
                               <div className="text-right font-mono tabular-nums">
                                 <p className="font-semibold text-slate-900">{formatMoney(inv.grandTotal, sym)}</p>
-                                <p className="text-slate-500">Due {formatMoney(inv.dueAmount, sym)}</p>
+                                <p className={inv.dueAmount > 0 ? 'text-amber-700 font-medium' : 'text-emerald-700'}>
+                                  {inv.dueAmount > 0 ? `Due ${formatMoney(inv.dueAmount, sym)}` : 'Paid'}
+                                </p>
                               </div>
+                              {inv.dueAmount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTargetPayInvoiceId(inv.id);
+                                    setPaySplits([
+                                      {
+                                        accountCode: defaultCorpMoneyCode,
+                                        accountName:
+                                          moneyAccounts.find((a) => a.code === defaultCorpMoneyCode)?.name,
+                                        amount: inv.dueAmount,
+                                      },
+                                    ]);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+                                  title={`Select ${inv.id} for payment`}
+                                >
+                                  <Wallet className="w-3.5 h-3.5" />
+                                  Pay
+                                </button>
+                              )}
                               <button
                                 onClick={() => onOpenInvoice(inv.id)}
                                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"

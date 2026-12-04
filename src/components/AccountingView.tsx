@@ -22,6 +22,7 @@ import {
 import {
   calculateCashOutFee,
   computeFinancialStatements,
+  computePeriodProfitAndLoss,
   dateInputToIso,
   formatMoney,
   generateNextMoneyAccountCode,
@@ -156,6 +157,44 @@ export function AccountingView({
   const statements = computeFinancialStatements(state.accounts);
   const [subTab, setSubTab] = useState<'statements' | 'journals' | 'drawCashIn' | 'coa'>(
     initialSubTab || 'statements'
+  );
+  const [pnlPreset, setPnlPreset] = useState<'Weekly' | 'Monthly' | 'Custom' | 'All'>('All');
+  const [pnlFromDate, setPnlFromDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return toDateInputValue(d.toISOString());
+  });
+  const [pnlToDate, setPnlToDate] = useState(() => toDateInputValue());
+
+  const applyPnlPreset = (preset: 'Weekly' | 'Monthly' | 'Custom' | 'All') => {
+    setPnlPreset(preset);
+    const now = new Date();
+    const today = toDateInputValue(now.toISOString());
+    if (preset === 'Weekly') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 7);
+      setPnlFromDate(toDateInputValue(start.toISOString()));
+      setPnlToDate(today);
+    } else if (preset === 'Monthly') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 30);
+      setPnlFromDate(toDateInputValue(start.toISOString()));
+      setPnlToDate(today);
+    }
+  };
+
+  const periodPnl = useMemo(
+    () =>
+      computePeriodProfitAndLoss({
+        accounts: state.accounts,
+        journalEntries: state.journalEntries,
+        orders: state.orders,
+        invoices: state.invoices,
+        fromDate: pnlFromDate,
+        toDate: pnlToDate,
+        includeAllDates: pnlPreset === 'All',
+      }),
+    [state.accounts, state.journalEntries, state.orders, state.invoices, pnlFromDate, pnlToDate, pnlPreset]
   );
 
   useEffect(() => {
@@ -369,63 +408,129 @@ export function AccountingView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Profit & Loss Statement */}
             <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <div className="pb-3 border-b border-slate-200/70">
-                <h2 className="text-base font-semibold text-slate-900">
-                  Profit &amp; Loss Statement (Accrual)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Owner Draw &amp; Loan inflows are strictly excluded from Operating P&amp;L
-                </p>
+              <div className="pb-3 border-b border-slate-200/70 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900">
+                      Profit &amp; Loss Statement (Accrual)
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Discounts, Owner Draw &amp; Loans are strictly excluded from Net Revenue
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 text-[11px]">
+                    {(['Weekly', 'Monthly', 'Custom', 'All'] as const).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => applyPnlPreset(preset)}
+                        className={`px-2.5 py-1 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                          pnlPreset === preset
+                            ? 'bg-[#0071E3] text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {preset === 'All' ? 'All Time' : preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {pnlPreset !== 'All' && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-slate-500">From</span>
+                    <input
+                      type="date"
+                      value={pnlFromDate}
+                      onChange={(e) => {
+                        setPnlPreset('Custom');
+                        setPnlFromDate(e.target.value);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-xs"
+                    />
+                    <span className="text-slate-500">To</span>
+                    <input
+                      type="date"
+                      value={pnlToDate}
+                      onChange={(e) => {
+                        setPnlPreset('Custom');
+                        setPnlToDate(e.target.value);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono text-xs"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Gross -> Discount -> Net Sales Transparency Box */}
+              <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3 space-y-1.5 text-xs tabular-nums">
+                <div className="flex justify-between text-slate-600">
+                  <span>Gross Billed Charges (Before Discounts)</span>
+                  <span className="font-mono">{formatMoney(periodPnl.grossBilled, sym)}</span>
+                </div>
+                <div className="flex justify-between text-amber-700">
+                  <span>Less: Discounts Allowed (Excluded from Revenue)</span>
+                  <span className="font-mono">-{formatMoney(periodPnl.totalDiscountsAllowed, sym)}</span>
+                </div>
+                <div className="flex justify-between pt-1 border-t border-slate-200 font-semibold text-slate-900">
+                  <span>Net Billable Sales (Gross − Discounts)</span>
+                  <span className="font-mono text-[#0071E3]">
+                    {formatMoney(periodPnl.netSalesBilled, sym)}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-2 text-xs">
-                <p className="font-semibold text-slate-500">Operating Revenue</p>
-                {statements.revenues.map((a) => (
+                <p className="font-semibold text-slate-500">Net Operating Revenue (Ledger)</p>
+                {periodPnl.revenueAccounts.map((a) => (
                   <div key={a.code} className="flex justify-between">
                     <span className="text-slate-700">
                       {a.code} · {a.name}
                     </span>
                     <span className="font-mono tabular-nums text-slate-900">
-                      {formatMoney(a.balance, sym)}
+                      {formatMoney(a.amount, sym)}
                     </span>
                   </div>
                 ))}
                 <div className="flex justify-between pt-2 border-t border-slate-200/70 font-semibold text-slate-900">
-                  <span>Total Revenue</span>
+                  <span>Total Net Operating Revenue</span>
                   <span className="font-mono tabular-nums">
-                    {formatMoney(statements.totalRevenue, sym)}
+                    {formatMoney(periodPnl.totalRevenue, sym)}
                   </span>
                 </div>
               </div>
 
               <div className="space-y-2 text-xs pt-2">
                 <p className="font-semibold text-slate-500">Operating Expenses</p>
-                {statements.expenses.map((a) => (
+                {periodPnl.expenseAccounts.map((a) => (
                   <div key={a.code} className="flex justify-between">
                     <span className="text-slate-700">
                       {a.code} · {a.name}
                     </span>
                     <span className="font-mono tabular-nums text-slate-900">
-                      {formatMoney(a.balance, sym)}
+                      {formatMoney(a.amount, sym)}
                     </span>
                   </div>
                 ))}
                 <div className="flex justify-between pt-2 border-t border-slate-200/70 font-semibold text-slate-900">
                   <span>Total Operating Expenses</span>
                   <span className="font-mono tabular-nums">
-                    {formatMoney(statements.totalExpense, sym)}
+                    {formatMoney(periodPnl.totalExpense, sym)}
                   </span>
                 </div>
               </div>
 
               <div className="pt-3 border-t border-slate-300 flex justify-between items-center text-sm font-semibold">
-                <span className="text-slate-900">Net Operating Profit</span>
+                <span className="text-slate-900">
+                  Net Operating {periodPnl.netProfit >= 0 ? 'Profit' : 'Loss'} (
+                  {pnlPreset === 'All' ? 'All Time' : `${pnlFromDate} → ${pnlToDate}`})
+                </span>
                 <span
                   className={`font-mono tabular-nums ${
-                    statements.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+                    periodPnl.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
                   }`}
                 >
-                  {formatMoney(statements.netProfit, sym)}
+                  {formatMoney(periodPnl.netProfit, sym)}
                 </span>
               </div>
             </div>

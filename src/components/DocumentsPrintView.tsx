@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  QrCode,
   Share2,
   SlidersHorizontal,
   Tag,
@@ -23,6 +24,7 @@ import {
 } from '../utils/accounting';
 import { exportInvoiceAsImage, shareInvoiceImage } from '../utils/invoiceImageExport';
 import { exportInvoiceToA4Pdf } from '../utils/pdfExport';
+import { buildOrderQrPayload } from '../utils/qrOrderLookup';
 import {
   DEFAULT_ID_FORMATS,
   generateNextSmartId,
@@ -40,6 +42,7 @@ interface DocumentsPrintViewProps {
   initialId?: string;
   canEditIssuedIds?: boolean;
   onRecordPrint: (kind: 'Invoice' | 'Token', id: string) => void;
+  onOpenQrScanner?: () => void;
   onRenameInvoiceId?: (oldId: string, newId: string) => boolean;
   onOwnerCreateCustomInvoice?: (params: {
     isCorporate: boolean;
@@ -86,6 +89,7 @@ export function DocumentsPrintView({
   initialId,
   canEditIssuedIds = false,
   onRecordPrint,
+  onOpenQrScanner,
   onRenameInvoiceId,
   onOwnerCreateCustomInvoice,
   onOwnerCustomizeInvoice,
@@ -168,8 +172,13 @@ export function DocumentsPrintView({
   const handleExportPdf = async () => {
     if (!invoice) return;
     setExportingPdf(true);
+    setExportStatusMsg('');
     try {
-      await exportInvoiceToA4Pdf(invoice, state.settings);
+      const res = await exportInvoiceToA4Pdf(invoice, state.settings);
+      const kb = Math.max(1, Math.round(res.bytes / 1024));
+      setExportStatusMsg(`Saved ${res.fileName} (${kb} KB)`);
+    } catch (err) {
+      setExportStatusMsg(err instanceof Error ? err.message : 'PDF export failed');
     } finally {
       setExportingPdf(false);
     }
@@ -221,25 +230,37 @@ export function DocumentsPrintView({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
-          <button
-            onClick={() => setDocTab('invoice')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              docTab === 'invoice' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            A4 Customer Invoice
-          </button>
-          <button
-            onClick={() => setDocTab('token')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              docTab === 'token' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            <Tag className="w-3.5 h-3.5" />
-            Small Token &amp; Work Slip
-          </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenQrScanner && (
+            <button
+              type="button"
+              onClick={onOpenQrScanner}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl btn-secondary whitespace-nowrap shrink-0"
+            >
+              <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
+              Scan QR
+            </button>
+          )}
+          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+            <button
+              onClick={() => setDocTab('invoice')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                docTab === 'invoice' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              A4 Customer Invoice
+            </button>
+            <button
+              onClick={() => setDocTab('token')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                docTab === 'token' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              <Tag className="w-3.5 h-3.5" />
+              Thermal Token &amp; Mini-Invoice
+            </button>
+          </div>
         </div>
       </div>
 
@@ -540,163 +561,331 @@ export function DocumentsPrintView({
         </div>
       )}
 
-      {docTab === 'token' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="no-print lg:col-span-5 liquid-glass rounded-2xl p-6 space-y-4">
-            <h2 className="text-base font-semibold text-slate-900">Token &amp; Work Slip Profile</h2>
+      {docTab === 'token' && (() => {
+        const tokenInvoice = order
+          ? (order.invoiceId
+              ? state.invoices.find((inv) => inv.id === order.invoiceId)
+              : undefined) || state.invoices.find((inv) => inv.orderId === order.id)
+          : undefined;
+        const tokenCustomer = order
+          ? state.customers.find((c) => c.id === order.customerId)
+          : undefined;
+        const orderLinesGross = order
+          ? order.lines.reduce((s, l) => s + Number(l.quantityOrdered) * Number(l.unitPrice), 0)
+          : 0;
+        const orderTotalDisc = order
+          ? Math.max(
+              0,
+              Number(tokenInvoice?.discountTotal ?? 0) ||
+                Number(order.orderDiscount ?? 0) +
+                  order.lines.reduce((s, l) => s + (Number(l.discount) || 0), 0)
+            )
+          : 0;
+        const orderNetTotal = Number((tokenInvoice?.grandTotal ?? order?.totalAmount ?? 0).toFixed(2));
+        const orderPaid = Number((tokenInvoice?.paidAmount ?? order?.paidAmount ?? 0).toFixed(2));
+        const orderDue = Number(Math.max(0, orderNetTotal - orderPaid).toFixed(2));
+        const hasReturned = order?.exceptions?.some((e) => e.type === 'Returned') ?? false;
+        const tokenQrPayload = order ? buildOrderQrPayload(order.id) : '';
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Order</label>
-              <select
-                value={order?.id || ''}
-                onChange={(e) => setSelectedOrderId(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
-              >
-                {state.orders.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.id} — {o.customerName} ({o.stage})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Width (mm)</label>
-                <input
-                  type="number"
-                  min={40}
-                  max={110}
-                  value={tokenWidthMm}
-                  onChange={(e) => setTokenWidthMm(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
-                />
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="no-print lg:col-span-5 liquid-glass rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Thermal Token &amp; Mini-Invoice
+                </h2>
+                <span className="text-[11px] font-mono text-slate-500">{tokenWidthMm}mm</span>
               </div>
+
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Height (mm)</label>
-                <input
-                  type="number"
-                  min={35}
-                  max={140}
-                  value={tokenHeightMm}
-                  onChange={(e) => setTokenHeightMm(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
-                />
+                <label className="block text-xs font-medium text-slate-700 mb-1">Order</label>
+                <select
+                  value={order?.id || ''}
+                  onChange={(e) => setSelectedOrderId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                >
+                  {state.orders.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.id} — {o.customerName} ({o.stage})
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Thermal Paper Size
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTokenWidthMm(58)}
+                    className={`px-2.5 py-2 text-xs font-medium rounded-xl border transition-colors ${
+                      tokenWidthMm === 58
+                        ? 'bg-[#0071E3] text-white border-[#0071E3]'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-[#0071E3]'
+                    }`}
+                  >
+                    58mm Roll
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTokenWidthMm(80)}
+                    className={`px-2.5 py-2 text-xs font-medium rounded-xl border transition-colors ${
+                      tokenWidthMm === 80
+                        ? 'bg-[#0071E3] text-white border-[#0071E3]'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-[#0071E3]'
+                    }`}
+                  >
+                    80mm Roll
+                  </button>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min={48}
+                      max={110}
+                      value={tokenWidthMm}
+                      onChange={(e) => setTokenWidthMm(Math.max(48, Math.min(110, Number(e.target.value) || 58)))}
+                      title="Custom thermal width (mm)"
+                      className="w-full px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Min Height (mm)</label>
+                  <input
+                    type="number"
+                    min={40}
+                    max={220}
+                    value={tokenHeightMm}
+                    onChange={(e) => setTokenHeightMm(Number(e.target.value))}
+                    className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Header Text</label>
+                  <input
+                    value={customHeader}
+                    onChange={(e) => setCustomHeader(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2 text-xs text-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={showQr} onChange={(e) => setShowQr(e.target.checked)} />
+                  Include Live Status QR Code
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showCustomerId}
+                    onChange={(e) => setShowCustomerId(e.target.checked)}
+                  />
+                  Show Customer ID &amp; Phone
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showDates}
+                    onChange={(e) => setShowDates(e.target.checked)}
+                  />
+                  Show Receive &amp; Expected Delivery Dates
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showSummary}
+                    onChange={(e) => setShowSummary(e.target.checked)}
+                  />
+                  Show Itemized Mini-Invoice &amp; Totals
+                </label>
+              </div>
+
+              {order && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('Token', order.id)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl btn-primary"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    Print Thermal Token
+                  </button>
+                  {onOpenQrScanner && (
+                    <button
+                      type="button"
+                      onClick={onOpenQrScanner}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl btn-secondary"
+                    >
+                      <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
+                      Test Scanner
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Header Text</label>
-              <input
-                value={customHeader}
-                onChange={(e) => setCustomHeader(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
-              />
-            </div>
-
-            <div className="space-y-2 text-xs text-slate-700">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={showQr} onChange={(e) => setShowQr(e.target.checked)} />
-                Include Scannable QR Code
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showCustomerId}
-                  onChange={(e) => setShowCustomerId(e.target.checked)}
-                />
-                Show Customer ID
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showDates}
-                  onChange={(e) => setShowDates(e.target.checked)}
-                />
-                Show Receiving &amp; Expected Delivery Dates
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showSummary}
-                  onChange={(e) => setShowSummary(e.target.checked)}
-                />
-                Show Item Summary
-              </label>
-            </div>
-
-            {order && (
-              <button
-                onClick={() => handlePrint('Token', order.id)}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl btn-primary"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print Compact Token
-              </button>
-            )}
-          </div>
-
-          <div className="lg:col-span-7 flex items-center justify-center p-6 liquid-glass rounded-2xl">
-            {order ? (
-              <div
-                className="print-only-container bg-white border border-slate-300 rounded-lg p-3 text-slate-900 shadow-sm flex flex-col justify-between"
-                style={{
-                  width: `${Math.max(220, tokenWidthMm * 4.2)}px`,
-                  minHeight: `${Math.max(170, tokenHeightMm * 4.2)}px`,
-                }}
-              >
-                <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-900">
+            <div className="lg:col-span-7 flex items-center justify-center p-6 liquid-glass rounded-2xl overflow-x-auto">
+              {order ? (
+                <div
+                  className="print-only-container thermal-token-sheet bg-white border border-slate-300 rounded-md p-3.5 text-black font-mono shadow-sm flex flex-col gap-2.5"
+                  style={{
+                    width: `${Math.max(230, Math.round(tokenWidthMm * 4.4))}px`,
+                    minHeight: `${Math.max(180, Math.round(tokenHeightMm * 3.8))}px`,
+                  }}
+                >
+                  {/* Thermal Receipt Header */}
+                  <div className="text-center border-b border-dashed border-slate-400 pb-2 space-y-0.5">
+                    <p className="text-sm font-bold uppercase tracking-wide text-black">
                       {customHeader}
                     </p>
-                    <p className="text-sm font-mono font-bold text-[#0071E3]">{order.id}</p>
-                  </div>
-                  {showQr && (
-                    <QrCanvas value={`${order.id}|${order.customerId}|${order.stage}`} size={52} />
-                  )}
-                </div>
-
-                <div className="py-2 space-y-1 text-[11px]">
-                  <p className="font-semibold text-slate-900">
-                    {order.customerName}{' '}
-                    {showCustomerId && (
-                      <span className="font-mono text-slate-500">({order.customerId})</span>
+                    {state.settings.companyAddress && (
+                      <p className="text-[10px] text-slate-700 leading-tight">
+                        {state.settings.companyAddress}
+                      </p>
                     )}
-                  </p>
-                  {showDates && (
-                    <p className="text-slate-600 font-mono text-[10px]">
-                      In: {new Date(order.createdAt).toLocaleDateString()} · Due:{' '}
-                      {new Date(order.expectedDeliveryAt).toLocaleString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                    {state.settings.companyPhone && (
+                      <p className="text-[10px] text-slate-700">{state.settings.companyPhone}</p>
+                    )}
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-800 pt-1">
+                      Customer Token &amp; Mini Invoice
                     </p>
-                  )}
-                  {showSummary && (
-                    <div className="pt-1 border-t border-dashed border-slate-200 space-y-0.5">
-                      {order.lines.map((l) => (
-                        <p key={l.id} className="text-[10px] text-slate-800">
-                          {l.quantityOrdered}x {l.productName} ({l.serviceName})
+                  </div>
+
+                  {/* Token IDs & Live Stage */}
+                  <div className="text-[11px] space-y-1 border-b border-dashed border-slate-400 pb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-600">Order:</span>
+                      <span className="font-bold text-xs text-black">{order.id}</span>
+                    </div>
+                    {(tokenInvoice?.id || order.invoiceId) && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-600">Invoice:</span>
+                        <span className="font-semibold text-black">
+                          {tokenInvoice?.id || order.invoiceId}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-600">Stage:</span>
+                      <span className="px-1.5 py-0.5 rounded-sm bg-slate-900 text-white text-[10px] font-bold uppercase">
+                        {hasReturned ? `${order.stage} · RETURNED` : order.stage}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Customer & Dates */}
+                  <div className="text-[11px] space-y-0.5 border-b border-dashed border-slate-400 pb-2">
+                    <p className="font-bold text-black">{order.customerName}</p>
+                    {showCustomerId && (
+                      <p className="text-[10px] text-slate-700">
+                        ID: {order.customerId}
+                        {(tokenInvoice?.customerPhone || tokenCustomer?.phone) &&
+                          ` · ${tokenInvoice?.customerPhone || tokenCustomer?.phone}`}
+                      </p>
+                    )}
+                    {showDates && (
+                      <div className="text-[10px] text-slate-700 pt-0.5 space-y-0.5">
+                        <p>In: {new Date(order.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                        <p className="font-semibold text-black">
+                          Due: {new Date(order.expectedDeliveryAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                         </p>
-                      ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Itemized Mini-Invoice */}
+                  {showSummary && (
+                    <div className="space-y-1.5 border-b border-dashed border-slate-400 pb-2">
+                      <div className="grid grid-cols-12 text-[10px] font-bold uppercase text-slate-700 border-b border-slate-300 pb-1">
+                        <span className="col-span-6">Item</span>
+                        <span className="col-span-2 text-right">Qty</span>
+                        <span className="col-span-4 text-right">Amt</span>
+                      </div>
+                      <div className="space-y-1">
+                        {order.lines.map((l) => {
+                          const calc = computeLineNetAmount(
+                            l.quantityOrdered,
+                            l.unitPrice,
+                            l.discount
+                          );
+                          return (
+                            <div key={l.id} className="grid grid-cols-12 text-[10px] items-start">
+                              <span className="col-span-6 pr-1 leading-tight text-black">
+                                {l.productName}
+                                <span className="block text-[9px] text-slate-600">
+                                  {l.serviceName}
+                                </span>
+                              </span>
+                              <span className="col-span-2 text-right tabular-nums">
+                                {l.quantityOrdered}
+                              </span>
+                              <span className="col-span-4 text-right tabular-nums font-semibold">
+                                {formatMoney(calc.net, sym)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-1.5 border-t border-slate-300 space-y-0.5 text-[11px] tabular-nums">
+                        <div className="flex justify-between">
+                          <span className="text-slate-700">Subtotal:</span>
+                          <span>{formatMoney(orderLinesGross, sym)}</span>
+                        </div>
+                        {orderTotalDisc > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-700">Discount:</span>
+                            <span>-{formatMoney(orderTotalDisc, sym)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between font-bold text-xs border-t border-slate-400 pt-1">
+                          <span>TOTAL:</span>
+                          <span>{formatMoney(orderNetTotal, sym)}</span>
+                        </div>
+                        <div className="flex justify-between text-[10px]">
+                          <span>Paid:</span>
+                          <span>{formatMoney(orderPaid, sym)}</span>
+                        </div>
+                        <div className="flex justify-between font-bold text-[11px]">
+                          <span>Due:</span>
+                          <span>{formatMoney(orderDue, sym)}</span>
+                        </div>
+                      </div>
                     </div>
                   )}
-                </div>
 
-                <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
-                  <span>{order.deliveryOptionName}</span>
-                  <span>{state.settings.tokenCustomFooter}</span>
+                  {/* Footer + Live QR Code */}
+                  <div className="pt-1 flex flex-col items-center text-center gap-1.5">
+                    {showQr && tokenQrPayload && (
+                      <div className="flex flex-col items-center gap-1 pt-0.5">
+                        <QrCanvas
+                          value={tokenQrPayload}
+                          size={tokenWidthMm <= 62 ? 88 : 104}
+                        />
+                        <p className="text-[9px] font-bold uppercase tracking-wider text-slate-800">
+                          Scan for Live Status · {order.id}
+                        </p>
+                      </div>
+                    )}
+                    <div className="w-full flex items-center justify-between text-[9px] text-slate-600 pt-1 border-t border-dashed border-slate-300">
+                      <span>{order.deliveryOptionName}</span>
+                      <span>{state.settings.tokenCustomFooter}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">Select an order to preview token.</p>
-            )}
+              ) : (
+                <p className="text-xs text-slate-500">Select an order to preview thermal token.</p>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Full A4 Preview Modal */}
       {previewModalOpen && invoice && (

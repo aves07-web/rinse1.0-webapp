@@ -13,7 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import { CorporateCustomer, ErpState, NavSection } from '../types/erp';
-import { formatMoney, getMoneySourceAccounts } from '../utils/accounting';
+import {
+  computeInvoiceMetrics,
+  computeOrderMetrics,
+  computePeriodProfitAndLoss,
+  extractLocalDateKey,
+  formatMoney,
+  getMoneySourceAccounts,
+  isDateKeyInRange,
+} from '../utils/accounting';
 import { getCorporateBrandColor } from '../utils/migration';
 
 interface AnalyticsViewProps {
@@ -223,15 +231,17 @@ export function AnalyticsView({
     }
   };
 
-  const isInRange = (iso: string) => {
-    const d = iso.slice(0, 10);
-    return d >= fromDate && d <= toDate;
-  };
+  const isInRange = (iso: string) => isDateKeyInRange(iso, fromDate, toDate);
 
   // Strictly exclude Opening Balance / Opening Adjustment records from Sales & Expense analytics
   const operationalOrders = useMemo(
     () => state.orders.filter((o) => !o.isOpening && isInRange(o.createdAt)),
     [state.orders, fromDate, toDate]
+  );
+
+  const operationalInvoices = useMemo(
+    () => state.invoices.filter((inv) => !inv.isOpening && isInRange(inv.issuedAt)),
+    [state.invoices, fromDate, toDate]
   );
 
   const operationalMovements = useMemo(
@@ -242,6 +252,19 @@ export function AnalyticsView({
   const operationalExpenses = useMemo(
     () => state.expenses.filter((e) => !e.isOpening && isInRange(e.date)),
     [state.expenses, fromDate, toDate]
+  );
+
+  const periodPnlSummary = useMemo(
+    () =>
+      computePeriodProfitAndLoss({
+        accounts: state.accounts,
+        journalEntries: state.journalEntries,
+        orders: state.orders,
+        invoices: state.invoices,
+        fromDate,
+        toDate,
+      }),
+    [state.accounts, state.journalEntries, state.orders, state.invoices, fromDate, toDate]
   );
 
   // --- CHART 1: SALES SHARE PIE/DONUT ---
@@ -256,7 +279,14 @@ export function AnalyticsView({
     }> = [];
 
     if (customerScope === 'ALL' || customerScope === 'RETAIL') {
-      const retailTotal = operationalOrders.reduce((s, o) => s + o.totalAmount, 0);
+      const retailFromOrders = operationalOrders.reduce(
+        (s, o) => s + computeOrderMetrics(o).netSales,
+        0
+      );
+      const retailFromCustomInvoices = operationalInvoices
+        .filter((inv) => !inv.isCorporate && !inv.orderId)
+        .reduce((s, inv) => s + computeInvoiceMetrics(inv).netSales, 0);
+      const retailTotal = retailFromOrders + retailFromCustomInvoices;
       if (retailTotal > 0) {
         slices.push({
           key: 'RETAIL',
@@ -272,20 +302,31 @@ export function AnalyticsView({
       if (customerScope !== 'ALL' && customerScope !== corp.id) return;
       const corpColor = getCorporateBrandColor(idx, corp.brandColor);
       const discFactor = 1 - (corp.discountPct || 0) / 100;
-      const corpTotal = operationalMovements
+
+      // Issued corporate invoices use exact netSales (Gross - Line Discounts - Custom/Invoice Discount)
+      const billedNet = operationalInvoices
+        .filter((inv) => inv.isCorporate && (inv.corporateId === corp.id || inv.customerId === corp.id))
+        .reduce((sum, inv) => sum + computeInvoiceMetrics(inv).netSales, 0);
+
+      // Unbilled eligible movements in range contribute estimated net until invoiced
+      const unbilledNet = operationalMovements
         .filter((m) => {
           if (m.corporateId !== corp.id) return false;
-          return corp.billingBasis === 'Delivered-wise'
-            ? m.event === 'Delivered'
-            : m.event === 'Received';
+          const eligible =
+            corp.billingBasis === 'Delivered-wise'
+              ? m.event === 'Delivered'
+              : m.event === 'Received';
+          return eligible && Math.abs(m.qtyDelta) - m.billedQty > 0;
         })
         .reduce((sum, m) => {
+          const unbilledQty = Math.max(0, Math.abs(m.qtyDelta) - m.billedQty);
           const rate =
             corp.prices.find((p) => p.productId === m.productId && p.serviceId === m.serviceId)
               ?.price ?? m.unitPriceSnapshot;
-          return sum + Math.abs(m.qtyDelta) * rate * discFactor;
+          return sum + unbilledQty * rate * discFactor;
         }, 0);
 
+      const corpTotal = billedNet + unbilledNet;
       if (corpTotal > 0) {
         slices.push({
           key: corp.id,
@@ -299,7 +340,7 @@ export function AnalyticsView({
     });
 
     return slices;
-  }, [operationalOrders, operationalMovements, state.corporateCustomers, customerScope]);
+  }, [operationalOrders, operationalInvoices, operationalMovements, state.corporateCustomers, customerScope]);
 
   const totalSalesShare = useMemo(
     () => salesShareData.reduce((s, d) => s + d.value, 0),
@@ -360,25 +401,49 @@ export function AnalyticsView({
   const drillRecords = useMemo(() => {
     if (!drillSlice) return [];
     if (drillSlice.isRetail) {
-      return operationalOrders.map((o) => ({
-        id: o.id,
-        date: o.createdAt,
-        title: o.customerName,
-        detail: `${o.lines.reduce((s, l) => s + l.quantityOrdered, 0)} pcs · ${o.stage}`,
-        amount: o.totalAmount,
-      }));
+      return [
+        ...operationalOrders.map((o) => ({
+          id: o.id,
+          date: o.createdAt,
+          title: o.customerName,
+          detail: `${o.lines.reduce((s, l) => s + l.quantityOrdered, 0)} pcs · ${o.stage}`,
+          amount: computeOrderMetrics(o).netSales,
+        })),
+        ...operationalInvoices
+          .filter((inv) => !inv.isCorporate && !inv.orderId)
+          .map((inv) => ({
+            id: inv.id,
+            date: inv.issuedAt,
+            title: inv.customerName,
+            detail: `Custom Invoice · ${inv.lines.reduce((s, l) => s + l.quantity, 0)} pcs`,
+            amount: computeInvoiceMetrics(inv).netSales,
+          })),
+      ];
     }
     const corp = drillSlice.corp;
     if (!corp) return [];
     const discFactor = 1 - (corp.discountPct || 0) / 100;
-    return operationalMovements
+    const billedRows = operationalInvoices
+      .filter((inv) => inv.isCorporate && (inv.corporateId === corp.id || inv.customerId === corp.id))
+      .map((inv) => ({
+        id: inv.id,
+        date: inv.issuedAt,
+        title: inv.periodCovered || 'Corporate Invoice',
+        detail: `${inv.lines.reduce((s, l) => s + l.quantity, 0)} pcs · Disc ${formatMoney(
+          computeInvoiceMetrics(inv).totalDiscount,
+          sym
+        )}`,
+        amount: computeInvoiceMetrics(inv).netSales,
+      }));
+    const unbilledRows = operationalMovements
       .filter((m) => {
         if (m.corporateId !== corp.id) return false;
-        return corp.billingBasis === 'Delivered-wise'
-          ? m.event === 'Delivered'
-          : m.event === 'Received';
+        const eligible =
+          corp.billingBasis === 'Delivered-wise' ? m.event === 'Delivered' : m.event === 'Received';
+        return eligible && Math.abs(m.qtyDelta) - m.billedQty > 0;
       })
       .map((m) => {
+        const unbilledQty = Math.max(0, Math.abs(m.qtyDelta) - m.billedQty);
         const rate =
           corp.prices.find((p) => p.productId === m.productId && p.serviceId === m.serviceId)
             ?.price ?? m.unitPriceSnapshot;
@@ -386,11 +451,12 @@ export function AnalyticsView({
           id: m.orderId || m.id,
           date: m.date,
           title: `${m.productName} · ${m.serviceName}`,
-          detail: `${m.event} ${Math.abs(m.qtyDelta)} pcs`,
-          amount: Number((Math.abs(m.qtyDelta) * rate * discFactor).toFixed(2)),
+          detail: `Unbilled ${m.event} ${unbilledQty} pcs`,
+          amount: Number((unbilledQty * rate * discFactor).toFixed(2)),
         };
       });
-  }, [drillSlice, operationalOrders, operationalMovements]);
+    return [...billedRows, ...unbilledRows];
+  }, [drillSlice, operationalOrders, operationalInvoices, operationalMovements, sym]);
 
   // --- CHART 2: EXPENSE CATEGORY PIE ---
   const expensePieData = useMemo(() => {
@@ -863,35 +929,58 @@ export function AnalyticsView({
 
     if (customerScope === 'ALL' || customerScope === 'RETAIL') {
       for (const o of operationalOrders) {
-        orderValues.push(o.totalAmount);
+        const net = computeOrderMetrics(o).netSales;
+        orderValues.push(net);
         const pcs = o.lines.reduce((s, l) => s + l.quantityOrdered, 0);
         itemsPerOrder.push(pcs);
-        const dayKey = o.createdAt.slice(0, 10);
-        dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + o.totalAmount);
+        const dayKey = extractLocalDateKey(o.createdAt);
+        dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + net);
         const hr = new Date(o.createdAt).getHours();
         if (!Number.isNaN(hr) && hr >= 0 && hr < 24) {
           hourCounts[hr] += 1;
           orderHours.push(hr);
         }
       }
+      for (const inv of operationalInvoices) {
+        if (inv.isCorporate || inv.orderId) continue;
+        const net = computeInvoiceMetrics(inv).netSales;
+        orderValues.push(net);
+        const pcs = inv.lines.reduce((s, l) => s + l.quantity, 0);
+        itemsPerOrder.push(pcs);
+        const dayKey = extractLocalDateKey(inv.issuedAt);
+        dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + net);
+      }
     }
 
     if (customerScope === 'ALL' || scopedCorp) {
+      for (const inv of operationalInvoices) {
+        if (!inv.isCorporate) continue;
+        if (scopedCorp && inv.corporateId !== scopedCorp.id && inv.customerId !== scopedCorp.id) {
+          continue;
+        }
+        const net = computeInvoiceMetrics(inv).netSales;
+        orderValues.push(net);
+        const pcs = inv.lines.reduce((s, l) => s + l.quantity, 0);
+        itemsPerOrder.push(pcs);
+        const dayKey = extractLocalDateKey(inv.issuedAt);
+        dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + net);
+      }
+
       for (const m of operationalMovements) {
         if (scopedCorp && m.corporateId !== scopedCorp.id) continue;
         const corp = state.corporateCustomers.find((c) => c.id === m.corporateId);
         if (!corp) continue;
         const eligible =
           corp.billingBasis === 'Delivered-wise' ? m.event === 'Delivered' : m.event === 'Received';
-        if (!eligible) continue;
-        const qty = Math.abs(m.qtyDelta);
+        const unbilledQty = Math.max(0, Math.abs(m.qtyDelta) - m.billedQty);
+        if (!eligible || unbilledQty <= 0) continue;
         const rate =
           corp.prices.find((p) => p.productId === m.productId && p.serviceId === m.serviceId)
             ?.price ?? m.unitPriceSnapshot;
-        const amt = Number((qty * rate * (1 - (corp.discountPct || 0) / 100)).toFixed(2));
+        const amt = Number((unbilledQty * rate * (1 - (corp.discountPct || 0) / 100)).toFixed(2));
         orderValues.push(amt);
-        itemsPerOrder.push(qty);
-        const dayKey = m.date.slice(0, 10);
+        itemsPerOrder.push(unbilledQty);
+        const dayKey = extractLocalDateKey(m.date);
         dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + amt);
         const hr = new Date(m.date).getHours();
         if (!Number.isNaN(hr) && hr >= 0 && hr < 24) {
@@ -981,6 +1070,7 @@ export function AnalyticsView({
     histBinCount,
     histBinStep,
     operationalOrders,
+    operationalInvoices,
     operationalMovements,
     state.corporateCustomers,
     customerScope,
@@ -1174,6 +1264,38 @@ export function AnalyticsView({
               </option>
             ))}
           </select>
+        </div>
+      </div>
+
+      {/* Period Net Sales vs Discounts Strip (Accrual) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+        <div className="liquid-glass rounded-2xl p-4">
+          <p className="text-[11px] font-medium text-slate-500">Gross Charges (Before Discount)</p>
+          <p className="text-lg font-mono font-semibold text-slate-900 mt-1">
+            {formatMoney(periodPnlSummary.grossBilled, sym)}
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-4">
+          <p className="text-[11px] font-medium text-amber-700">Discounts Allowed (Tracked Separately)</p>
+          <p className="text-lg font-mono font-semibold text-amber-700 mt-1">
+            -{formatMoney(periodPnlSummary.totalDiscountsAllowed, sym)}
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-4">
+          <p className="text-[11px] font-medium text-[#0071E3]">Net Sales Revenue (Period)</p>
+          <p className="text-lg font-mono font-semibold text-[#0071E3] mt-1">
+            {formatMoney(periodPnlSummary.totalRevenue || periodPnlSummary.netSalesBilled, sym)}
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-4">
+          <p className="text-[11px] font-medium text-slate-500">Net Operating Profit (Period)</p>
+          <p
+            className={`text-lg font-mono font-semibold mt-1 ${
+              periodPnlSummary.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+            }`}
+          >
+            {formatMoney(periodPnlSummary.netProfit, sym)}
+          </p>
         </div>
       </div>
 

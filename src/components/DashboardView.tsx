@@ -11,7 +11,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { ErpState } from '../types/erp';
-import { computeFinancialStatements, formatMoney, getMoneySourceAccounts } from '../utils/accounting';
+import {
+  computeFinancialStatements,
+  computeInvoiceMetrics,
+  computeOrderMetrics,
+  formatMoney,
+  getMoneySourceAccounts,
+} from '../utils/accounting';
 import { getCorporateBrandColor } from '../utils/migration';
 import { getOrderStageBadgeStyle } from '../utils/theme';
 
@@ -37,7 +43,16 @@ export function DashboardView({
   const notReceivedOrders = state.orders.filter((o) => !o.physicallyReceived);
 
   const operationalOrders = state.orders.filter((o) => !o.isOpening);
-  const totalRetailSales = operationalOrders.reduce((s, o) => s + o.totalAmount, 0);
+  const standaloneOperationalInvoices = state.invoices.filter((inv) => !inv.isOpening && !inv.orderId);
+  const totalNetSales =
+    operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).netSales, 0) +
+    standaloneOperationalInvoices.reduce((s, inv) => s + computeInvoiceMetrics(inv).netSales, 0);
+  const totalDiscountsTracked =
+    operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).totalDiscount, 0) +
+    standaloneOperationalInvoices.reduce(
+      (s, inv) => s + computeInvoiceMetrics(inv).totalDiscount,
+      0
+    );
   const totalCollections = operationalOrders.reduce((s, o) => s + o.paidAmount, 0);
   const totalExpenses = state.expenses
     .filter((e) => !e.isOpening)
@@ -226,17 +241,20 @@ export function DashboardView({
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
               </span>
-              Billing &amp; Alerts
+              Net Sales &amp; Alerts
             </span>
             <ArrowUpRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 transition-colors" />
           </div>
           <p className="text-2xl font-semibold text-slate-900 mt-2.5 tabular-nums font-mono">
-            {formatMoney(totalRetailSales, sym)}
+            {formatMoney(totalNetSales, sym)}
           </p>
-          <p className="text-xs mt-1.5">
+          <p className="text-xs mt-1.5 tabular-nums">
             <span className={lowStockChemicals.length > 0 ? 'text-red-600 font-semibold' : 'text-slate-600'}>
-              {lowStockChemicals.length} low-stock chemical alert(s)
+              {lowStockChemicals.length} low-stock alert(s)
             </span>
+            {totalDiscountsTracked > 0 && (
+              <span className="text-slate-500"> · Disc: {formatMoney(totalDiscountsTracked, sym)}</span>
+            )}
           </p>
         </button>
       </div>

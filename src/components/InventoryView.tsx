@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, FlaskConical, Plus, Trash2, Truck, Wallet } from 'lucide-react';
+import { AlertTriangle, Calendar, FlaskConical, Plus, Trash2, Truck, Wallet } from 'lucide-react';
 import { ChemicalItem, ErpState, StockMovement, Supplier } from '../types/erp';
-import { formatMoney, getMoneySourceAccounts } from '../utils/accounting';
+import {
+  formatMoney,
+  getMoneySourceAccounts,
+  isDateKeyInRange,
+  toDateInputValue,
+} from '../utils/accounting';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 
 interface InventoryViewProps {
@@ -91,6 +96,114 @@ export function InventoryView({
     }
   }, [chemSupId, state.suppliers]);
 
+  const [rangePreset, setRangePreset] = useState<'Today' | '7D' | '30D' | 'Month' | 'Custom' | 'All'>('30D');
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return toDateInputValue(d.toISOString());
+  });
+  const [endDate, setEndDate] = useState(() => toDateInputValue());
+
+  const applyChemRangePreset = (preset: 'Today' | '7D' | '30D' | 'Month' | 'Custom' | 'All') => {
+    setRangePreset(preset);
+    const now = new Date();
+    const today = toDateInputValue(now.toISOString());
+    if (preset === 'Today') {
+      setStartDate(today);
+      setEndDate(today);
+    } else if (preset === '7D') {
+      const s = new Date(now);
+      s.setDate(s.getDate() - 7);
+      setStartDate(toDateInputValue(s.toISOString()));
+      setEndDate(today);
+    } else if (preset === '30D') {
+      const s = new Date(now);
+      s.setDate(s.getDate() - 30);
+      setStartDate(toDateInputValue(s.toISOString()));
+      setEndDate(today);
+    } else if (preset === 'Month') {
+      setStartDate(`${today.slice(0, 7)}-01`);
+      setEndDate(today);
+    }
+  };
+
+  const filteredMovements = useMemo(() => {
+    if (rangePreset === 'All') return state.stockMovements;
+    return state.stockMovements.filter((m) => isDateKeyInRange(m.date, startDate, endDate));
+  }, [state.stockMovements, rangePreset, startDate, endDate]);
+
+  const consumptionByCategory = useMemo(() => {
+    const chemMap = new Map(state.chemicals.map((c) => [c.id, c]));
+    const catMap = new Map<
+      string,
+      {
+        category: string;
+        totalCost: number;
+        movementCount: number;
+        unitTotals: Map<string, number>;
+        items: Map<
+          string,
+          { itemId: string; itemName: string; unit: string; qty: number; cost: number; count: number }
+        >;
+      }
+    >();
+
+    let grandTotalCost = 0;
+    let totalMovements = 0;
+
+    for (const m of filteredMovements) {
+      if (m.type !== 'Consumed' && m.type !== 'Issued' && m.type !== 'Damaged') continue;
+      const chem = chemMap.get(m.itemId);
+      const category = (chem?.category || 'Uncategorized').trim() || 'Uncategorized';
+      const unit = chem?.unit || 'unit';
+      const qty = Math.max(0, Number(m.qty) || 0);
+      const cost = Number((qty * (Number(m.unitCost) || 0)).toFixed(2));
+      grandTotalCost = Number((grandTotalCost + cost).toFixed(2));
+      totalMovements += 1;
+
+      const catGroup = catMap.get(category) || {
+        category,
+        totalCost: 0,
+        movementCount: 0,
+        unitTotals: new Map<string, number>(),
+        items: new Map(),
+      };
+      catGroup.totalCost = Number((catGroup.totalCost + cost).toFixed(2));
+      catGroup.movementCount += 1;
+      catGroup.unitTotals.set(unit, Number(((catGroup.unitTotals.get(unit) || 0) + qty).toFixed(2)));
+
+      const itemKey = m.itemId || m.itemName;
+      const existingItem = catGroup.items.get(itemKey) || {
+        itemId: m.itemId,
+        itemName: chem?.name || m.itemName,
+        unit,
+        qty: 0,
+        cost: 0,
+        count: 0,
+      };
+      existingItem.qty = Number((existingItem.qty + qty).toFixed(2));
+      existingItem.cost = Number((existingItem.cost + cost).toFixed(2));
+      existingItem.count += 1;
+      catGroup.items.set(itemKey, existingItem);
+      catMap.set(category, catGroup);
+    }
+
+    const categories = Array.from(catMap.values())
+      .map((cat) => ({
+        category: cat.category,
+        totalCost: cat.totalCost,
+        movementCount: cat.movementCount,
+        sharePct: grandTotalCost > 0 ? Number(((cat.totalCost / grandTotalCost) * 100).toFixed(1)) : 0,
+        unitSummary: Array.from(cat.unitTotals.entries())
+          .map(([u, q]) => `${q} ${u}`)
+          .join(' · '),
+        items: Array.from(cat.items.values()).sort((a, b) => b.cost - a.cost || b.qty - a.qty),
+      }))
+      .sort((a, b) => b.totalCost - a.totalCost || b.movementCount - a.movementCount);
+
+    return { categories, grandTotalCost, totalMovements };
+  }, [filteredMovements, state.chemicals]);
+
   const totalValuation = state.chemicals.reduce(
     (s, c) => s + c.currentQty * c.purchaseCost,
     0
@@ -138,11 +251,17 @@ export function InventoryView({
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="liquid-glass rounded-2xl p-4">
           <span className="text-xs text-slate-500">Inventory Asset Valuation</span>
           <p className="text-xl font-mono font-semibold text-slate-900 mt-1 tabular-nums">
             {formatMoney(totalValuation, sym)}
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-4">
+          <span className="text-xs text-slate-500">Period Consumption Cost</span>
+          <p className="text-xl font-mono font-semibold text-[#0071E3] mt-1 tabular-nums">
+            {formatMoney(consumptionByCategory.grandTotalCost, sym)}
           </p>
         </div>
         <div className="liquid-glass rounded-2xl p-4">
@@ -165,6 +284,115 @@ export function InventoryView({
           </p>
         </div>
       </div>
+
+      {/* Custom Date Range Filter Bar + Category Consumption Breakdown */}
+      {subTab !== 'suppliers' && (
+        <div className="liquid-glass rounded-2xl p-5 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#0071E3]" />
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Category Consumption Breakdown
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Grouped by chemical category (Consumed, Issued &amp; Damaged) within selected dates
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {(['Today', '7D', '30D', 'Month', 'All'] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => applyChemRangePreset(preset)}
+                  className={`px-2.5 py-1.5 rounded-lg border transition-colors ${
+                    rangePreset === preset
+                      ? 'bg-[#0071E3] border-[#0071E3] text-white'
+                      : 'bg-white border-slate-200 text-slate-600 hover:border-[#0071E3]'
+                  }`}
+                >
+                  {preset === '7D'
+                    ? '7 Days'
+                    : preset === '30D'
+                    ? '30 Days'
+                    : preset === 'Month'
+                    ? 'This Month'
+                    : preset}
+                </button>
+              ))}
+              <input
+                type="date"
+                aria-label="Start Date"
+                value={startDate}
+                onChange={(e) => {
+                  setRangePreset('Custom');
+                  setStartDate(e.target.value);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-mono"
+              />
+              <span className="text-slate-400">to</span>
+              <input
+                type="date"
+                aria-label="End Date"
+                value={endDate}
+                onChange={(e) => {
+                  setRangePreset('Custom');
+                  setEndDate(e.target.value);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-mono"
+              />
+            </div>
+          </div>
+
+          {consumptionByCategory.categories.length === 0 ? (
+            <p className="text-xs text-slate-500 py-3">
+              No chemical consumption movements recorded in the selected date range.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {consumptionByCategory.categories.map((cat) => (
+                <div
+                  key={cat.category}
+                  className="rounded-xl bg-white/85 border border-slate-200/80 p-4 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-900">{cat.category}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                        {cat.unitSummary} · {cat.movementCount} movement(s)
+                      </p>
+                    </div>
+                    <div className="text-right font-mono tabular-nums">
+                      <p className="font-semibold text-[#0071E3]">
+                        {formatMoney(cat.totalCost, sym)}
+                      </p>
+                      <p className="text-[10px] text-slate-500">{cat.sharePct}% share</p>
+                    </div>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#0071E3]"
+                      style={{ width: `${Math.min(100, Math.max(4, cat.sharePct))}%` }}
+                    />
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 space-y-1 tabular-nums">
+                    {cat.items.map((item) => (
+                      <div key={item.itemId || item.itemName} className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-slate-700 truncate">{item.itemName}</span>
+                        <span className="font-mono text-slate-900 shrink-0">
+                          {item.qty} {item.unit} ({formatMoney(item.cost, sym)})
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {subTab === 'stock' && (
         <div className="space-y-6">
@@ -709,7 +937,17 @@ export function InventoryView({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/60">
-              {[...state.stockMovements].reverse().map((m) => (
+              {filteredMovements.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={onRequestDelete ? 7 : 6}
+                    className="py-8 text-center text-xs text-slate-400"
+                  >
+                    No stock movements found in this date range.
+                  </td>
+                </tr>
+              )}
+              {[...filteredMovements].reverse().map((m) => (
                 <tr key={m.id}>
                   <td className="py-2.5 px-4 font-mono text-slate-500">
                     {new Date(m.date).toLocaleDateString()}

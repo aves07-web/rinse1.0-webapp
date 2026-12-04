@@ -16,6 +16,7 @@ import {
   Package,
   Plus,
   Printer,
+  QrCode,
   RefreshCw,
   Scale,
   Search,
@@ -68,6 +69,7 @@ import { LoginView } from './components/LoginView';
 import { NotificationCenter } from './components/NotificationCenter';
 import { OpeningBalanceView } from './components/OpeningBalanceView';
 import { OrdersView } from './components/OrdersView';
+import { QrScannerModal } from './components/QrScannerModal';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { QuickAddMoneyAccountParams } from './components/SplitPaymentInput';
@@ -121,6 +123,7 @@ import {
   UserRole,
 } from './types/erp';
 import {
+  allocateCorporatePaymentToInvoices,
   applyJournalToAccounts,
   buildJournalEntry,
   computeLineNetAmount,
@@ -248,6 +251,21 @@ export default function App() {
   const [docViewTarget, setDocViewTarget] = useState<{ mode: 'invoice' | 'token'; id?: string }>({
     mode: 'invoice',
   });
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [qrScannerInitialCode, setQrScannerInitialCode] = useState('');
+  const [pendingScanUrlCode, setPendingScanUrlCode] = useState<string>(() => {
+    try {
+      if (typeof window === 'undefined') return '';
+      const sp = new URLSearchParams(window.location.search);
+      const fromSearch = sp.get('scan') || sp.get('orderId') || '';
+      if (fromSearch.trim()) return fromSearch.trim();
+      const hash = window.location.hash || '';
+      const match = hash.match(/scan=([^&]+)/i);
+      return match?.[1] ? decodeURIComponent(match[1]).trim() : '';
+    } catch {
+      return '';
+    }
+  });
   const [browserPermission, setBrowserPermission] = useState<NotificationPermission | 'unsupported'>(
     () => safeNotificationPermission()
   );
@@ -273,6 +291,21 @@ export default function App() {
 
   const currentUserRole: UserRole = currentUser?.role ?? 'Floor Operator';
   const activeUserName = currentUser ? `${currentUser.displayName} (${currentUser.id})` : 'Guest';
+
+  useEffect(() => {
+    if (!currentUser || !pendingScanUrlCode) return;
+    setQrScannerInitialCode(pendingScanUrlCode);
+    setQrScannerOpen(true);
+    setPendingScanUrlCode('');
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('scan');
+      url.searchParams.delete('orderId');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    } catch {
+      // ignore history update issues
+    }
+  }, [currentUser, pendingScanUrlCode]);
 
   const activePerms = useMemo(() => {
     const perms =
@@ -2132,8 +2165,11 @@ export default function App() {
           )
           .toFixed(2)
       );
-      const extra = params.addAdditionalToOrder ? params.additionalCharge : 0;
-      const totalAmount = Math.max(0, Number((subtotal - params.orderDiscount + extra).toFixed(2)));
+      const extra = params.addAdditionalToOrder ? Math.max(0, Number(params.additionalCharge) || 0) : 0;
+      const clampedOrderDiscount = Number(
+        Math.min(subtotal + extra, Math.max(0, Number(params.orderDiscount) || 0)).toFixed(2)
+      );
+      const totalAmount = Math.max(0, Number((subtotal - clampedOrderDiscount + extra).toFixed(2)));
       const normalizedSplits = normalizePaymentSplits({
         accounts: prev.accounts,
         paymentSplits: params.paymentSplits,
@@ -2170,7 +2206,7 @@ export default function App() {
         ],
         lines: orderLines,
         exceptions: [],
-        orderDiscount: params.orderDiscount,
+        orderDiscount: clampedOrderDiscount,
         additionalCharge: params.additionalCharge,
         additionalChargeLabel: params.additionalChargeLabel,
         addAdditionalToOrder: params.addAdditionalToOrder,
@@ -2203,7 +2239,7 @@ export default function App() {
           };
         }),
         subtotal,
-        discountTotal: params.orderDiscount,
+        discountTotal: clampedOrderDiscount,
         extraCharges: extra,
         grandTotal: totalAmount,
         paidAmount,
@@ -3016,7 +3052,8 @@ export default function App() {
     corpId: string,
     amount: number,
     accountCode: string,
-    paymentSplits?: Array<{ accountCode: string; amount: number }>
+    paymentSplits?: Array<{ accountCode: string; amount: number }>,
+    targetInvoiceId?: string
   ) => {
     if (!requireAction(activePerms.actions.canCollectPayments, 'collect corporate payments')) return;
     commitState((prev) => {
@@ -3033,12 +3070,14 @@ export default function App() {
       const totalPaid = Number(splits.reduce((s, sp) => s + sp.amount, 0).toFixed(2));
       if (totalPaid <= 0) return prev;
 
+      const cleanTargetInv = targetInvoiceId?.trim();
       const splitNote = splits.map((s) => `${s.accountName}: ${s.amount}`).join(', ');
+      const targetSuffix = cleanTargetInv ? ` · Invoice ${cleanTargetInv}` : '';
       const je = buildJournalEntry({
         id: `JE-${1001 + prev.journalEntries.length}`,
         date: new Date().toISOString(),
-        reference: corp.id,
-        description: `Corporate payment received from ${corp.name} (${splitNote})`,
+        reference: cleanTargetInv || corp.id,
+        description: `Corporate payment received from ${corp.name}${targetSuffix} (${splitNote})`,
         category: 'Collection',
         createdBy: activeUserName,
         lines: [
@@ -3059,19 +3098,12 @@ export default function App() {
           : c
       );
 
-      let remainingToApply = totalPaid;
-      const nextInvoices = prev.invoices.map((inv) => {
-        if (inv.corporateId !== corpId || inv.dueAmount <= 0 || remainingToApply <= 0) return inv;
-        const apply = Math.min(remainingToApply, inv.dueAmount);
-        remainingToApply -= apply;
-        const nextPaid = Number((inv.paidAmount + apply).toFixed(2));
-        return {
-          ...inv,
-          paidAmount: nextPaid,
-          dueAmount: Number((inv.dueAmount - apply).toFixed(2)),
-          paymentMode: derivePaymentModeLabel(nextPaid, inv.grandTotal, splits),
-          updatedAt: new Date().toISOString(),
-        };
+      const nextInvoices = allocateCorporatePaymentToInvoices({
+        invoices: prev.invoices,
+        corpId,
+        totalPaid,
+        splits,
+        targetInvoiceId: cleanTargetInv,
       });
 
       const bb = createBlackBoxEvent(prev.blackBox, {
@@ -3079,8 +3111,8 @@ export default function App() {
         role: currentUserRole,
         action: 'CORP_PAYMENT_COLLECTED',
         module: 'Corporate',
-        recordId: corpId,
-        summary: `Collected ${prev.settings.currencySymbol} ${totalPaid} from ${corp.name} (${splitNote})`,
+        recordId: cleanTargetInv || corpId,
+        summary: `Collected ${prev.settings.currencySymbol} ${totalPaid} from ${corp.name}${targetSuffix} (${splitNote})`,
         afterValue: je,
       });
 
@@ -5508,9 +5540,11 @@ export default function App() {
           )
           .toFixed(2)
       );
-      const orderDiscount = Math.max(0, Number(updated.orderDiscount) || 0);
       const additionalCharge = Math.max(0, Number(updated.additionalCharge) || 0);
       const extra = updated.addAdditionalToOrder ? additionalCharge : 0;
+      const orderDiscount = Number(
+        Math.min(subtotal + extra, Math.max(0, Number(updated.orderDiscount) || 0)).toFixed(2)
+      );
       const totalAmount = Math.max(0, Number((subtotal - orderDiscount + extra).toFixed(2)));
 
       const fallbackAccCode =
@@ -6155,8 +6189,10 @@ export default function App() {
         };
       });
       const subtotal = Number(cleanLines.reduce((s, l) => s + l.total, 0).toFixed(2));
-      const discountTotal = Math.max(0, Number(params.discountTotal) || 0);
       const extraCharges = Math.max(0, Number(params.extraCharges) || 0);
+      const discountTotal = Number(
+        Math.min(subtotal + extraCharges, Math.max(0, Number(params.discountTotal) || 0)).toFixed(2)
+      );
       const grandTotal = Math.max(0, Number((subtotal - discountTotal + extraCharges).toFixed(2)));
       const paidAmount = Math.min(grandTotal, Math.max(0, Number(params.paidAmount) || 0));
       const dueAmount = Number((grandTotal - paidAmount).toFixed(2));
@@ -6329,8 +6365,10 @@ export default function App() {
         };
       });
       const subtotal = Number(cleanLines.reduce((s, l) => s + l.total, 0).toFixed(2));
-      const discountTotal = Math.max(0, Number(updated.discountTotal) || 0);
       const extraCharges = Math.max(0, Number(updated.extraCharges) || 0);
+      const discountTotal = Number(
+        Math.min(subtotal + extraCharges, Math.max(0, Number(updated.discountTotal) || 0)).toFixed(2)
+      );
       const grandTotal = Math.max(0, Number((subtotal - discountTotal + extraCharges).toFixed(2)));
       const paidAmount = Math.min(grandTotal, Math.max(0, Number(updated.paidAmount) || 0));
       const dueAmount = Number((grandTotal - paidAmount).toFixed(2));
@@ -7756,6 +7794,18 @@ export default function App() {
                   </button>
                 )}
               <button
+                type="button"
+                onClick={() => {
+                  setQrScannerInitialCode('');
+                  setQrScannerOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/80 border border-slate-200/80 text-xs font-medium text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3] transition-colors whitespace-nowrap shrink-0"
+                title="Scan token or invoice QR code for live status"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
+                <span className="hidden sm:inline">Scan QR</span>
+              </button>
+              <button
                 onClick={() => setNotificationsOpen(true)}
                 className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200/80 text-xs font-medium text-slate-700 hover:bg-white transition-colors whitespace-nowrap"
               >
@@ -7892,6 +7942,7 @@ export default function App() {
               onCollectOrderPayment={handleCollectOrderPayment}
               onUpdateQuantityDiscountRules={handleUpdateQuantityDiscountRules}
               onAddMoneyAccount={handleQuickAddMoneyAccount}
+              onOpenQrScanner={() => setQrScannerOpen(true)}
               onOpenDocument={(mode, id) => {
                 if (!allowedSections.includes('documents')) {
                   requireAction(false, 'view documents');
@@ -8132,6 +8183,7 @@ export default function App() {
                 currentUser.role === 'Owner' || activePerms.actions.canPostAccounting
               }
               onRecordPrint={handleRecordPrint}
+              onOpenQrScanner={() => setQrScannerOpen(true)}
               onRenameInvoiceId={(oldId, newId) => handleRenameIssuedId('invoice', oldId, newId)}
               onOwnerCreateCustomInvoice={handleOwnerCreateCustomInvoice}
               onOwnerCustomizeInvoice={handleOwnerCustomizeInvoice}
@@ -8426,6 +8478,29 @@ export default function App() {
       <ConfirmDeleteModal
         request={deleteRequest}
         onCancel={() => setDeleteRequest(null)}
+      />
+
+      {/* Live Camera QR Scanner & Order Status Modal */}
+      <QrScannerModal
+        open={qrScannerOpen}
+        initialCode={qrScannerInitialCode}
+        state={state}
+        canUpdateStage={
+          currentUser?.role === 'Owner' || activePerms.actions.canCreateOrders
+        }
+        onClose={() => {
+          setQrScannerOpen(false);
+          setQrScannerInitialCode('');
+        }}
+        onAdvanceStage={handleAdvanceOrderStage}
+        onOpenDocument={(mode, id) => {
+          if (!allowedSections.includes('documents')) {
+            requireAction(false, 'view documents');
+            return;
+          }
+          setDocViewTarget({ mode, id });
+          setActiveSection('documents');
+        }}
       />
 
       {/* Toast Feedback Banner */}

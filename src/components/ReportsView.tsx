@@ -2,9 +2,13 @@ import { useMemo, useState } from 'react';
 import { ArrowUpRight, BarChart3, BookOpen, Download, Scale, Wallet } from 'lucide-react';
 import { ErpState, NavSection } from '../types/erp';
 import {
-  computeFinancialStatements,
+  computeInvoiceMetrics,
+  computeOrderMetrics,
+  computePeriodProfitAndLoss,
   formatMoney,
   getMoneySourceAccounts,
+  isDateKeyInRange,
+  toDateInputValue,
 } from '../utils/accounting';
 
 interface ReportsViewProps {
@@ -34,31 +38,41 @@ export function ReportsView({
 }: ReportsViewProps) {
   const sym = state.settings.currencySymbol;
   const [group, setGroup] = useState<ReportGroup>('Financial');
-  const [rangePreset, setRangePreset] = useState<'Daily' | 'Weekly' | 'Monthly' | 'Yearly' | 'All'>(
-    'Monthly'
-  );
-  const [fromDate, setFromDate] = useState(() =>
-    new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)
-  );
-  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [rangePreset, setRangePreset] = useState<
+    'Daily' | 'Weekly' | 'Monthly' | 'Yearly' | 'Custom' | 'All'
+  >('Monthly');
+  const [fromDate, setFromDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return toDateInputValue(d.toISOString());
+  });
+  const [toDate, setToDate] = useState(() => toDateInputValue());
 
-  const statements = computeFinancialStatements(state.accounts);
-
-  const inRange = (iso: string) => {
+  const inRange = (iso?: string) => {
     if (rangePreset === 'All') return true;
-    const d = iso.slice(0, 10);
-    return d >= fromDate && d <= toDate;
+    return isDateKeyInRange(iso, fromDate, toDate);
   };
 
   const applyPreset = (preset: typeof rangePreset) => {
     setRangePreset(preset);
-    const today = new Date();
-    const toStr = today.toISOString().slice(0, 10);
+    const now = new Date();
+    const toStr = toDateInputValue(now.toISOString());
     setToDate(toStr);
-    if (preset === 'Daily') setFromDate(toStr);
-    else if (preset === 'Weekly') setFromDate(new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10));
-    else if (preset === 'Monthly') setFromDate(new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
-    else if (preset === 'Yearly') setFromDate(new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10));
+    if (preset === 'Daily') {
+      setFromDate(toStr);
+    } else if (preset === 'Weekly') {
+      const s = new Date(now);
+      s.setDate(s.getDate() - 7);
+      setFromDate(toDateInputValue(s.toISOString()));
+    } else if (preset === 'Monthly') {
+      const s = new Date(now);
+      s.setDate(s.getDate() - 30);
+      setFromDate(toDateInputValue(s.toISOString()));
+    } else if (preset === 'Yearly') {
+      const s = new Date(now);
+      s.setDate(s.getDate() - 365);
+      setFromDate(toDateInputValue(s.toISOString()));
+    }
   };
 
   const exportCsv = (filename: string, headers: string[], rows: Array<Array<string | number>>) => {
@@ -75,26 +89,44 @@ export function ReportsView({
     URL.revokeObjectURL(url);
   };
 
+  // --- 1. FINANCIAL TAB (Strictly Date-Scoped) ---
+  const periodPnl = useMemo(
+    () =>
+      computePeriodProfitAndLoss({
+        accounts: state.accounts,
+        journalEntries: state.journalEntries,
+        orders: state.orders,
+        invoices: state.invoices,
+        fromDate,
+        toDate,
+        includeAllDates: rangePreset === 'All',
+      }),
+    [state.accounts, state.journalEntries, state.orders, state.invoices, fromDate, toDate, rangePreset]
+  );
+
   const revenueBreakdown = useMemo(() => {
-    const maxVal = Math.max(1, ...statements.revenues.map((r) => r.balance));
-    return statements.revenues.map((r) => ({
+    const activeRevs = periodPnl.revenueAccounts.filter((r) => r.amount !== 0);
+    const list = activeRevs.length > 0 ? activeRevs : periodPnl.revenueAccounts;
+    const maxVal = Math.max(1, ...list.map((r) => Math.abs(r.amount)));
+    return list.map((r) => ({
+      code: r.code,
       label: r.name,
-      value: r.balance,
-      pct: Math.round((r.balance / maxVal) * 100),
+      value: r.amount,
+      pct: Math.round((Math.max(0, r.amount) / maxVal) * 100),
     }));
-  }, [statements.revenues]);
+  }, [periodPnl.revenueAccounts]);
 
   const expenseBreakdown = useMemo(() => {
-    const maxVal = Math.max(1, ...statements.expenses.map((e) => e.balance));
-    return statements.expenses.map((e) => ({
+    const activeExps = periodPnl.expenseAccounts.filter((e) => e.amount !== 0);
+    const list = activeExps.length > 0 ? activeExps : periodPnl.expenseAccounts;
+    const maxVal = Math.max(1, ...list.map((e) => Math.abs(e.amount)));
+    return list.map((e) => ({
+      code: e.code,
       label: e.name,
-      value: e.balance,
-      pct: Math.round((e.balance / maxVal) * 100),
+      value: e.amount,
+      pct: Math.round((Math.max(0, e.amount) / maxVal) * 100),
     }));
-  }, [statements.expenses]);
-
-  const filteredOrders = state.orders.filter((o) => !o.isOpening && inRange(o.createdAt));
-  const filteredAudit = canAccessBlackBox ? state.blackBox.filter((b) => inRange(b.timestamp)) : [];
+  }, [periodPnl.expenseAccounts]);
 
   const moneySourceReport = useMemo(() => {
     const moneyAccounts = getMoneySourceAccounts(state.accounts);
@@ -126,9 +158,184 @@ export function ReportsView({
     [state.journalEntries, rangePreset, fromDate, toDate]
   );
 
+  // --- 2. CUSTOMER TAB (Strictly Date-Scoped) ---
+  const customerReportRows = useMemo(() => {
+    return state.customers.map((c) => {
+      const periodOrders = state.orders.filter(
+        (o) => !o.isOpening && o.customerId === c.id && inRange(o.createdAt)
+      );
+      const periodCustomInvs = state.invoices.filter(
+        (inv) =>
+          !inv.isOpening &&
+          !inv.isCorporate &&
+          !inv.orderId &&
+          inv.customerId === c.id &&
+          inRange(inv.issuedAt)
+      );
+      let gross = 0;
+      let discounts = 0;
+      let netBilled = 0;
+      let paid = 0;
+      for (const o of periodOrders) {
+        const m = computeOrderMetrics(o);
+        gross += m.gross;
+        discounts += m.totalDiscount;
+        netBilled += m.netSales;
+        paid += o.paidAmount;
+      }
+      for (const inv of periodCustomInvs) {
+        const m = computeInvoiceMetrics(inv);
+        gross += m.gross;
+        discounts += m.totalDiscount;
+        netBilled += m.netSales;
+        paid += inv.paidAmount;
+      }
+      return {
+        customer: c,
+        ordersCount: periodOrders.length + periodCustomInvs.length,
+        gross: Number(gross.toFixed(2)),
+        discounts: Number(discounts.toFixed(2)),
+        netBilled: Number(netBilled.toFixed(2)),
+        paid: Number(paid.toFixed(2)),
+      };
+    });
+  }, [state.customers, state.orders, state.invoices, rangePreset, fromDate, toDate]);
+
+  // --- 3. CORPORATE TAB (Strictly Date-Scoped) ---
+  const corporateReportRows = useMemo(() => {
+    return state.corporateCustomers.map((corp) => {
+      const moves = state.corporateMovements.filter(
+        (m) => !m.isOpening && m.corporateId === corp.id && inRange(m.date)
+      );
+      const recv = moves.filter((m) => m.qtyDelta > 0).reduce((s, m) => s + m.qtyDelta, 0);
+      const deliv = moves
+        .filter((m) => m.qtyDelta < 0)
+        .reduce((s, m) => s + Math.abs(m.qtyDelta), 0);
+
+      const periodCorpInvoices = state.invoices.filter(
+        (inv) =>
+          !inv.isOpening &&
+          inv.isCorporate &&
+          (inv.corporateId === corp.id || inv.customerId === corp.id) &&
+          inRange(inv.issuedAt)
+      );
+      const netBilled = periodCorpInvoices.reduce(
+        (s, inv) => s + computeInvoiceMetrics(inv).netSales,
+        0
+      );
+      const periodDiscounts = periodCorpInvoices.reduce(
+        (s, inv) => s + computeInvoiceMetrics(inv).totalDiscount,
+        0
+      );
+      const corpInvIds = new Set(
+        state.invoices
+          .filter((inv) => inv.corporateId === corp.id || inv.customerId === corp.id)
+          .map((inv) => inv.id)
+      );
+      const collected = state.journalEntries
+        .filter(
+          (j) =>
+            !j.isOpening &&
+            j.category === 'Collection' &&
+            inRange(j.date) &&
+            (j.reference === corp.id || corpInvIds.has(j.reference))
+        )
+        .reduce(
+          (sum, j) =>
+            sum +
+            j.lines
+              .filter((l) => l.accountCode === '1110')
+              .reduce((ls, l) => ls + l.credit, 0),
+          0
+        );
+
+      return {
+        corp,
+        recv,
+        deliv,
+        pending: Math.max(0, recv - deliv),
+        netBilled: Number(netBilled.toFixed(2)),
+        periodDiscounts: Number(periodDiscounts.toFixed(2)),
+        collected: Number(collected.toFixed(2)),
+      };
+    });
+  }, [
+    state.corporateCustomers,
+    state.corporateMovements,
+    state.invoices,
+    state.journalEntries,
+    rangePreset,
+    fromDate,
+    toDate,
+  ]);
+
+  // --- 4. INVENTORY TAB (Strictly Date-Scoped Movement Activity + Valuation) ---
+  const inventoryReportRows = useMemo(() => {
+    const movesInRange = state.stockMovements.filter((m) => inRange(m.date));
+    return state.chemicals.map((c) => {
+      const itemMoves = movesInRange.filter((m) => m.itemId === c.id);
+      const purchasedQty = itemMoves
+        .filter((m) => m.type === 'Received')
+        .reduce((s, m) => s + m.qty, 0);
+      const purchasedCost = itemMoves
+        .filter((m) => m.type === 'Received')
+        .reduce((s, m) => s + m.qty * m.unitCost, 0);
+      const consumedQty = itemMoves
+        .filter((m) => m.type === 'Consumed' || m.type === 'Issued' || m.type === 'Damaged')
+        .reduce((s, m) => s + m.qty, 0);
+      const consumedCost = itemMoves
+        .filter((m) => m.type === 'Consumed' || m.type === 'Issued' || m.type === 'Damaged')
+        .reduce((s, m) => s + m.qty * m.unitCost, 0);
+      return {
+        chem: c,
+        purchasedQty: Number(purchasedQty.toFixed(2)),
+        purchasedCost: Number(purchasedCost.toFixed(2)),
+        consumedQty: Number(consumedQty.toFixed(2)),
+        consumedCost: Number(consumedCost.toFixed(2)),
+      };
+    });
+  }, [state.chemicals, state.stockMovements, rangePreset, fromDate, toDate]);
+
+  // --- 5. OPERATIONS TAB (Strictly Date-Scoped) ---
+  const filteredOrders = useMemo(
+    () => state.orders.filter((o) => !o.isOpening && inRange(o.createdAt)),
+    [state.orders, rangePreset, fromDate, toDate]
+  );
+
+  // --- 6. STAFF TAB (Strictly Date-Scoped Payroll & Fines) ---
+  const staffReportRows = useMemo(() => {
+    const payrollInRange = state.payrollRecords.filter((p) => inRange(p.date));
+    const finesInRange = state.staffFines.filter((f) => inRange(f.date));
+    return state.employees.map((e) => {
+      const empPay = payrollInRange.filter((p) => p.employeeId === e.id);
+      const periodGross = empPay.reduce((s, p) => s + p.grossAmount, 0);
+      const periodDeductions = empPay.reduce((s, p) => s + p.deductionAmount, 0);
+      const periodNetPaid = empPay.reduce((s, p) => s + p.netPaid, 0);
+      const periodFines = finesInRange
+        .filter((f) => f.employeeId === e.id && f.status === 'Active')
+        .reduce((s, f) => s + f.amount, 0);
+      return {
+        employee: e,
+        periodGross: Number(periodGross.toFixed(2)),
+        periodDeductions: Number(periodDeductions.toFixed(2)),
+        periodNetPaid: Number(periodNetPaid.toFixed(2)),
+        periodFines: Number(periodFines.toFixed(2)),
+      };
+    });
+  }, [state.employees, state.payrollRecords, state.staffFines, rangePreset, fromDate, toDate]);
+
+  // --- 7. AUDIT TAB (Strictly Date-Scoped) ---
+  const filteredAudit = useMemo(
+    () => (canAccessBlackBox ? state.blackBox.filter((b) => inRange(b.timestamp)) : []),
+    [canAccessBlackBox, state.blackBox, rangePreset, fromDate, toDate]
+  );
+
   const groups: ReportGroup[] = canAccessBlackBox
     ? ['Financial', 'Customer', 'Corporate', 'Inventory', 'Operations', 'Staff', 'Audit']
     : ['Financial', 'Customer', 'Corporate', 'Inventory', 'Operations', 'Staff'];
+
+  const rangeLabel =
+    rangePreset === 'All' ? 'All Time' : `${fromDate} to ${toDate}`;
 
   return (
     <div className="space-y-6">
@@ -138,43 +345,177 @@ export function ReportsView({
             Reports &amp; Business Analytics
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Date-based financial, customer, corporate, inventory, operations, and staff analytics
+            Date-based financial, customer, corporate, inventory, operations, and staff analytics ({rangeLabel})
           </p>
         </div>
 
         {canExportReports && (
           <button
             onClick={() => {
+              const suffix = rangePreset === 'All' ? 'all-time' : `${fromDate}_to_${toDate}`;
               if (group === 'Financial') {
                 exportCsv(
-                  'financial-trial-balance.csv',
-                  ['Code', 'Account', 'Type', 'Debit', 'Credit'],
-                  statements.trialBalance.map((t) => [t.code, t.name, t.type, t.debit, t.credit])
+                  `financial-report-${suffix}.csv`,
+                  ['Section', 'Code', 'Account / Metric', 'Period Amount', 'Inflow', 'Outflow'],
+                  [
+                    ['Billing Summary', '', 'Gross Billed Charges', periodPnl.grossBilled, '', ''],
+                    ['Billing Summary', '', 'Less Discounts Allowed', -periodPnl.totalDiscountsAllowed, '', ''],
+                    ...periodPnl.revenueAccounts.map((r) => ['Revenue (Net)', r.code, r.name, r.amount, '', '']),
+                    ...periodPnl.expenseAccounts.map((e) => ['Operating Expense', e.code, e.name, e.amount, '', '']),
+                    ['Summary', '', 'Net Operating Profit', periodPnl.netProfit, '', ''],
+                    ...moneySourceReport.map((m) => [
+                      'Money Source Flow',
+                      m.code,
+                      m.name,
+                      m.netFlow,
+                      m.inflow,
+                      m.outflow,
+                    ]),
+                  ]
                 );
               } else if (group === 'Customer') {
                 exportCsv(
-                  'customer-balances.csv',
-                  ['ID', 'Name', 'Phone', 'Outstanding', 'Advance'],
-                  state.customers.map((c) => [c.id, c.name, c.phone, c.outstandingBalance, c.advanceBalance])
+                  `customer-report-${suffix}.csv`,
+                  [
+                    'ID',
+                    'Name',
+                    'Phone',
+                    'Orders (Range)',
+                    'Gross (Range)',
+                    'Discounts (Range)',
+                    'Net Billed (Range)',
+                    'Paid (Range)',
+                    'Current Due',
+                    'Current Advance',
+                  ],
+                  customerReportRows.map((r) => [
+                    r.customer.id,
+                    r.customer.name,
+                    r.customer.phone,
+                    r.ordersCount,
+                    r.gross,
+                    r.discounts,
+                    r.netBilled,
+                    r.paid,
+                    r.customer.outstandingBalance,
+                    r.customer.advanceBalance,
+                  ])
+                );
+              } else if (group === 'Corporate') {
+                exportCsv(
+                  `corporate-report-${suffix}.csv`,
+                  [
+                    'ID',
+                    'Corporate Client',
+                    'Billing Basis',
+                    'Received Pcs (Range)',
+                    'Delivered Pcs (Range)',
+                    'Pending Pcs (Range)',
+                    'Discounts (Range)',
+                    'Net Billed (Range)',
+                    'Collected (Range)',
+                    'Current Due',
+                  ],
+                  corporateReportRows.map((r) => [
+                    r.corp.id,
+                    r.corp.name,
+                    r.corp.billingBasis,
+                    r.recv,
+                    r.deliv,
+                    r.pending,
+                    r.periodDiscounts,
+                    r.netBilled,
+                    r.collected,
+                    r.corp.outstandingBalance,
+                  ])
                 );
               } else if (group === 'Inventory') {
                 exportCsv(
-                  'chemical-inventory.csv',
-                  ['ID', 'Name', 'Qty', 'Unit', 'Cost', 'Valuation'],
-                  state.chemicals.map((c) => [
-                    c.id,
-                    c.name,
-                    c.currentQty,
-                    c.unit,
-                    c.purchaseCost,
-                    c.currentQty * c.purchaseCost,
+                  `chemical-inventory-${suffix}.csv`,
+                  [
+                    'ID',
+                    'Name',
+                    'Category',
+                    'Purchased Qty (Range)',
+                    'Consumed Qty (Range)',
+                    'Consumption Cost (Range)',
+                    'Current Qty',
+                    'Unit',
+                    'Unit Cost',
+                    'Current Valuation',
+                  ],
+                  inventoryReportRows.map((r) => [
+                    r.chem.id,
+                    r.chem.name,
+                    r.chem.category,
+                    r.purchasedQty,
+                    r.consumedQty,
+                    r.consumedCost,
+                    r.chem.currentQty,
+                    r.chem.unit,
+                    r.chem.purchaseCost,
+                    Number((r.chem.currentQty * r.chem.purchaseCost).toFixed(2)),
+                  ])
+                );
+              } else if (group === 'Staff') {
+                exportCsv(
+                  `staff-payroll-${suffix}.csv`,
+                  [
+                    'ID',
+                    'Employee',
+                    'Pay Type',
+                    'Base Rate',
+                    'Period Gross',
+                    'Period Deductions',
+                    'Period Net Paid',
+                    'Period Fines',
+                    'Advance Balance',
+                    'Salary Due',
+                  ],
+                  staffReportRows.map((r) => [
+                    r.employee.id,
+                    r.employee.name,
+                    r.employee.payType,
+                    r.employee.baseRate,
+                    r.periodGross,
+                    r.periodDeductions,
+                    r.periodNetPaid,
+                    r.periodFines,
+                    r.employee.advanceBalance,
+                    r.employee.salaryDue,
+                  ])
+                );
+              } else if (group === 'Audit') {
+                exportCsv(
+                  `audit-log-${suffix}.csv`,
+                  ['Event ID', 'Timestamp', 'User', 'Action', 'Module', 'Record ID', 'Summary'],
+                  filteredAudit.map((ev) => [
+                    ev.id,
+                    ev.timestamp,
+                    ev.user,
+                    ev.action,
+                    ev.module,
+                    ev.recordId,
+                    ev.summary,
                   ])
                 );
               } else {
                 exportCsv(
-                  'operations-orders.csv',
-                  ['Order ID', 'Customer', 'Stage', 'Total', 'Paid'],
-                  filteredOrders.map((o) => [o.id, o.customerName, o.stage, o.totalAmount, o.paidAmount])
+                  `operations-orders-${suffix}.csv`,
+                  ['Order ID', 'Date', 'Customer', 'Stage', 'Gross', 'Discount', 'Net Total', 'Paid'],
+                  filteredOrders.map((o) => {
+                    const m = computeOrderMetrics(o);
+                    return [
+                      o.id,
+                      o.createdAt.slice(0, 10),
+                      o.customerName,
+                      o.stage,
+                      m.gross,
+                      m.totalDiscount,
+                      m.netSales,
+                      o.paidAmount,
+                    ];
+                  })
                 );
               }
             }}
@@ -218,9 +559,10 @@ export function ReportsView({
           ))}
           <input
             type="date"
+            aria-label="From Date"
             value={fromDate}
             onChange={(e) => {
-              setRangePreset('All');
+              setRangePreset('Custom');
               setFromDate(e.target.value);
             }}
             className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-mono"
@@ -228,9 +570,10 @@ export function ReportsView({
           <span className="text-slate-400">to</span>
           <input
             type="date"
+            aria-label="To Date"
             value={toDate}
             onChange={(e) => {
-              setRangePreset('All');
+              setRangePreset('Custom');
               setToDate(e.target.value);
             }}
             className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-mono"
@@ -285,6 +628,44 @@ export function ReportsView({
 
       {group === 'Financial' && (
         <div className="space-y-6">
+          {/* Period Accrual P&L KPI Strip (Discounts Excluded from Net Revenue) */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 tabular-nums">
+            <div className="liquid-glass rounded-2xl p-4">
+              <p className="text-[11px] text-slate-500">Gross Billed ({rangeLabel})</p>
+              <p className="text-base font-mono font-semibold text-slate-900 mt-1">
+                {formatMoney(periodPnl.grossBilled, sym)}
+              </p>
+            </div>
+            <div className="liquid-glass rounded-2xl p-4">
+              <p className="text-[11px] text-amber-700">Discounts Allowed</p>
+              <p className="text-base font-mono font-semibold text-amber-700 mt-1">
+                -{formatMoney(periodPnl.totalDiscountsAllowed, sym)}
+              </p>
+            </div>
+            <div className="liquid-glass rounded-2xl p-4">
+              <p className="text-[11px] text-[#0071E3]">Net Operating Revenue</p>
+              <p className="text-base font-mono font-semibold text-[#0071E3] mt-1">
+                {formatMoney(periodPnl.totalRevenue, sym)}
+              </p>
+            </div>
+            <div className="liquid-glass rounded-2xl p-4">
+              <p className="text-[11px] text-slate-500">Operating Expenses</p>
+              <p className="text-base font-mono font-semibold text-slate-900 mt-1">
+                {formatMoney(periodPnl.totalExpense, sym)}
+              </p>
+            </div>
+            <div className="liquid-glass rounded-2xl p-4">
+              <p className="text-[11px] text-slate-500">Net Operating Profit</p>
+              <p
+                className={`text-base font-mono font-semibold mt-1 ${
+                  periodPnl.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+                }`}
+              >
+                {formatMoney(periodPnl.netProfit, sym)}
+              </p>
+            </div>
+          </div>
+
           {/* Money Sources & Payment Channels Ledger Summary */}
           <div className="liquid-glass rounded-2xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -293,7 +674,7 @@ export function ReportsView({
                   Money Sources &amp; Payment Channels (Cash, Bank, E-Wallets)
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Period inflows &amp; outflows across all Cash, Bank, Wallet &amp; custom accounts
+                  Period inflows &amp; outflows ({rangeLabel}) across all Cash, Bank, Wallet &amp; custom accounts
                 </p>
               </div>
               {onNavigate && (
@@ -373,12 +754,16 @@ export function ReportsView({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <h2 className="text-base font-semibold text-slate-900">Revenue Mix (Bar Comparison)</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                Net Revenue Mix ({rangeLabel})
+              </h2>
               <div className="space-y-3">
                 {revenueBreakdown.map((item) => (
-                  <div key={item.label} className="space-y-1">
+                  <div key={item.code} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-slate-700 font-medium">{item.label}</span>
+                      <span className="text-slate-700 font-medium">
+                        {item.code} · {item.label}
+                      </span>
                       <span className="font-mono tabular-nums font-semibold text-slate-900">
                         {formatMoney(item.value, sym)}
                       </span>
@@ -395,12 +780,16 @@ export function ReportsView({
             </div>
 
             <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <h2 className="text-base font-semibold text-slate-900">Operating Expense Breakdown</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                Operating Expense Breakdown ({rangeLabel})
+              </h2>
               <div className="space-y-3">
                 {expenseBreakdown.map((item) => (
-                  <div key={item.label} className="space-y-1">
+                  <div key={item.code} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-slate-700 font-medium">{item.label}</span>
+                      <span className="text-slate-700 font-medium">
+                        {item.code} · {item.label}
+                      </span>
                       <span className="font-mono tabular-nums font-semibold text-slate-900">
                         {formatMoney(item.value, sym)}
                       </span>
@@ -466,181 +855,245 @@ export function ReportsView({
 
       {group === 'Customer' && (
         <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">Customer Statement &amp; Dues</h2>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200/80 text-slate-500">
-                <th className="py-2">Customer</th>
-                <th className="py-2">Orders</th>
-                <th className="py-2 text-right">Billed</th>
-                <th className="py-2 text-right">Outstanding Due</th>
-                <th className="py-2 text-right">Advance Held</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60 tabular-nums">
-              {state.customers.map((c) => {
-                const orders = state.orders.filter((o) => o.customerId === c.id);
-                const total = orders.reduce((s, o) => s + o.totalAmount, 0);
-                return (
-                  <tr key={c.id}>
+          <h2 className="text-base font-semibold text-slate-900 mb-4">
+            Customer Statement &amp; Dues ({rangeLabel})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 text-slate-500">
+                  <th className="py-2">Customer</th>
+                  <th className="py-2">Orders in Range</th>
+                  <th className="py-2 text-right">Gross (Range)</th>
+                  <th className="py-2 text-right">Discounts</th>
+                  <th className="py-2 text-right">Net Billed (Range)</th>
+                  <th className="py-2 text-right">Paid (Range)</th>
+                  <th className="py-2 text-right">Current Due</th>
+                  <th className="py-2 text-right">Advance Held</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                {customerReportRows.map((row) => (
+                  <tr key={row.customer.id}>
                     <td className="py-2.5 font-medium text-slate-900">
-                      {c.id} · {c.name}
+                      {row.customer.id} · {row.customer.name}
                     </td>
-                    <td className="py-2.5 font-mono">{orders.length}</td>
-                    <td className="py-2.5 text-right font-mono">{formatMoney(total, sym)}</td>
+                    <td className="py-2.5 font-mono">{row.ordersCount}</td>
+                    <td className="py-2.5 text-right font-mono">{formatMoney(row.gross, sym)}</td>
                     <td className="py-2.5 text-right font-mono text-amber-700">
-                      {formatMoney(c.outstandingBalance, sym)}
+                      {row.discounts > 0 ? `-${formatMoney(row.discounts, sym)}` : '—'}
+                    </td>
+                    <td className="py-2.5 text-right font-mono font-semibold text-slate-900">
+                      {formatMoney(row.netBilled, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                      {formatMoney(row.paid, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-amber-700">
+                      {formatMoney(row.customer.outstandingBalance, sym)}
                     </td>
                     <td className="py-2.5 text-right font-mono text-[#0071E3]">
-                      {formatMoney(c.advanceBalance, sym)}
+                      {formatMoney(row.customer.advanceBalance, sym)}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {group === 'Corporate' && (
         <div className="liquid-glass rounded-2xl p-6">
           <h2 className="text-base font-semibold text-slate-900 mb-4">
-            Corporate Movement &amp; Billing Summary
+            Corporate Movement &amp; Billing Summary ({rangeLabel})
           </h2>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200/80 text-slate-500">
-                <th className="py-2">Corporate Client</th>
-                <th className="py-2">Billing Basis</th>
-                <th className="py-2 text-right">Received Pcs</th>
-                <th className="py-2 text-right">Delivered Pcs</th>
-                <th className="py-2 text-right">Pending Pcs</th>
-                <th className="py-2 text-right">Due Balance</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60 tabular-nums">
-              {state.corporateCustomers.map((corp) => {
-                const moves = state.corporateMovements.filter((m) => m.corporateId === corp.id);
-                const recv = moves.filter((m) => m.qtyDelta > 0).reduce((s, m) => s + m.qtyDelta, 0);
-                const deliv = moves
-                  .filter((m) => m.qtyDelta < 0)
-                  .reduce((s, m) => s + Math.abs(m.qtyDelta), 0);
-                return (
-                  <tr key={corp.id}>
-                    <td className="py-2.5 font-medium text-slate-900">{corp.name}</td>
-                    <td className="py-2.5 text-[#0071E3] font-medium">{corp.billingBasis}</td>
-                    <td className="py-2.5 text-right font-mono">{recv}</td>
-                    <td className="py-2.5 text-right font-mono">{deliv}</td>
-                    <td className="py-2.5 text-right font-mono font-semibold">{Math.max(0, recv - deliv)}</td>
-                    <td className="py-2.5 text-right font-mono">{formatMoney(corp.outstandingBalance, sym)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 text-slate-500">
+                  <th className="py-2">Corporate Client</th>
+                  <th className="py-2">Billing Basis</th>
+                  <th className="py-2 text-right">Received Pcs</th>
+                  <th className="py-2 text-right">Delivered Pcs</th>
+                  <th className="py-2 text-right">Net Pending</th>
+                  <th className="py-2 text-right">Discounts (Range)</th>
+                  <th className="py-2 text-right">Net Billed (Range)</th>
+                  <th className="py-2 text-right">Collected (Range)</th>
+                  <th className="py-2 text-right">Current Due</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                {corporateReportRows.map((row) => (
+                  <tr key={row.corp.id}>
+                    <td className="py-2.5 font-medium text-slate-900">{row.corp.name}</td>
+                    <td className="py-2.5 text-[#0071E3] font-medium">{row.corp.billingBasis}</td>
+                    <td className="py-2.5 text-right font-mono">{row.recv}</td>
+                    <td className="py-2.5 text-right font-mono">{row.deliv}</td>
+                    <td className="py-2.5 text-right font-mono font-semibold">{row.pending}</td>
+                    <td className="py-2.5 text-right font-mono text-amber-700">
+                      {row.periodDiscounts > 0 ? `-${formatMoney(row.periodDiscounts, sym)}` : '—'}
+                    </td>
+                    <td className="py-2.5 text-right font-mono font-semibold">
+                      {formatMoney(row.netBilled, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                      {formatMoney(row.collected, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono">
+                      {formatMoney(row.corp.outstandingBalance, sym)}
+                    </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {group === 'Inventory' && (
         <div className="liquid-glass rounded-2xl p-6">
           <h2 className="text-base font-semibold text-slate-900 mb-4">
-            Chemical Stock Valuation &amp; Low-Stock Report
+            Chemical Activity ({rangeLabel}) &amp; Current Valuation
           </h2>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200/80 text-slate-500">
-                <th className="py-2">Item</th>
-                <th className="py-2">Batch</th>
-                <th className="py-2 text-right">On Hand</th>
-                <th className="py-2 text-right">Threshold</th>
-                <th className="py-2 text-right">Valuation</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60 tabular-nums">
-              {state.chemicals.map((c) => (
-                <tr key={c.id}>
-                  <td className="py-2.5 font-medium text-slate-900">{c.name}</td>
-                  <td className="py-2.5 font-mono text-slate-500">{c.batchNumber}</td>
-                  <td className="py-2.5 text-right font-mono">
-                    {c.currentQty} {c.unit}
-                  </td>
-                  <td className="py-2.5 text-right font-mono">
-                    {c.lowStockThreshold} {c.unit}
-                  </td>
-                  <td className="py-2.5 text-right font-mono font-semibold">
-                    {formatMoney(c.currentQty * c.purchaseCost, sym)}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 text-slate-500">
+                  <th className="py-2">Item</th>
+                  <th className="py-2">Category · Batch</th>
+                  <th className="py-2 text-right">Purchased (Range)</th>
+                  <th className="py-2 text-right">Consumed (Range)</th>
+                  <th className="py-2 text-right">Consumption Cost</th>
+                  <th className="py-2 text-right">On Hand</th>
+                  <th className="py-2 text-right">Valuation</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                {inventoryReportRows.map(({ chem: c, purchasedQty, consumedQty, consumedCost }) => (
+                  <tr key={c.id}>
+                    <td className="py-2.5 font-medium text-slate-900">{c.name}</td>
+                    <td className="py-2.5 font-mono text-slate-500">
+                      {c.category} · {c.batchNumber}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                      {purchasedQty} {c.unit}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-amber-700">
+                      {consumedQty} {c.unit}
+                    </td>
+                    <td className="py-2.5 text-right font-mono">
+                      {formatMoney(consumedCost, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono">
+                      {c.currentQty} {c.unit}
+                    </td>
+                    <td className="py-2.5 text-right font-mono font-semibold">
+                      {formatMoney(c.currentQty * c.purchaseCost, sym)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {group === 'Operations' && (
         <div className="liquid-glass rounded-2xl p-6">
           <h2 className="text-base font-semibold text-slate-900 mb-4">
-            Orders by Stage &amp; Exception Performance ({filteredOrders.length} in range)
+            Orders by Stage &amp; Exception Performance ({filteredOrders.length} in {rangeLabel})
           </h2>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200/80 text-slate-500">
-                <th className="py-2">Order</th>
-                <th className="py-2">Customer</th>
-                <th className="py-2">Stage</th>
-                <th className="py-2">Exceptions</th>
-                <th className="py-2 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60 tabular-nums">
-              {filteredOrders.map((o) => (
-                <tr key={o.id}>
-                  <td className="py-2.5 font-mono font-semibold text-slate-900">{o.id}</td>
-                  <td className="py-2.5">{o.customerName}</td>
-                  <td className="py-2.5 font-medium text-[#0071E3]">{o.stage}</td>
-                  <td className="py-2.5 text-slate-600">{o.exceptions.length}</td>
-                  <td className="py-2.5 text-right font-mono">{formatMoney(o.totalAmount, sym)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 text-slate-500">
+                  <th className="py-2">Order</th>
+                  <th className="py-2">Date</th>
+                  <th className="py-2">Customer</th>
+                  <th className="py-2">Stage</th>
+                  <th className="py-2">Exceptions</th>
+                  <th className="py-2 text-right">Gross</th>
+                  <th className="py-2 text-right">Discount</th>
+                  <th className="py-2 text-right">Net Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                {filteredOrders.map((o) => {
+                  const m = computeOrderMetrics(o);
+                  return (
+                    <tr key={o.id}>
+                      <td className="py-2.5 font-mono font-semibold text-slate-900">{o.id}</td>
+                      <td className="py-2.5 font-mono text-slate-500">
+                        {new Date(o.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-2.5">{o.customerName}</td>
+                      <td className="py-2.5 font-medium text-[#0071E3]">{o.stage}</td>
+                      <td className="py-2.5 text-slate-600">{o.exceptions.length}</td>
+                      <td className="py-2.5 text-right font-mono">{formatMoney(m.gross, sym)}</td>
+                      <td className="py-2.5 text-right font-mono text-amber-700">
+                        {m.totalDiscount > 0 ? `-${formatMoney(m.totalDiscount, sym)}` : '—'}
+                      </td>
+                      <td className="py-2.5 text-right font-mono font-semibold">
+                        {formatMoney(m.netSales, sym)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {group === 'Staff' && (
         <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">Staff Payroll &amp; Advances</h2>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200/80 text-slate-500">
-                <th className="py-2">Employee</th>
-                <th className="py-2">Pay Structure</th>
-                <th className="py-2 text-right">Base Rate</th>
-                <th className="py-2 text-right">Advance Balance</th>
-                <th className="py-2 text-right">Salary Due</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60 tabular-nums">
-              {state.employees.map((e) => (
-                <tr key={e.id}>
-                  <td className="py-2.5 font-medium text-slate-900">{e.name}</td>
-                  <td className="py-2.5 text-slate-600">{e.payType}</td>
-                  <td className="py-2.5 text-right font-mono">{formatMoney(e.baseRate, sym)}</td>
-                  <td className="py-2.5 text-right font-mono text-amber-700">
-                    {formatMoney(e.advanceBalance, sym)}
-                  </td>
-                  <td className="py-2.5 text-right font-mono">{formatMoney(e.salaryDue, sym)}</td>
+          <h2 className="text-base font-semibold text-slate-900 mb-4">
+            Staff Payroll, Fines &amp; Advances ({rangeLabel})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200/80 text-slate-500">
+                  <th className="py-2">Employee</th>
+                  <th className="py-2">Pay Structure</th>
+                  <th className="py-2 text-right">Base Rate</th>
+                  <th className="py-2 text-right">Period Gross</th>
+                  <th className="py-2 text-right">Period Net Paid</th>
+                  <th className="py-2 text-right">Fines (Range)</th>
+                  <th className="py-2 text-right">Advance Balance</th>
+                  <th className="py-2 text-right">Salary Due</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                {staffReportRows.map(({ employee: e, periodGross, periodNetPaid, periodFines }) => (
+                  <tr key={e.id}>
+                    <td className="py-2.5 font-medium text-slate-900">{e.name}</td>
+                    <td className="py-2.5 text-slate-600">{e.payType}</td>
+                    <td className="py-2.5 text-right font-mono">{formatMoney(e.baseRate, sym)}</td>
+                    <td className="py-2.5 text-right font-mono">{formatMoney(periodGross, sym)}</td>
+                    <td className="py-2.5 text-right font-mono text-emerald-700 font-semibold">
+                      {formatMoney(periodNetPaid, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-rose-600">
+                      {periodFines > 0 ? formatMoney(periodFines, sym) : '—'}
+                    </td>
+                    <td className="py-2.5 text-right font-mono text-amber-700">
+                      {formatMoney(e.advanceBalance, sym)}
+                    </td>
+                    <td className="py-2.5 text-right font-mono">{formatMoney(e.salaryDue, sym)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {group === 'Audit' && canAccessBlackBox && (
         <div className="liquid-glass rounded-2xl p-6">
           <h2 className="text-base font-semibold text-slate-900 mb-4">
-            Audit Exception Summary ({filteredAudit.length} events)
+            Audit Exception Summary ({filteredAudit.length} events in {rangeLabel})
           </h2>
           <div className="divide-y divide-slate-200/60 text-xs">
             {filteredAudit.map((ev) => (

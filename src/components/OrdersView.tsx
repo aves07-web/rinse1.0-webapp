@@ -6,6 +6,7 @@ import {
   PackageCheck,
   Pencil,
   Plus,
+  QrCode,
   Search,
   SlidersHorizontal,
   Tag,
@@ -112,6 +113,7 @@ interface OrdersViewProps {
   onUpdateQuantityDiscountRules?: (rules: QuantityDiscountRule[]) => void;
   onAddMoneyAccount?: (params: QuickAddMoneyAccountParams) => string | null;
   onOpenDocument: (type: 'invoice' | 'token', id: string) => void;
+  onOpenQrScanner?: () => void;
 }
 
 export function OrdersView({
@@ -133,6 +135,7 @@ export function OrdersView({
   onUpdateQuantityDiscountRules,
   onAddMoneyAccount,
   onOpenDocument,
+  onOpenQrScanner,
 }: OrdersViewProps) {
   const sym = state.settings.currencySymbol;
   const theme = state.settings.appearanceTheme || 'colorful';
@@ -510,13 +513,25 @@ export function OrdersView({
           </p>
         </div>
 
-        <button
-          onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors self-start sm:self-auto whitespace-nowrap"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          {showCreate ? 'Close Intake Form' : 'New Order'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onOpenQrScanner && (
+            <button
+              type="button"
+              onClick={onOpenQrScanner}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl btn-secondary transition-colors whitespace-nowrap"
+            >
+              <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
+              Scan QR
+            </button>
+          )}
+          <button
+            onClick={() => setShowCreate((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {showCreate ? 'Close Intake Form' : 'New Order'}
+          </button>
+        </div>
       </div>
 
       {/* New Order Intake Form */}

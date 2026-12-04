@@ -186,9 +186,17 @@
 }
 
 .a4-invoice-table tr,
-.a4-signature-keep {
+.a4-signature-keep,
+.thermal-token-sheet {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+.thermal-token-sheet {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -224,4 +232,11 @@
     min-height: auto !important;
     padding: 0 !important;
   }
+  .thermal-token-sheet {
+    width: auto !important;
+    max-width: 82mm !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
+  }
 }
+

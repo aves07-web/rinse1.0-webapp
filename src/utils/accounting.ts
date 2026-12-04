@@ -2,6 +2,7 @@ import {
   Account,
   AccountType,
   BlackBoxEvent,
+  Invoice,
   JournalEntry,
   JournalLine,
   MoneySourceChannel,
@@ -454,3 +455,276 @@ export function computeFinancialStatements(accounts: Account[]) {
     trialCreditTotal: Number(trialCreditTotal.toFixed(2)),
   };
 }
+
+export function extractLocalDateKey(isoOrDate?: string): string {
+  if (!isoOrDate) return toDateInputValue();
+  const trimmed = isoOrDate.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return trimmed.slice(0, 10);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function isDateKeyInRange(
+  isoOrDate: string | undefined,
+  fromDate?: string,
+  toDate?: string
+): boolean {
+  if (!isoOrDate) return false;
+  const key = extractLocalDateKey(isoOrDate);
+  if (fromDate && key < fromDate) return false;
+  if (toDate && key > toDate) return false;
+  return true;
+}
+
+export interface BillingMetrics {
+  gross: number;
+  lineDiscount: number;
+  orderOrInvoiceDiscount: number;
+  totalDiscount: number;
+  netSales: number;
+}
+
+export function computeOrderMetrics(order: {
+  lines: Array<{ quantityOrdered: number; unitPrice: number; discount: number }>;
+  orderDiscount: number;
+  additionalCharge: number;
+  addAdditionalToOrder: boolean;
+}): BillingMetrics {
+  let itemsGross = 0;
+  let lineDiscount = 0;
+  for (const l of order.lines || []) {
+    const calc = computeLineNetAmount(l.quantityOrdered, l.unitPrice, l.discount);
+    itemsGross += calc.gross;
+    lineDiscount += calc.discount;
+  }
+  const extra = order.addAdditionalToOrder ? Math.max(0, Number(order.additionalCharge) || 0) : 0;
+  const gross = Number((itemsGross + extra).toFixed(2));
+  const afterLine = Math.max(0, Number((gross - lineDiscount).toFixed(2)));
+  const orderDiscount = Number(
+    Math.min(afterLine, Math.max(0, Number(order.orderDiscount) || 0)).toFixed(2)
+  );
+  const totalDiscount = Number((lineDiscount + orderDiscount).toFixed(2));
+  const netSales = Number(Math.max(0, gross - totalDiscount).toFixed(2));
+  return {
+    gross,
+    lineDiscount: Number(lineDiscount.toFixed(2)),
+    orderOrInvoiceDiscount: orderDiscount,
+    totalDiscount,
+    netSales,
+  };
+}
+
+export function computeInvoiceMetrics(invoice: {
+  lines: Array<{ quantity: number; unitPrice: number; discount: number }>;
+  discountTotal: number;
+  extraCharges: number;
+}): BillingMetrics {
+  let itemsGross = 0;
+  let lineDiscount = 0;
+  for (const l of invoice.lines || []) {
+    const calc = computeLineNetAmount(l.quantity, l.unitPrice, l.discount);
+    itemsGross += calc.gross;
+    lineDiscount += calc.discount;
+  }
+  const extra = Math.max(0, Number(invoice.extraCharges) || 0);
+  const gross = Number((itemsGross + extra).toFixed(2));
+  const afterLine = Math.max(0, Number((gross - lineDiscount).toFixed(2)));
+  const invoiceDiscount = Number(
+    Math.min(afterLine, Math.max(0, Number(invoice.discountTotal) || 0)).toFixed(2)
+  );
+  const totalDiscount = Number((lineDiscount + invoiceDiscount).toFixed(2));
+  const netSales = Number(Math.max(0, gross - totalDiscount).toFixed(2));
+  return {
+    gross,
+    lineDiscount: Number(lineDiscount.toFixed(2)),
+    orderOrInvoiceDiscount: invoiceDiscount,
+    totalDiscount,
+    netSales,
+  };
+}
+
+const NON_OPERATING_JOURNAL_CATEGORIES = new Set<JournalEntry['category']>([
+  'Owner Draw',
+  'Owner Capital',
+  'Loan',
+  'Opening Balance',
+  'Opening Adjustment',
+]);
+
+export interface PeriodProfitAndLossResult {
+  grossBilled: number;
+  lineDiscounts: number;
+  orderInvoiceDiscounts: number;
+  totalDiscountsAllowed: number;
+  netSalesBilled: number;
+  revenueAccounts: Array<{ code: string; name: string; amount: number }>;
+  expenseAccounts: Array<{ code: string; name: string; amount: number }>;
+  totalRevenue: number;
+  totalExpense: number;
+  netProfit: number;
+}
+
+export function computePeriodProfitAndLoss(params: {
+  accounts: Account[];
+  journalEntries: JournalEntry[];
+  orders?: Array<{
+    isOpening?: boolean;
+    createdAt: string;
+    lines: Array<{ quantityOrdered: number; unitPrice: number; discount: number }>;
+    orderDiscount: number;
+    additionalCharge: number;
+    addAdditionalToOrder: boolean;
+  }>;
+  invoices?: Array<{
+    isOpening?: boolean;
+    orderId?: string;
+    issuedAt: string;
+    lines: Array<{ quantity: number; unitPrice: number; discount: number }>;
+    discountTotal: number;
+    extraCharges: number;
+  }>;
+  fromDate?: string;
+  toDate?: string;
+  includeAllDates?: boolean;
+}): PeriodProfitAndLossResult {
+  const { accounts, journalEntries, orders = [], invoices = [], fromDate, toDate, includeAllDates } = params;
+
+  const inRange = (iso?: string) =>
+    includeAllDates ? true : isDateKeyInRange(iso, fromDate, toDate);
+
+  // Billing metrics (Gross - Discounts = Net Sales) avoiding double counting order + its auto-generated invoice
+  let grossBilled = 0;
+  let lineDiscounts = 0;
+  let orderInvoiceDiscounts = 0;
+
+  for (const o of orders) {
+    if (o.isOpening || !inRange(o.createdAt)) continue;
+    const m = computeOrderMetrics(o);
+    grossBilled += m.gross;
+    lineDiscounts += m.lineDiscount;
+    orderInvoiceDiscounts += m.orderOrInvoiceDiscount;
+  }
+
+  for (const inv of invoices) {
+    if (inv.isOpening || inv.orderId || !inRange(inv.issuedAt)) continue;
+    const m = computeInvoiceMetrics(inv);
+    grossBilled += m.gross;
+    lineDiscounts += m.lineDiscount;
+    orderInvoiceDiscounts += m.orderOrInvoiceDiscount;
+  }
+
+  const totalDiscountsAllowed = Number((lineDiscounts + orderInvoiceDiscounts).toFixed(2));
+  const netSalesBilled = Number(Math.max(0, grossBilled - totalDiscountsAllowed).toFixed(2));
+
+  // Accrual Ledger Revenue & Expense sums strictly from operating journals in range
+  const revAccList = accounts.filter((a) => a.type === 'Revenue');
+  const expAccList = accounts.filter((a) => a.type === 'Expense');
+  const revMap = new Map<string, number>(revAccList.map((a) => [a.code, 0]));
+  const expMap = new Map<string, number>(expAccList.map((a) => [a.code, 0]));
+
+  for (const je of journalEntries) {
+    if (je.isOpening || NON_OPERATING_JOURNAL_CATEGORIES.has(je.category)) continue;
+    if (!inRange(je.date)) continue;
+    for (const line of je.lines) {
+      if (revMap.has(line.accountCode)) {
+        revMap.set(
+          line.accountCode,
+          Number(((revMap.get(line.accountCode) || 0) + (line.credit - line.debit)).toFixed(2))
+        );
+      } else if (expMap.has(line.accountCode)) {
+        expMap.set(
+          line.accountCode,
+          Number(((expMap.get(line.accountCode) || 0) + (line.debit - line.credit)).toFixed(2))
+        );
+      }
+    }
+  }
+
+  const revenueAccounts = revAccList.map((a) => ({
+    code: a.code,
+    name: a.name,
+    amount: Number((revMap.get(a.code) || 0).toFixed(2)),
+  }));
+  const expenseAccounts = expAccList.map((a) => ({
+    code: a.code,
+    name: a.name,
+    amount: Number((expMap.get(a.code) || 0).toFixed(2)),
+  }));
+
+  const totalRevenue = Number(revenueAccounts.reduce((s, r) => s + r.amount, 0).toFixed(2));
+  const totalExpense = Number(expenseAccounts.reduce((s, e) => s + e.amount, 0).toFixed(2));
+  const netProfit = Number((totalRevenue - totalExpense).toFixed(2));
+
+  return {
+    grossBilled: Number(grossBilled.toFixed(2)),
+    lineDiscounts: Number(lineDiscounts.toFixed(2)),
+    orderInvoiceDiscounts: Number(orderInvoiceDiscounts.toFixed(2)),
+    totalDiscountsAllowed,
+    netSalesBilled,
+    revenueAccounts,
+    expenseAccounts,
+    totalRevenue,
+    totalExpense,
+    netProfit,
+  };
+}
+
+export function allocateCorporatePaymentToInvoices(params: {
+  invoices: Invoice[];
+  corpId: string;
+  totalPaid: number;
+  splits: PaymentSplit[];
+  targetInvoiceId?: string;
+}): Invoice[] {
+  const { invoices, corpId, totalPaid, splits, targetInvoiceId } = params;
+  if (totalPaid <= 0) return invoices;
+
+  const unpaidSorted = invoices
+    .filter((inv) => inv.corporateId === corpId && inv.dueAmount > 0)
+    .sort((a, b) => {
+      const ta = new Date(a.issuedAt).getTime();
+      const tb = new Date(b.issuedAt).getTime();
+      if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) {
+        return ta - tb;
+      }
+      return a.id.localeCompare(b.id);
+    });
+
+  if (unpaidSorted.length === 0) return invoices;
+
+  const trimmedTarget = targetInvoiceId?.trim().toLowerCase();
+  const orderedTargets = trimmedTarget
+    ? [
+        ...unpaidSorted.filter((inv) => inv.id.toLowerCase() === trimmedTarget),
+        ...unpaidSorted.filter((inv) => inv.id.toLowerCase() !== trimmedTarget),
+      ]
+    : unpaidSorted;
+
+  let remaining = Number(totalPaid.toFixed(2));
+  const nowIso = new Date().toISOString();
+  const updates = new Map<string, Invoice>();
+
+  for (const inv of orderedTargets) {
+    if (remaining <= 0) break;
+    const apply = Math.min(remaining, inv.dueAmount);
+    if (apply <= 0) continue;
+    remaining = Number((remaining - apply).toFixed(2));
+    const nextPaid = Number((inv.paidAmount + apply).toFixed(2));
+    const nextDue = Number(Math.max(0, inv.dueAmount - apply).toFixed(2));
+    updates.set(inv.id, {
+      ...inv,
+      paidAmount: nextPaid,
+      dueAmount: nextDue,
+      paymentMode: derivePaymentModeLabel(nextPaid, inv.grandTotal, splits),
+      updatedAt: nowIso,
+    });
+  }
+
+  return invoices.map((inv) => updates.get(inv.id) || inv);
+}
+
+
