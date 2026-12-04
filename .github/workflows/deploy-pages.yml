@@ -29,7 +29,7 @@ jobs:
       - name: Install dependencies
         env:
           NODE_ENV: development
-        run: npm ci --include=dev --no-audit --no-fund
+        run: npm install --include=dev --no-audit --no-fund
 
       - name: Ensure Linux native bindings
         run: |
