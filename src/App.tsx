@@ -6,17 +6,13 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
-  CheckCircle2,
   Cloud,
   CloudOff,
   FlaskConical,
   LayoutDashboard,
   LogOut,
-  Menu,
   Package,
-  Plus,
   Printer,
-  QrCode,
   RefreshCw,
   Scale,
   Search,
@@ -64,16 +60,27 @@ import { CustomersView } from './components/CustomersView';
 import { DashboardView } from './components/DashboardView';
 import { DocumentsPrintView } from './components/DocumentsPrintView';
 import { EmployeesExpensesView } from './components/EmployeesExpensesView';
+import { DockTabKey, FloatingBottomDock } from './components/FloatingBottomDock';
 import { InventoryView } from './components/InventoryView';
 import { LoginView } from './components/LoginView';
+import { MenuBottomSheet, NavMenuItem } from './components/MenuBottomSheet';
 import { NotificationCenter } from './components/NotificationCenter';
 import { OpeningBalanceView } from './components/OpeningBalanceView';
 import { OrdersView } from './components/OrdersView';
 import { QrScannerModal } from './components/QrScannerModal';
+import { QuickOrderFloatingWindow } from './components/QuickOrderFloatingWindow';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { QuickAddMoneyAccountParams } from './components/SplitPaymentInput';
 import { TasksCalendarView } from './components/TasksCalendarView';
+import {
+  applyColorScheme,
+  ColorScheme,
+  getInitialColorScheme,
+  ThemeToggleSwitch,
+} from './components/ThemeToggleSwitch';
+import { ToastItem, ToastStack, ToastVariant } from './components/ToastStack';
+import { useScrollMetrics } from './hooks/useScrollMetrics';
 import { INITIAL_ERP_STATE } from './data/seedData';
 import {
   Account,
@@ -243,7 +250,20 @@ export default function App() {
     'statements' | 'journals' | 'drawCashIn' | 'coa'
   >('statements');
   const [permissionError, setPermissionError] = useState<string>('');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [colorScheme, setColorScheme] = useState<ColorScheme>(() => getInitialColorScheme());
+  const toggleColorScheme = useCallback(() => {
+    setColorScheme((prev) => {
+      const next: ColorScheme = prev === 'dark' ? 'light' : 'dark';
+      applyColorScheme(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    applyColorScheme(colorScheme);
+  }, [colorScheme]);
+
+  const [menuSheetOpen, setMenuSheetOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
@@ -252,6 +272,12 @@ export default function App() {
     mode: 'invoice',
   });
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [qrMinimized, setQrMinimized] = useState(false);
+  const [qrHasLiveMatch, setQrHasLiveMatch] = useState(false);
+  const [quickOrderOpen, setQuickOrderOpen] = useState(false);
+  const [quickOrderMinimized, setQuickOrderMinimized] = useState(false);
+  const [quickOrderDraftCount, setQuickOrderDraftCount] = useState(0);
+  const { showScrollTop, scrollToTop } = useScrollMetrics(40, 300);
   const [qrScannerInitialCode, setQrScannerInitialCode] = useState('');
   const [pendingScanUrlCode, setPendingScanUrlCode] = useState<string>(() => {
     try {
@@ -274,14 +300,45 @@ export default function App() {
   const [undoStack, setUndoStack] = useState<ErpState[]>([]);
   const [redoStack, setRedoStack] = useState<ErpState[]>([]);
 
-  // Centralized Delete Confirmation Modal & Toast Feedback
+  // Centralized Delete Confirmation Modal & Top-Right Stacked Toasts
   const [deleteRequest, setDeleteRequest] = useState<DeleteConfirmationRequest | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
-  const showToast = useCallback((msg: string) => {
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    setToastMsg(msg);
-    toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 3200);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastTimersRef = useRef<Map<string, { exit?: number; remove?: number }>>(new Map());
+
+  const dismissToast = useCallback((id: string) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing?.exit) window.clearTimeout(existing.exit);
+    if (existing?.remove) window.clearTimeout(existing.remove);
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)));
+    const removeTimer = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 220);
+    toastTimersRef.current.set(id, { remove: removeTimer });
+  }, []);
+
+  const showToast = useCallback((msg: string, variant: ToastVariant = 'success') => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message: msg, variant, exiting: false }]);
+    const exitTimer = window.setTimeout(() => {
+      setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)));
+    }, 2760);
+    const removeTimer = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3000);
+    toastTimersRef.current.set(id, { exit: exitTimer, remove: removeTimer });
+  }, []);
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((entry) => {
+        if (entry.exit) window.clearTimeout(entry.exit);
+        if (entry.remove) window.clearTimeout(entry.remove);
+      });
+      timers.clear();
+    };
   }, []);
 
   const currentUser = useMemo(() => {
@@ -295,6 +352,7 @@ export default function App() {
   useEffect(() => {
     if (!currentUser || !pendingScanUrlCode) return;
     setQrScannerInitialCode(pendingScanUrlCode);
+    setQrMinimized(false);
     setQrScannerOpen(true);
     setPendingScanUrlCode('');
     try {
@@ -1534,7 +1592,11 @@ export default function App() {
     }
     safeSessionRemove(SESSION_USER_KEY);
     setCurrentUserId(null);
-    setMobileMenuOpen(false);
+    setMenuSheetOpen(false);
+    setQuickOrderOpen(false);
+    setQuickOrderMinimized(false);
+    setQrScannerOpen(false);
+    setQrMinimized(false);
     setQuickSearchOpen(false);
     setNotificationsOpen(false);
     setPermissionError('');
@@ -2397,6 +2459,7 @@ export default function App() {
 
       return { ...prev, orders: nextOrders, blackBox: [bb, ...prev.blackBox] };
     });
+    showToast(`Order ${orderId} moved to ${nextStage}`);
   };
 
   const handlePartialDeliver = (orderId: string, deliveries: Record<string, number>) => {
@@ -7403,27 +7466,22 @@ export default function App() {
 
   // --- NAVIGATION & QUICK SEARCH ---
 
-  const allNavItems: Array<{
-    id: NavSection;
-    label: string;
-    icon: typeof LayoutDashboard;
-    iconColor: string;
-  }> = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, iconColor: 'text-sky-300' },
-    { id: 'analytics', label: 'Analytics & Charts', icon: TrendingUp, iconColor: 'text-indigo-300' },
-    { id: 'tasks', label: 'Tasks & Calendar', icon: CalendarClock, iconColor: 'text-amber-300' },
-    { id: 'orders', label: 'Retail Orders', icon: Package, iconColor: 'text-cyan-300' },
-    { id: 'customers', label: 'Customers', icon: Users, iconColor: 'text-emerald-300' },
-    { id: 'corporate', label: 'Corporate Accounts', icon: Building2, iconColor: 'text-violet-300' },
-    { id: 'catalogue', label: 'Products & Services', icon: Tag, iconColor: 'text-pink-300' },
-    { id: 'inventory', label: 'Chemicals & Suppliers', icon: FlaskConical, iconColor: 'text-teal-300' },
-    { id: 'accounting', label: 'Accounting', icon: BookOpen, iconColor: 'text-lime-300' },
-    { id: 'opening-balance', label: 'Opening Balance', icon: Scale, iconColor: 'text-orange-300' },
-    { id: 'employees', label: 'Staff & Expenses', icon: WalletCards, iconColor: 'text-rose-300' },
-    { id: 'documents', label: 'Invoices & Tokens', icon: Printer, iconColor: 'text-blue-200' },
-    { id: 'reports', label: 'Reports', icon: BarChart3, iconColor: 'text-purple-300' },
-    { id: 'blackbox', label: 'Black Box', icon: ShieldCheck, iconColor: 'text-red-300' },
-    { id: 'settings', label: 'Settings', icon: Settings, iconColor: 'text-slate-300' },
+  const allNavItems: NavMenuItem[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, iconColor: 'text-sky-500 dark:text-sky-300', group: 'operations' },
+    { id: 'orders', label: 'Retail Orders', icon: Package, iconColor: 'text-cyan-500 dark:text-cyan-300', group: 'operations' },
+    { id: 'corporate', label: 'Corporate Accounts', icon: Building2, iconColor: 'text-violet-500 dark:text-violet-300', group: 'operations' },
+    { id: 'customers', label: 'Customers', icon: Users, iconColor: 'text-emerald-500 dark:text-emerald-300', group: 'operations' },
+    { id: 'catalogue', label: 'Products & Services', icon: Tag, iconColor: 'text-pink-500 dark:text-pink-300', group: 'operations' },
+    { id: 'tasks', label: 'Tasks & Calendar', icon: CalendarClock, iconColor: 'text-amber-500 dark:text-amber-300', group: 'operations' },
+    { id: 'documents', label: 'Invoices & Tokens', icon: Printer, iconColor: 'text-blue-500 dark:text-blue-300', group: 'operations' },
+    { id: 'reports', label: 'Reports', icon: BarChart3, iconColor: 'text-purple-500 dark:text-purple-300', group: 'finance' },
+    { id: 'analytics', label: 'Analytics & Charts', icon: TrendingUp, iconColor: 'text-indigo-500 dark:text-indigo-300', group: 'finance' },
+    { id: 'accounting', label: 'Accounting & P&L', icon: BookOpen, iconColor: 'text-lime-600 dark:text-lime-300', group: 'finance' },
+    { id: 'opening-balance', label: 'Opening Balance', icon: Scale, iconColor: 'text-orange-500 dark:text-orange-300', group: 'finance' },
+    { id: 'inventory', label: 'Chemicals & Suppliers', icon: FlaskConical, iconColor: 'text-teal-500 dark:text-teal-300', group: 'finance' },
+    { id: 'employees', label: 'Staff & Expenses', icon: WalletCards, iconColor: 'text-rose-500 dark:text-rose-300', group: 'finance' },
+    { id: 'blackbox', label: 'Black Box', icon: ShieldCheck, iconColor: 'text-red-500 dark:text-red-300', group: 'system' },
+    { id: 'settings', label: 'App Settings', icon: Settings, iconColor: 'text-slate-600 dark:text-slate-300', group: 'system' },
   ];
 
   // Strictly hide Black Box for ALL roles except Owner
@@ -7432,6 +7490,23 @@ export default function App() {
       allowedSections.includes(item.id) &&
       (item.id !== 'blackbox' || currentUser?.role === 'Owner')
   );
+
+  const openOrRestoreQrScanner = useCallback((initialCode?: string) => {
+    if (typeof initialCode === 'string') {
+      setQrScannerInitialCode(initialCode);
+    }
+    setQrMinimized(false);
+    setQrScannerOpen(true);
+    setQuickOrderMinimized(true);
+    setMenuSheetOpen(false);
+  }, []);
+
+  const openOrRestoreQuickOrder = useCallback(() => {
+    setQuickOrderMinimized(false);
+    setQuickOrderOpen(true);
+    setQrMinimized(true);
+    setMenuSheetOpen(false);
+  }, []);
 
   const unreadNotifCount = state.notifications.filter((n) => !n.read).length;
 
@@ -7536,360 +7611,245 @@ export default function App() {
     (currentUser.role === 'Owner' || activePerms.actions.canCreateOrders);
 
   const activeTheme = state.settings.appearanceTheme || 'colorful';
+  const activeDockKey: DockTabKey =
+    quickOrderOpen && !quickOrderMinimized
+      ? 'quick-order'
+      : qrScannerOpen && !qrMinimized
+        ? 'qr-scan'
+        : menuSheetOpen
+          ? 'menu'
+          : activeSection === 'orders'
+            ? 'orders'
+            : activeSection === 'corporate'
+              ? 'corporate'
+              : 'menu';
 
   return (
-    <div data-theme={activeTheme} className="min-h-screen flex flex-col lg:flex-row text-[#1D1D1F]">
-      {/* Desktop Deep-Blue Gradient Sidebar */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 p-4 z-30">
-        <div className="erp-sidebar rounded-3xl h-full flex flex-col overflow-hidden text-white">
-          <div className="px-5 pt-6 pb-4 border-b border-white/15 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white p-1 shrink-0 overflow-hidden shadow-xs">
-                <img
-                  src={rinseLogo}
-                  alt="Rinse logo"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="text-base font-bold tracking-tight text-white whitespace-nowrap truncate">
-                  Rinse
-                </p>
-                <p className="text-[11px] text-blue-200/80 mt-0.5 truncate">
-                  {state.settings.companyName && state.settings.companyName !== 'Rinse'
-                    ? `${state.settings.companyName} · ${state.settings.currencyCode}`
-                    : `${state.settings.currencyCode} · Laundry ERP`}
-                </p>
-              </div>
+    <div
+      data-theme={activeTheme}
+      className="min-h-screen flex flex-col text-slate-900 dark:text-slate-100"
+    >
+      {/* Slim Single-Row Liquid Glass Top Header */}
+      <header className="no-print sticky top-0 z-30 px-3.5 sm:px-6 pt-3">
+        <div className="liquid-glass rounded-[20px] px-3 sm:px-4 h-[52px] sm:h-14 max-w-[1380px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
+          {/* Left: Brand + Active Module */}
+          <button
+            type="button"
+            onClick={() => {
+              if (allowedSections.includes('dashboard')) {
+                setActiveSection('dashboard');
+              }
+            }}
+            className="flex items-center gap-2.5 min-w-0 text-left group active:scale-[0.98] transition-transform"
+          >
+            <div className="w-8 h-8 rounded-xl bg-white p-0.5 shrink-0 overflow-hidden shadow-xs border border-slate-200/80 dark:border-white/20">
+              <img
+                src={rinseLogo}
+                alt="Rinse logo"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain"
+              />
             </div>
-            <div className="p-2.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-white truncate">
-                  {currentUser.displayName}
-                </p>
-                <p className="text-[11px] text-sky-300 font-medium truncate">
-                  {currentUser.role} · <span className="font-mono text-blue-200/80">{currentUser.id}</span>
-                </p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                  {state.settings.companyName || 'Rinse'}
+                </span>
+                <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">/</span>
+                <span className="text-xs font-semibold text-[#0071E3] dark:text-sky-300 truncate hidden sm:inline">
+                  {currentNavLabel}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                title="Sign out"
-                aria-label="Sign out"
-                className="p-1.5 rounded-lg text-blue-200 hover:text-white hover:bg-red-500/30 transition-colors shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-              </button>
+              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate sm:hidden leading-none mt-0.5">
+                {currentNavLabel}
+              </p>
             </div>
-          </div>
+          </button>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5" aria-label="Primary Navigation">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveSection(item.id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#0071E3] text-white shadow-md shadow-blue-950/30 ring-1 ring-white/25'
-                      : 'text-slate-100/85 hover:bg-white/12 hover:text-white'
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-white' : item.iconColor
-                    }`}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+          {/* Center Search Bar (Desktop) */}
+          <button
+            type="button"
+            onClick={() => setQuickSearchOpen(true)}
+            className="hidden md:flex items-center gap-2 px-3.5 h-10 rounded-xl liquid-glass-subtle text-xs text-slate-500 dark:text-slate-300 hover:border-[#0071E3]/50 transition-colors w-60 lg:w-72 justify-between"
+          >
+            <span className="inline-flex items-center gap-2 truncate">
+              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              Search orders, clients, tasks...
+            </span>
+            <kbd className="font-mono text-[10px] text-slate-400 dark:text-slate-500 shrink-0">
+              Ctrl K
+            </kbd>
+          </button>
 
-          {canCreateOrders && (
-            <div className="p-3 border-t border-white/15">
-              <button
-                onClick={() => {
-                  setOpenOrderIntakeFlag(true);
-                  setActiveSection('orders');
-                }}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl bg-white text-[#0f2947] hover:bg-blue-50 transition-colors shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                New Retail Order
-              </button>
-            </div>
-          )}
-        </div>
-      </aside>
+          {/* Right Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setQuickSearchOpen(true)}
+              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full liquid-glass-subtle text-slate-700 dark:text-slate-200 hover:text-[#0071E3] active:scale-[0.96] transition-all"
+              aria-label="Quick search"
+              title="Search"
+            >
+              <Search className="w-4 h-4" />
+            </button>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden flex bg-slate-900/35 backdrop-blur-xs">
-          <div className="w-72 h-full erp-sidebar p-4 flex flex-col text-white">
-            <div className="pb-4 border-b border-white/15 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-white p-0.5 shrink-0 overflow-hidden">
-                    <img
-                      src={rinseLogo}
-                      alt="Rinse logo"
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <span className="text-base font-bold text-white truncate">Rinse</span>
-                </div>
-                <button
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 rounded-xl text-blue-200 hover:text-white"
-                  aria-label="Close navigation"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="p-2.5 rounded-xl bg-white/10 border border-white/15 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-white truncate">
-                    {currentUser.displayName}
-                  </p>
-                  <p className="text-[11px] text-sky-300 font-medium truncate">
-                    {currentUser.role} · <span className="font-mono text-blue-200/80">{currentUser.id}</span>
-                  </p>
-                </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!firebaseUser) {
+                  void handleGoogleSignIn().catch((err) => {
+                    showToast(err instanceof Error ? err.message : 'Google sign-in canceled');
+                  });
+                } else if (allowedSections.includes('settings')) {
+                  setActiveSection('settings');
+                }
+              }}
+              title={
+                firebaseUser
+                  ? firestoreStatusMessage || `Cloud Sync (${cloudSyncUiState})`
+                  : pendingQueue.length > 0
+                    ? `${pendingQueue.length} change(s) saved locally in browser`
+                    : 'Connect Google Cloud Sync'
+              }
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 rounded-full border text-xs font-medium transition-all active:scale-[0.97] whitespace-nowrap shrink-0 ${
+                cloudSyncUiState === 'synced'
+                  ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : cloudSyncUiState === 'pending'
+                    ? 'bg-sky-500/12 border-sky-500/30 text-sky-700 dark:text-sky-300'
+                    : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
+                      ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                      : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {cloudSyncUiState === 'synced' ? (
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : cloudSyncUiState === 'pending' ? (
+                <RefreshCw className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 animate-spin" />
+              ) : (
+                <CloudOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              )}
+              <span className="hidden lg:inline">
+                {cloudSyncUiState === 'synced'
+                  ? 'Synced'
+                  : cloudSyncUiState === 'pending'
+                    ? pendingQueue.length > 0
+                      ? `Local (${pendingQueue.length})`
+                      : 'Syncing...'
+                    : cloudSyncUiState === 'paused'
+                      ? pendingQueue.length > 0
+                        ? `Paused (${pendingQueue.length})`
+                        : 'Retry Soon'
+                      : cloudSyncUiState === 'unauthorized'
+                        ? 'Needs Invite'
+                        : 'Cloud Off'}
+              </span>
+            </button>
+
+            {firebaseUser &&
+              cloudSyncUiState !== 'unauthorized' &&
+              (pendingQueue.length > 0 || cloudSyncUiState === 'paused') && (
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-white bg-red-500/80 hover:bg-red-600 shrink-0"
+                  onClick={() => void handleForceFirestoreSync()}
+                  className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-full bg-[#0071E3] text-white text-xs font-semibold hover:bg-[#0077ED] transition-colors whitespace-nowrap shrink-0 active:scale-[0.97]"
+                  title="Retry syncing browser outbox to Firestore now"
                 >
-                  <LogOut className="w-3 h-3" />
-                  Sign out
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sync Now</span>
                 </button>
-              </div>
-            </div>
-            <nav className="flex-1 overflow-y-auto py-3 space-y-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setActiveSection(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-medium ${
-                      isActive
-                        ? 'bg-[#0071E3] text-white ring-1 ring-white/25'
-                        : 'text-slate-100/85 hover:bg-white/12 hover:text-white'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : item.iconColor}`} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+              )}
+
+            <button
+              type="button"
+              onClick={() => setNotificationsOpen(true)}
+              aria-label="Notifications and Alerts"
+              className="relative inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-full liquid-glass-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0071E3]/50 transition-all active:scale-[0.97] whitespace-nowrap"
+            >
+              <Bell className="w-4 h-4 text-[#0071E3] dark:text-sky-400" />
+              <span className="hidden xl:inline">Alerts</span>
+              {unreadNotifCount > 0 && (
+                <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded-full bg-[#0071E3] text-white tabular-nums leading-none">
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            <ThemeToggleSwitch scheme={colorScheme} onToggle={toggleColorScheme} />
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full liquid-glass-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-400/40 transition-all active:scale-[0.97] whitespace-nowrap"
+              title="Switch Account / Sign Out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Switch Account</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Permission Restriction Banner */}
+      {permissionError && (
+        <div className="no-print px-3.5 sm:px-6 pt-3 max-w-[1380px] w-full mx-auto">
+          <div
+            role="alert"
+            className="p-3 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              {permissionError}
+            </span>
+            <button
+              onClick={() => setPermissionError('')}
+              className="text-amber-700 dark:text-amber-300 hover:opacity-80"
+              aria-label="Dismiss alert"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* Main Content Shell */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top Bar (3-zone contract: Breadcrumb — Quick Search — Actions) */}
-        <header className="no-print sticky top-0 z-20 px-4 sm:px-8 pt-4">
-          <div className="liquid-glass rounded-2xl px-4 sm:px-5 h-14 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:bg-white/80"
-                aria-label="Open menu"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
-              <div className="flex items-center gap-2 text-xs truncate">
-                <span className="text-slate-400 hidden sm:inline">Workspace</span>
-                <span className="text-slate-300 hidden sm:inline">/</span>
-                <span className="font-semibold text-slate-900 truncate">{currentNavLabel}</span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setQuickSearchOpen(true)}
-              className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/70 border border-slate-200/80 text-xs text-slate-500 hover:bg-white transition-colors w-64 justify-between"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Search className="w-3.5 h-3.5 text-slate-400" />
-                Search orders, clients, tasks...
-              </span>
-              <kbd className="font-mono text-[10px] text-slate-400">Ctrl K</kbd>
-            </button>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!firebaseUser) {
-                    void handleGoogleSignIn().catch((err) => {
-                      showToast(err instanceof Error ? err.message : 'Google sign-in canceled');
-                    });
-                  } else if (allowedSections.includes('settings')) {
-                    setActiveSection('settings');
-                  }
-                }}
-                title={
-                  firebaseUser
-                    ? firestoreStatusMessage || `Cloud Sync (${cloudSyncUiState})`
-                    : pendingQueue.length > 0
-                      ? `${pendingQueue.length} change(s) saved locally in browser`
-                      : 'Connect Google Cloud Sync'
-                }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  cloudSyncUiState === 'synced'
-                    ? 'bg-emerald-50/90 border-emerald-200 text-emerald-700 hover:bg-emerald-100/80'
-                    : cloudSyncUiState === 'pending'
-                      ? 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100/80'
-                      : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/80'
-                        : 'bg-white/80 border-slate-200/80 text-slate-600 hover:bg-white'
-                }`}
-              >
-                {cloudSyncUiState === 'synced' ? (
-                  <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                ) : cloudSyncUiState === 'pending' ? (
-                  <RefreshCw className="w-3.5 h-3.5 text-sky-600" />
-                ) : (
-                  <CloudOff className="w-3.5 h-3.5 text-amber-600" />
-                )}
-                <span className="hidden md:inline">
-                  {cloudSyncUiState === 'synced'
-                    ? 'Synced'
-                    : cloudSyncUiState === 'pending'
-                      ? pendingQueue.length > 0
-                        ? `Saved Locally (${pendingQueue.length} Pending)`
-                        : 'Syncing...'
-                      : cloudSyncUiState === 'paused'
-                        ? pendingQueue.length > 0
-                          ? `Sync Paused (${pendingQueue.length})`
-                          : 'Sync Paused - Retry Soon'
-                        : cloudSyncUiState === 'unauthorized'
-                          ? 'Needs Invite'
-                          : 'Connect Cloud'}
-                </span>
-              </button>
-              {firebaseUser &&
-                cloudSyncUiState !== 'unauthorized' &&
-                (pendingQueue.length > 0 || cloudSyncUiState === 'paused') && (
-                  <button
-                    type="button"
-                    onClick={() => void handleForceFirestoreSync()}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#0071E3] text-white text-xs font-semibold hover:bg-[#0077ED] transition-colors whitespace-nowrap shrink-0"
-                    title="Retry syncing browser outbox to Firestore now"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span className="hidden sm:inline">Sync Now</span>
-                  </button>
-                )}
-              <button
-                type="button"
-                onClick={() => {
-                  setQrScannerInitialCode('');
-                  setQrScannerOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/80 border border-slate-200/80 text-xs font-medium text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3] transition-colors whitespace-nowrap shrink-0"
-                title="Scan token or invoice QR code for live status"
-              >
-                <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
-                <span className="hidden sm:inline">Scan QR</span>
-              </button>
-              <button
-                onClick={() => setNotificationsOpen(true)}
-                className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200/80 text-xs font-medium text-slate-700 hover:bg-white transition-colors whitespace-nowrap"
-              >
-                <Bell className="w-3.5 h-3.5 text-[#0071E3]" />
-                <span className="hidden sm:inline">Alerts</span>
-                {unreadNotifCount > 0 && (
-                  <span className="font-mono font-semibold text-[#0071E3] tabular-nums">
-                    {unreadNotifCount}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200/80 text-xs font-medium text-slate-700 hover:text-red-600 hover:border-red-200 transition-colors whitespace-nowrap"
-                title="Switch Account / Sign Out"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Switch Account</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
-        {/* Permission Restriction Banner */}
-        {permissionError && (
-          <div className="no-print px-4 sm:px-8 pt-3 max-w-[1440px] w-full mx-auto">
-            <div
-              role="alert"
-              className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800 flex items-center justify-between gap-3"
-            >
-              <span className="inline-flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 shrink-0" />
-                {permissionError}
-              </span>
-              <button
-                onClick={() => setPermissionError('')}
-                className="text-amber-700 hover:text-amber-900"
-                aria-label="Dismiss alert"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+      {/* Main Content Shell with Safe Bottom Dock Clearance */}
+      <main className="flex-1 px-3.5 sm:px-6 lg:px-8 pt-4 pb-32 max-w-[1380px] w-full mx-auto">
+        {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
+          <DashboardView
+            state={state}
+            onNavigate={(sec) => {
+              if (allowedSections.includes(sec as NavSection)) {
+                setActiveSection(sec as NavSection);
+              } else {
+                requireAction(false, `view ${sec}`);
+              }
+            }}
+            onNewOrder={() => {
+              if (!requireAction(canCreateOrders, 'create retail orders')) return;
+              openOrRestoreQuickOrder();
+            }}
+            onCompleteTask={handleToggleTaskStatus}
+          />
         )}
 
-        {/* Main Viewport */}
-        <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1440px] w-full mx-auto">
-          {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
-            <DashboardView
-              state={state}
-              onNavigate={(sec) => {
-                if (allowedSections.includes(sec as NavSection)) {
-                  setActiveSection(sec as NavSection);
-                } else {
-                  requireAction(false, `view ${sec}`);
-                }
-              }}
-              onNewOrder={() => {
-                if (!requireAction(canCreateOrders, 'create retail orders')) return;
-                setOpenOrderIntakeFlag(true);
-                setActiveSection('orders');
-              }}
-              onCompleteTask={handleToggleTaskStatus}
-            />
-          )}
-
-          {activeSection === 'analytics' && allowedSections.includes('analytics') && (
-            <AnalyticsView
-              state={state}
-              canExportReports={
-                currentUser.role === 'Owner' || activePerms.actions.canExportReports
+        {activeSection === 'analytics' && allowedSections.includes('analytics') && (
+          <AnalyticsView
+            state={state}
+            isDarkMode={colorScheme === 'dark'}
+            canExportReports={
+              currentUser.role === 'Owner' || activePerms.actions.canExportReports
+            }
+            onNavigate={(sec, opts) => {
+              if (!allowedSections.includes(sec)) {
+                requireAction(false, `open ${sec}`);
+                return;
               }
-              onNavigate={(sec, opts) => {
-                if (!allowedSections.includes(sec)) {
-                  requireAction(false, `open ${sec}`);
-                  return;
-                }
-                if (sec === 'accounting' && opts?.accountingTab) {
-                  setAccountingInitialTab(opts.accountingTab);
-                }
-                setActiveSection(sec);
-              }}
-            />
-          )}
+              if (sec === 'accounting' && opts?.accountingTab) {
+                setAccountingInitialTab(opts.accountingTab);
+              }
+              setActiveSection(sec);
+            }}
+          />
+        )}
 
           {activeSection === 'tasks' && allowedSections.includes('tasks') && (
             <TasksCalendarView
@@ -7942,7 +7902,7 @@ export default function App() {
               onCollectOrderPayment={handleCollectOrderPayment}
               onUpdateQuantityDiscountRules={handleUpdateQuantityDiscountRules}
               onAddMoneyAccount={handleQuickAddMoneyAccount}
-              onOpenQrScanner={() => setQrScannerOpen(true)}
+              onOpenQrScanner={() => openOrRestoreQrScanner('')}
               onOpenDocument={(mode, id) => {
                 if (!allowedSections.includes('documents')) {
                   requireAction(false, 'view documents');
@@ -8183,7 +8143,7 @@ export default function App() {
                 currentUser.role === 'Owner' || activePerms.actions.canPostAccounting
               }
               onRecordPrint={handleRecordPrint}
-              onOpenQrScanner={() => setQrScannerOpen(true)}
+              onOpenQrScanner={() => openOrRestoreQrScanner('')}
               onRenameInvoiceId={(oldId, newId) => handleRenameIssuedId('invoice', oldId, newId)}
               onOwnerCreateCustomInvoice={handleOwnerCreateCustomInvoice}
               onOwnerCustomizeInvoice={handleOwnerCustomizeInvoice}
@@ -8210,6 +8170,7 @@ export default function App() {
                 }
                 setActiveSection(sec);
               }}
+              onShowToast={showToast}
             />
           )}
 
@@ -8335,8 +8296,7 @@ export default function App() {
               onForceFirestoreSync={handleForceFirestoreSync}
             />
           )}
-        </main>
-      </div>
+      </main>
 
       {/* Notification Center Slide-Over */}
       <NotificationCenter
@@ -8380,35 +8340,35 @@ export default function App() {
       {/* Quick Global Search Modal (Ctrl+K) */}
       {quickSearchOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-900/20 backdrop-blur-xs"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setQuickSearchOpen(false)}
         >
           <div
-            className="w-full max-w-lg liquid-glass rounded-2xl overflow-hidden"
+            className="w-full max-w-lg liquid-glass-elevated rounded-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200/70">
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200/70 dark:border-white/10">
               <Search className="w-4 h-4 text-slate-400" />
               <input
                 autoFocus
                 value={quickSearchQuery}
                 onChange={(e) => setQuickSearchQuery(e.target.value)}
                 placeholder="Jump to order ID, customer, corporate client, or task..."
-                className="flex-1 text-sm bg-transparent focus:outline-none"
+                className="flex-1 text-sm bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
               />
               <button
                 onClick={() => setQuickSearchOpen(false)}
-                className="text-xs text-slate-400 hover:text-slate-700"
+                className="min-h-[36px] px-2 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 Esc
               </button>
             </div>
-            <div className="max-h-72 overflow-y-auto divide-y divide-slate-200/60">
+            <div className="max-h-72 overflow-y-auto divide-y divide-slate-200/60 dark:divide-white/10">
               {searchResults.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500">
+                <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                   {quickSearchQuery
                     ? 'No matching records found.'
-                    : `Type to search across accessible orders, customers, and tasks.`}
+                    : 'Type to search across accessible orders, customers, and tasks.'}
                 </div>
               ) : (
                 searchResults.map((res, idx) => (
@@ -8419,10 +8379,10 @@ export default function App() {
                       setQuickSearchOpen(false);
                       setQuickSearchQuery('');
                     }}
-                    className="w-full text-left px-4 py-3 hover:bg-white/70 flex items-center justify-between text-xs"
+                    className="w-full min-h-[44px] text-left px-4 py-3 hover:bg-white/70 dark:hover:bg-white/8 flex items-center justify-between text-xs"
                   >
-                    <span className="font-medium text-slate-900">{res.label}</span>
-                    <span className="text-slate-500">{res.sub}</span>
+                    <span className="font-medium text-slate-900 dark:text-slate-100">{res.label}</span>
+                    <span className="text-slate-500 dark:text-slate-400">{res.sub}</span>
                   </button>
                 ))
               )}
@@ -8439,15 +8399,15 @@ export default function App() {
         state.orders.length === 0 &&
         state.journalEntries.length === 0 &&
         activeSection !== 'opening-balance' && (
-          <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs">
-            <div className="w-full max-w-md liquid-glass rounded-2xl p-6 space-y-4">
+          <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs">
+            <div className="w-full max-w-md liquid-glass-elevated rounded-2xl p-6 space-y-4">
               <div className="flex items-center gap-2.5">
-                <Scale className="w-5 h-5 text-[#0071E3]" />
-                <h3 className="text-base font-semibold text-slate-900">
+                <Scale className="w-5 h-5 text-[#0071E3] dark:text-sky-400" />
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Start With Opening Balances?
                 </h3>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 If your laundry business is already running, enter your existing cash, bank, customer dues, corporate pending linen, and capital in the Opening Balance wizard.
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
@@ -8456,7 +8416,7 @@ export default function App() {
                   onClick={() =>
                     commitState((prev) => ({ ...prev, openingBalancePromptDismissed: true }))
                   }
-                  className="px-3.5 py-2 text-xs font-medium rounded-xl bg-white border border-slate-200 text-slate-700"
+                  className="min-h-[44px] px-4 py-2 text-xs font-medium rounded-xl btn-secondary"
                 >
                   Skip for now
                 </button>
@@ -8466,7 +8426,7 @@ export default function App() {
                     commitState((prev) => ({ ...prev, openingBalancePromptDismissed: true }));
                     setActiveSection('opening-balance');
                   }}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                  className="min-h-[44px] px-4 py-2 text-xs font-semibold rounded-xl btn-primary"
                 >
                   Open Opening Balance
                 </button>
@@ -8474,46 +8434,126 @@ export default function App() {
             </div>
           </div>
         )}
+
       {/* Centralized Delete Confirmation Popup */}
       <ConfirmDeleteModal
         request={deleteRequest}
         onCancel={() => setDeleteRequest(null)}
       />
 
-      {/* Live Camera QR Scanner & Order Status Modal */}
+      {/* Quick Order Creation Floating Liquid Glass Sheet */}
+      {canCreateOrders && (
+        <QuickOrderFloatingWindow
+          open={quickOrderOpen}
+          minimized={quickOrderMinimized}
+          state={state}
+          onMinimize={() => setQuickOrderMinimized(true)}
+          onClose={() => {
+            setQuickOrderOpen(false);
+            setQuickOrderMinimized(false);
+          }}
+          onCreateOrder={(payload) => {
+            handleCreateOrder(payload);
+            if (allowedSections.includes('orders')) {
+              setActiveSection('orders');
+            }
+          }}
+          onAddMoneyAccount={handleQuickAddMoneyAccount}
+          onDraftCountChange={setQuickOrderDraftCount}
+          onNotify={showToast}
+        />
+      )}
+
+      {/* Live Camera QR Scanner & Order Status Floating Window */}
       <QrScannerModal
         open={qrScannerOpen}
+        minimized={qrMinimized}
         initialCode={qrScannerInitialCode}
         state={state}
         canUpdateStage={
           currentUser?.role === 'Owner' || activePerms.actions.canCreateOrders
         }
+        onMinimize={() => setQrMinimized(true)}
         onClose={() => {
           setQrScannerOpen(false);
+          setQrMinimized(false);
           setQrScannerInitialCode('');
+          setQrHasLiveMatch(false);
         }}
+        onLookupMatchChange={setQrHasLiveMatch}
         onAdvanceStage={handleAdvanceOrderStage}
         onOpenDocument={(mode, id) => {
           if (!allowedSections.includes('documents')) {
             requireAction(false, 'view documents');
             return;
           }
+          setQrMinimized(true);
           setDocViewTarget({ mode, id });
           setActiveSection('documents');
         }}
       />
 
-      {/* Toast Feedback Banner */}
-      {toastMsg && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl flex items-center gap-2 border border-slate-700"
-        >
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
+      {/* Slide-Up Liquid Glass Workspace Menu & Reports Bottom Sheet */}
+      <MenuBottomSheet
+        open={menuSheetOpen}
+        activeSection={activeSection}
+        currentUser={currentUser}
+        companyName={state.settings.companyName || 'Rinse'}
+        items={navItems}
+        onClose={() => setMenuSheetOpen(false)}
+        onSelectSection={(sec) => {
+          setActiveSection(sec);
+          setQuickOrderMinimized(true);
+          setQrMinimized(true);
+        }}
+        onOpenSearch={() => setQuickSearchOpen(true)}
+        onLogout={handleLogout}
+      />
+
+      {/* Detached 5-Button Floating Liquid Glass Bottom Dock */}
+      <FloatingBottomDock
+        activeTab={activeDockKey}
+        canAccessOrders={allowedSections.includes('orders')}
+        canAccessCorporate={allowedSections.includes('corporate')}
+        canCreateOrders={canCreateOrders}
+        quickOrderOpen={quickOrderOpen}
+        quickOrderMinimized={quickOrderMinimized}
+        quickOrderDraftCount={quickOrderDraftCount}
+        qrOpen={qrScannerOpen}
+        qrMinimized={qrMinimized}
+        qrHasLiveMatch={qrHasLiveMatch}
+        showScrollTop={showScrollTop}
+        onSelectOrders={() => {
+          if (!allowedSections.includes('orders')) {
+            requireAction(false, 'view retail orders');
+            return;
+          }
+          setActiveSection('orders');
+          setMenuSheetOpen(false);
+          setQuickOrderMinimized(true);
+          setQrMinimized(true);
+        }}
+        onSelectCorporate={() => {
+          if (!allowedSections.includes('corporate')) {
+            requireAction(false, 'view corporate accounts');
+            return;
+          }
+          setActiveSection('corporate');
+          setMenuSheetOpen(false);
+          setQuickOrderMinimized(true);
+          setQrMinimized(true);
+        }}
+        onOpenQuickOrder={() => {
+          if (!requireAction(canCreateOrders, 'create retail orders')) return;
+          openOrRestoreQuickOrder();
+        }}
+        onOpenQrScan={() => openOrRestoreQrScanner()}
+        onToggleMenuSheet={() => setMenuSheetOpen((v) => !v)}
+        onScrollToTop={scrollToTop}
+      />
+
+      {/* Non-Blocking Top-Right Stacked Toast Notifications */}
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -8,6 +9,7 @@
 
 :root,
 [data-theme="colorful"] {
+  color-scheme: light;
   --erp-primary: #0071e3;
   --erp-primary-hover: #0062c8;
   --erp-success: #16a34a;
@@ -16,13 +18,27 @@
   --erp-info: #0d9488;
   --erp-accent: #7c3aed;
 
+  --erp-bg: #eef2f8;
+  --erp-text: #1d1d1f;
+  --erp-text-muted: #64748b;
+
+  --lg-surface: rgba(255, 255, 255, 0.68);
+  --lg-surface-elevated: rgba(255, 255, 255, 0.82);
+  --lg-surface-subtle: rgba(255, 255, 255, 0.52);
+  --lg-border: rgba(255, 255, 255, 0.55);
+  --lg-border-subtle: rgba(203, 213, 225, 0.65);
+  --lg-highlight: rgba(255, 255, 255, 0.8);
+  --lg-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --lg-dock-shadow: 0 18px 46px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --lg-blur: blur(22px) saturate(180%);
+
   --erp-sidebar-from: #0f2947;
   --erp-sidebar-mid: #163d68;
   --erp-sidebar-to: #1e5087;
 
   --erp-table-head-bg: rgba(239, 246, 255, 0.85);
   --erp-table-head-text: #1e3a5f;
-  --erp-table-zebra: rgba(248, 250, 252, 0.72);
+  --erp-table-zebra: rgba(248, 250, 252, 0.64);
   --erp-table-hover: rgba(219, 234, 254, 0.45);
 }
 
@@ -64,16 +80,49 @@
   --erp-table-hover: rgba(226, 232, 240, 0.45);
 }
 
+/* Smoked Obsidian Dark Mode Tokens */
+.dark {
+  color-scheme: dark;
+  --erp-bg: #090c12;
+  --erp-text: #f1f5f9;
+  --erp-text-muted: #94a3b8;
+
+  --lg-surface: rgba(18, 22, 30, 0.72);
+  --lg-surface-elevated: rgba(22, 28, 39, 0.86);
+  --lg-surface-subtle: rgba(26, 33, 46, 0.56);
+  --lg-border: rgba(255, 255, 255, 0.12);
+  --lg-border-subtle: rgba(255, 255, 255, 0.08);
+  --lg-highlight: rgba(255, 255, 255, 0.15);
+  --lg-shadow: 0 18px 42px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --lg-dock-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.36);
+  --lg-blur: blur(24px) saturate(180%);
+
+  --erp-table-head-bg: rgba(30, 41, 59, 0.72);
+  --erp-table-head-text: #cbd5e1;
+  --erp-table-zebra: rgba(15, 23, 42, 0.42);
+  --erp-table-hover: rgba(56, 189, 248, 0.12);
+}
+
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f5f5f7;
-    color: #1d1d1f;
+    background-color: var(--erp-bg);
+    color: var(--erp-text);
     background-image:
-      radial-gradient(circle at 12% 8%, rgba(0, 113, 227, 0.05) 0%, transparent 42%),
-      radial-gradient(circle at 88% 16%, rgba(124, 58, 237, 0.03) 0%, transparent 38%),
-      radial-gradient(circle at 50% 92%, rgba(13, 148, 136, 0.03) 0%, transparent 48%);
+      radial-gradient(ellipse 60% 45% at 14% 8%, rgba(0, 113, 227, 0.12) 0%, transparent 65%),
+      radial-gradient(ellipse 50% 42% at 86% 14%, rgba(99, 102, 241, 0.10) 0%, transparent 62%),
+      radial-gradient(ellipse 55% 48% at 52% 92%, rgba(20, 184, 166, 0.09) 0%, transparent 68%);
     background-attachment: fixed;
+    transition: background-color 240ms ease, color 200ms ease;
+  }
+
+  .dark body {
+    background-color: #090c12;
+    color: #f1f5f9;
+    background-image:
+      radial-gradient(ellipse 62% 48% at 14% 10%, rgba(14, 165, 233, 0.18) 0%, transparent 64%),
+      radial-gradient(ellipse 52% 45% at 86% 16%, rgba(99, 102, 241, 0.16) 0%, transparent 62%),
+      radial-gradient(ellipse 56% 48% at 50% 94%, rgba(16, 185, 129, 0.12) 0%, transparent 68%);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -81,23 +130,60 @@
   }
 }
 
+/* Authentic Apple Liquid Glass Surfaces */
 .liquid-glass {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: var(--lg-surface);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-border);
   box-shadow:
-    0 8px 32px rgba(15, 23, 42, 0.045),
-    0 1px 2px rgba(15, 23, 42, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    var(--lg-shadow),
+    inset 0 1px 1px var(--lg-highlight);
+}
+
+.liquid-glass-elevated {
+  background: var(--lg-surface-elevated);
+  backdrop-filter: var(--lg-blur);
+  -webkit-backdrop-filter: var(--lg-blur);
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    var(--lg-dock-shadow),
+    inset 0 1px 1px var(--lg-highlight);
 }
 
 .liquid-glass-subtle {
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: var(--lg-surface-subtle);
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  border: 1px solid var(--lg-border-subtle);
+  box-shadow: inset 0 1px 1px var(--lg-highlight);
+}
+
+/* Detached Bottom Floating Dock & Bottom Sheet */
+.liquid-glass-dock {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    var(--lg-dock-shadow),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85);
+}
+
+.dark .liquid-glass-dock {
+  background: rgba(18, 22, 30, 0.78);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    var(--lg-dock-shadow),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+/* Smooth Dark-Mode Optical Compensation */
+.dark {
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0.005em;
 }
 
 .erp-sidebar {
@@ -127,31 +213,166 @@
   background-color: var(--erp-table-hover);
 }
 
-/* Clear Button Hierarchy */
+/* Clear Button Hierarchy & Tactile Micro-interactions */
 .btn-primary {
   background-color: var(--erp-primary);
   color: #ffffff;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease;
 }
 .btn-primary:hover {
   background-color: var(--erp-primary-hover);
 }
+.btn-primary:active {
+  transform: scale(0.97);
+}
 
 .btn-secondary {
-  background-color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.82);
   color: #334155;
-  border: 1px solid #cbd5e1;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, color 150ms ease, background-color 150ms ease;
 }
 .btn-secondary:hover {
   border-color: var(--erp-primary);
   color: var(--erp-primary);
+  background-color: #ffffff;
+}
+.btn-secondary:active {
+  transform: scale(0.97);
+}
+.dark .btn-secondary {
+  background-color: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.dark .btn-secondary:hover {
+  background-color: rgba(38, 51, 72, 0.9);
+  border-color: #38bdf8;
+  color: #38bdf8;
 }
 
 .btn-danger {
   background-color: var(--erp-danger);
   color: #ffffff;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
 }
 .btn-danger:hover {
   background-color: #b91c1c;
+}
+.btn-danger:active {
+  transform: scale(0.97);
+}
+
+/* Smooth Squeeze & Expand Drawer (grid-template-rows: 0fr -> 1fr) */
+.squeeze-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.squeeze-drawer[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.squeeze-drawer-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Sliding Tab, Dock Pill & Navigation Indicators */
+.sliding-tab-indicator {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, width;
+}
+
+/* Floating Mini-Windows & Bottom Dock Chips (240ms cubic-bezier scale + opacity) */
+.floating-window-panel {
+  transform-origin: bottom center;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+@media (min-width: 640px) {
+  .floating-window-panel {
+    transform-origin: bottom right;
+  }
+}
+.floating-window-panel[data-state="expanded"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+.floating-window-panel[data-state="minimized"] {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0) scale(0.86);
+  pointer-events: none;
+}
+
+/* Bottom Glass Sheet Slide-Up */
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.liquid-sheet-enter {
+  animation: sheetSlideUp 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.floating-dock-chip {
+  transform-origin: bottom center;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease;
+  will-change: transform, opacity;
+}
+.floating-dock-chip:active {
+  transform: scale(0.97);
+}
+
+/* Sticky Scroll-Aware Filter Bars */
+.sticky-filter-bar {
+  transition:
+    padding 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+
+/* Top-Right Toast Stack Enter & Squeeze Exit */
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, -6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.toast-stack-item {
+  animation: toastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: top right;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+  will-change: transform, opacity;
+}
+.toast-stack-item[data-exiting="true"] {
+  opacity: 0;
+  transform: translate3d(20px, 0, 0) scale(0.88);
 }
 
 /* Light-grey checkerboard preview background for transparent logo check */
@@ -170,7 +391,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A4 Screen & Print Invoice Rules */
+/* A4 Screen & Print Invoice Rules (always pure white paper) */
 .a4-invoice-sheet {
   width: 210mm;
   min-height: 297mm;
@@ -202,6 +423,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -215,6 +437,7 @@
   html, body {
     background: #ffffff !important;
     background-image: none !important;
+    color: #0f172a !important;
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -239,4 +462,3 @@
     padding: 2mm !important;
   }
 }
-

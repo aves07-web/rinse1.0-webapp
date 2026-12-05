@@ -150,35 +150,41 @@ export function TasksCalendarView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Task Management &amp; Calendar Automation
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Schedule washing batches, delivery deadlines, corporate cutoffs, and automated notifications
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setSubTab('calendar')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              subTab === 'calendar' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+              subTab === 'calendar'
+                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             Calendar Grid
           </button>
           <button
             onClick={() => setSubTab('tasks')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              subTab === 'tasks' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+              subTab === 'tasks'
+                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             All Tasks ({state.tasks.filter((t) => t.status !== 'Completed').length})
           </button>
           <button
             onClick={() => setSubTab('sync')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              subTab === 'sync' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+              subTab === 'sync'
+                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             Calendar API &amp; Alerts
@@ -192,13 +198,13 @@ export function TasksCalendarView({
           {subTab === 'calendar' && (
             <div className="liquid-glass rounded-2xl p-6">
               <div className="flex items-center justify-between mb-5">
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   {currentMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
                 </h2>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
-                    className="p-2 rounded-xl bg-white/80 border border-slate-200 text-slate-700 hover:bg-white transition-colors"
+                    className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/15 transition-colors"
                     aria-label="Previous month"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -209,13 +215,13 @@ export function TasksCalendarView({
                       setCurrentMonth(new Date(d.getFullYear(), d.getMonth(), 1));
                       setSelectedDateStr(d.toISOString().slice(0, 10));
                     }}
-                    className="px-3 py-1.5 text-xs font-medium rounded-xl bg-white/80 border border-slate-200 text-slate-700 hover:bg-white transition-colors"
+                    className="px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/15 transition-colors"
                   >
                     Today
                   </button>
                   <button
                     onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
-                    className="p-2 rounded-xl bg-white/80 border border-slate-200 text-slate-700 hover:bg-white transition-colors"
+                    className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/15 transition-colors"
                     aria-label="Next month"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -223,7 +229,7 @@ export function TasksCalendarView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 mb-2">
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                   <div key={d} className="py-1">
                     {d}
@@ -234,7 +240,7 @@ export function TasksCalendarView({
               <div className="grid grid-cols-7 gap-1.5">
                 {calendarCells.map((cell, idx) => {
                   if (!cell) {
-                    return <div key={`empty-${idx}`} className="h-24 rounded-xl bg-white/25" />;
+                    return <div key={`empty-${idx}`} className="h-24 rounded-xl bg-white/25 dark:bg-white/[0.03]" />;
                   }
                   const { tasksOnDate, ordersOnDate } = getEventsForDate(cell.dateStr);
                   const isSelected = cell.dateStr === selectedDateStr;
@@ -247,20 +253,20 @@ export function TasksCalendarView({
                       onClick={() => setSelectedDateStr(cell.dateStr)}
                       className={`h-24 p-2 rounded-xl text-left flex flex-col justify-between transition-all border ${
                         isSelected
-                          ? 'bg-white border-[#0071E3] shadow-sm'
-                          : 'bg-white/60 border-slate-200/70 hover:bg-white/90'
+                          ? 'bg-white dark:bg-white/15 border-[#0071E3] dark:border-[#38BDF8] shadow-sm'
+                          : 'bg-white/60 dark:bg-white/5 border-slate-200/70 dark:border-white/10 hover:bg-white/90 dark:hover:bg-white/10'
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <span
                           className={`text-xs font-mono tabular-nums font-semibold ${
-                            isToday ? 'text-[#0071E3]' : 'text-slate-700'
+                            isToday ? 'text-[#0071E3] dark:text-[#38BDF8]' : 'text-slate-700 dark:text-slate-200'
                           }`}
                         >
                           {cell.day}
                         </span>
                         {totalEvents > 0 && (
-                          <span className="text-[10px] font-mono text-slate-500 tabular-nums">
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                             {totalEvents}
                           </span>
                         )}
@@ -272,17 +278,17 @@ export function TasksCalendarView({
                             key={t.id}
                             className={`text-[10px] truncate font-medium ${
                               t.status === 'Completed'
-                                ? 'text-slate-400 line-through'
+                                ? 'text-slate-400 dark:text-slate-500 line-through'
                                 : t.priority === 'Urgent'
-                                ? 'text-red-600'
-                                : 'text-[#0071E3]'
+                                ? 'text-red-600 dark:text-red-400'
+                                : 'text-[#0071E3] dark:text-[#38BDF8]'
                             }`}
                           >
                             {t.title}
                           </div>
                         ))}
                         {ordersOnDate.slice(0, 1).map((o) => (
-                          <div key={o.id} className="text-[10px] truncate text-emerald-700 font-medium">
+                          <div key={o.id} className="text-[10px] truncate text-emerald-700 dark:text-emerald-400 font-medium">
                             Due: {o.id}
                           </div>
                         ))}
@@ -293,23 +299,23 @@ export function TasksCalendarView({
               </div>
 
               {/* Selected Date Breakdown */}
-              <div className="mt-6 pt-5 border-t border-slate-200/70">
-                <h3 className="text-sm font-semibold text-slate-900 mb-3">
+              <div className="mt-6 pt-5 border-t border-slate-200/70 dark:border-white/10">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                   Schedule for{' '}
                   <span className="font-mono tabular-nums">{selectedDateStr}</span>
                 </h3>
                 {selectedEvents.tasksOnDate.length === 0 && selectedEvents.ordersOnDate.length === 0 ? (
-                  <p className="text-xs text-slate-500">No tasks or delivery deadlines scheduled for this date.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">No tasks or delivery deadlines scheduled for this date.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {selectedEvents.tasksOnDate.map((t) => (
                       <div
                         key={t.id}
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/80 border border-slate-200/80"
+                        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <span className="font-semibold text-slate-700">{t.category}</span>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">{t.category}</span>
                             <span>·</span>
                             <span>{t.priority}</span>
                             <span>·</span>
@@ -321,7 +327,7 @@ export function TasksCalendarView({
                           </div>
                           <p
                             className={`text-sm font-medium mt-0.5 ${
-                              t.status === 'Completed' ? 'line-through text-slate-400' : 'text-slate-900'
+                              t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >
                             {t.title}
@@ -330,17 +336,17 @@ export function TasksCalendarView({
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             onClick={() => downloadTaskIcs(t)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#0071E3] hover:bg-slate-100 transition-colors"
+                            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
                             title="Export .ics calendar event"
                           >
                             <Download className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => onToggleTaskStatus(t.id)}
-                            className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                            className={`px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg border transition-colors ${
                               t.status === 'Completed'
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                                : 'bg-white border-slate-200 text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3]'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-white dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:text-[#0071E3] dark:hover:text-[#38BDF8]'
                             }`}
                           >
                             {t.status === 'Completed' ? 'Done' : 'Mark Done'}
@@ -351,17 +357,17 @@ export function TasksCalendarView({
                     {selectedEvents.ordersOnDate.map((o) => (
                       <div
                         key={o.id}
-                        className="flex items-center justify-between p-3.5 rounded-xl bg-white/70 border border-slate-200/70"
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/10"
                       >
-                        <div>
-                          <div className="text-xs text-emerald-700 font-medium">
+                        <div className="min-w-0">
+                          <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
                             Retail Order Delivery Deadline · {o.deliveryOptionName}
                           </div>
-                          <p className="text-sm font-medium text-slate-900 mt-0.5">
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate">
                             {o.id} — {o.customerName} ({o.stage})
                           </p>
                         </div>
-                        <span className="text-xs font-mono text-slate-500 tabular-nums">
+                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                           {new Date(o.expectedDeliveryAt).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -377,9 +383,9 @@ export function TasksCalendarView({
 
           {subTab === 'tasks' && (
             <div className="liquid-glass rounded-2xl p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70 dark:border-white/10">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-base font-semibold text-slate-900">Operational Task Queue</h2>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Operational Task Queue</h2>
                   {state.tasks.length > 0 && (
                     <button
                       type="button"
@@ -390,13 +396,13 @@ export function TasksCalendarView({
                           setSelectedTaskIds(state.tasks.map((t) => t.id));
                         }
                       }}
-                      className="text-xs font-medium text-[#0071E3] hover:underline"
+                      className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                     >
                       {selectedTaskIds.length === state.tasks.length ? 'Clear selection' : 'Select all'}
                     </button>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {selectedTaskIds.length > 0 && (
                     <button
                       type="button"
@@ -425,7 +431,7 @@ export function TasksCalendarView({
                           doBulk();
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg btn-danger"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg btn-danger"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Delete Selected ({selectedTaskIds.length})
@@ -434,7 +440,7 @@ export function TasksCalendarView({
                   <a
                     href={feedUrl}
                     download="rinse-calendar.ics"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#0071E3] transition-colors"
+                    className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Export All (.ics)
@@ -442,11 +448,11 @@ export function TasksCalendarView({
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-200/60 mt-2">
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
                 {state.tasks.map((t) => {
                   const isChecked = selectedTaskIds.includes(t.id);
                   return (
-                    <div key={t.id} className="py-4 flex items-start justify-between gap-4">
+                    <div key={t.id} className="py-4 flex flex-wrap sm:flex-nowrap items-start justify-between gap-4">
                       <div className="flex items-start gap-3 min-w-0">
                         <input
                           type="checkbox"
@@ -459,17 +465,17 @@ export function TasksCalendarView({
                             }
                           }}
                           aria-label={`Select ${t.title}`}
-                          className="mt-1 rounded border-slate-300 text-[#0071E3]"
+                          className="mt-1 rounded border-slate-300 dark:border-white/25 text-[#0071E3]"
                         />
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span
                               className={`font-semibold ${
                                 t.priority === 'Urgent'
-                                  ? 'text-red-600'
+                                  ? 'text-red-600 dark:text-red-400'
                                   : t.priority === 'High'
-                                  ? 'text-amber-600'
-                                  : 'text-slate-600'
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {t.priority}
@@ -492,29 +498,29 @@ export function TasksCalendarView({
                           </div>
                           <p
                             className={`text-sm font-semibold mt-1 ${
-                              t.status === 'Completed' ? 'line-through text-slate-400' : 'text-slate-900'
+                              t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >
                             {t.title}
                           </p>
-                          {t.description && <p className="text-xs text-slate-600 mt-1">{t.description}</p>}
+                          {t.description && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{t.description}</p>}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => downloadTaskIcs(t)}
-                          className="p-2 rounded-lg text-slate-500 hover:text-[#0071E3] hover:bg-white transition-colors"
+                          className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-white dark:hover:bg-white/10 transition-colors"
                           title="Download .ics calendar invite"
                         >
                           <Calendar className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => onToggleTaskStatus(t.id)}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg border transition-colors ${
                             t.status === 'Completed'
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                              : 'bg-white border-slate-200 text-slate-700 hover:border-[#0071E3]'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-white dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -537,7 +543,7 @@ export function TasksCalendarView({
                               onDeleteTask(t.id);
                             }
                           }}
-                          className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-white transition-colors"
+                          className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-red-500/15 transition-colors"
                           aria-label="Delete task"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -554,23 +560,23 @@ export function TasksCalendarView({
             <div className="space-y-6">
               <div className="liquid-glass rounded-2xl p-6 space-y-4">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     Standard Calendar APIs &amp; iCalendar (.ics) Feed
                   </h2>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Subscribe from Apple Calendar, Outlook, Thunderbird, or local LAN workstations using the RFC 5545
                     feed or JSON REST endpoint. Works locally without internet dependency.
                   </p>
                 </div>
 
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl bg-white/80 border border-slate-200/80">
+                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-700">Live iCalendar Subscription URL (.ics)</span>
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Live iCalendar Subscription URL (.ics)</span>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={copyFeedUrl}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           {copiedFeed ? 'Copied' : 'Copy URL'}
@@ -578,19 +584,19 @@ export function TasksCalendarView({
                         <a
                           href={feedUrl}
                           download="rinse-calendar.ics"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white"
                         >
                           <Download className="w-3.5 h-3.5" />
                           Download
                         </a>
                       </div>
                     </div>
-                    <p className="font-mono text-xs text-slate-600 mt-1.5 break-all">{feedUrl}</p>
+                    <p className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-1.5 break-all">{feedUrl}</p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/80 border border-slate-200/80">
-                    <span className="text-xs font-semibold text-slate-700">REST Calendar Events Endpoint (GET / POST)</span>
-                    <p className="font-mono text-xs text-slate-600 mt-1.5 break-all">{jsonApiUrl}</p>
+                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">REST Calendar Events Endpoint (GET / POST)</span>
+                    <p className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-1.5 break-all">{jsonApiUrl}</p>
                   </div>
                 </div>
               </div>
@@ -598,16 +604,16 @@ export function TasksCalendarView({
               <div className="liquid-glass rounded-2xl p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-semibold text-slate-900">Automated Notification Engine</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Automated Notification Engine</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       Evaluates delivery deadlines, chemical thresholds, and corporate cutoffs automatically
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {browserPermission !== 'granted' && browserPermission !== 'unsupported' && (
                       <button
                         onClick={onRequestBrowserPermission}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
+                        className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg"
                       >
                         <BellRing className="w-3.5 h-3.5" />
                         Allow Desktop Alerts
@@ -615,7 +621,7 @@ export function TasksCalendarView({
                     )}
                     <button
                       onClick={onRunAutomatedScan}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors"
+                      className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-lg active:scale-[0.97]"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Run Automated Scan
@@ -623,21 +629,21 @@ export function TasksCalendarView({
                   </div>
                 </div>
 
-                <div className="divide-y divide-slate-200/60">
+                <div className="divide-y divide-slate-200/60 dark:divide-white/10">
                   {state.notificationRules.map((rule) => (
                     <div key={rule.id} className="py-3 flex items-center justify-between gap-4">
                       <div>
-                        <p className="text-sm font-medium text-slate-900">{rule.name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{rule.name}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           Trigger: {rule.triggerType} · Lead time: {rule.leadMinutes} min
                         </p>
                       </div>
                       <button
                         onClick={() => onToggleRule(rule.id)}
-                        className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                        className={`px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-lg transition-colors ${
                           rule.enabled
                             ? 'bg-[#0071E3] text-white'
-                            : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
+                            : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-white/15'
                         }`}
                       >
                         {rule.enabled ? 'Active' : 'Disabled'}
@@ -652,29 +658,29 @@ export function TasksCalendarView({
 
         {/* Right 4 Columns: Create Scheduled Task Form */}
         <div className="lg:col-span-4 liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 pb-3 border-b border-slate-200/70">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 pb-3 border-b border-slate-200/70 dark:border-white/10">
             Schedule Operational Task
           </h2>
           <form onSubmit={handleCreateTask} className="space-y-4 mt-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Task Title</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Task Title</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Inspect Hotel Regency Ironing Batch"
-                className="w-full px-3 py-2 text-sm rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                className="w-full px-3 py-2 min-h-[40px] text-sm rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Category</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ScheduledTask['category'])}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
                 >
                   <option value="Order Delivery">Order Delivery</option>
                   <option value="Washing Cycle">Washing Cycle</option>
@@ -686,11 +692,11 @@ export function TasksCalendarView({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Priority</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Priority</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as ScheduledTask['priority'])}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
                 >
                   <option value="Low">Low</option>
                   <option value="Normal">Normal</option>
@@ -701,23 +707,23 @@ export function TasksCalendarView({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Due Date &amp; Time</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Due Date &amp; Time</label>
               <input
                 type="datetime-local"
                 required
                 value={dueDateTime}
                 onChange={(e) => setDueDateTime(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Assignee</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Assignee</label>
                 <select
                   value={assignee}
                   onChange={(e) => setAssignee(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
                 >
                   <option value="Owner">Owner</option>
                   {state.employees.map((emp) => (
@@ -728,32 +734,32 @@ export function TasksCalendarView({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Notify Before (min)</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Notify Before (min)</label>
                 <input
                   type="number"
                   min={0}
                   step={15}
                   value={reminderMinutesBefore}
                   onChange={(e) => setReminderMinutesBefore(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Notes</label>
               <textarea
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Instructions or batch references..."
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                className="w-full px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors"
+              className="btn-primary w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl active:scale-[0.97]"
             >
               <Plus className="w-4 h-4" />
               Add Task &amp; Sync Calendar

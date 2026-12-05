@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Rinse — Laundry Business Management System</title>
     <meta name="description" content="Local-first Laundry Business Management System with accrual double-entry accounting, corporate linen tracking, task scheduling, calendar sync, and automated notifications." />
     <meta property="og:title" content="Rinse" />
@@ -10,12 +10,22 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/jpeg" href="/src/assets/images/rinse_logo_1795028808300.jpg" />
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem('rinse_color_scheme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" /></noscript>
   </head>
-  <body class="bg-[#F5F5F7] text-[#1D1D1F] antialiased selection:bg-[#0071E3]/15 selection:text-[#0071E3]">
+  <body class="bg-[#eef2f8] dark:bg-[#090c12] text-[#1D1D1F] dark:text-[#F1F5F9] antialiased selection:bg-[#0071E3]/15 selection:text-[#0071E3] dark:selection:bg-[#38bdf8]/25 dark:selection:text-sky-300">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

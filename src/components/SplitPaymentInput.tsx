@@ -154,26 +154,28 @@ export function SplitPaymentInput({
   if (moneyAccounts.length === 0) {
     return (
       <div className="space-y-2">
-        <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
+        <div className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/12 border border-amber-500/30 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
           <span>No active Cash, Bank, or Wallet account found.</span>
           {onAddMoneyAccount && customRowIdx === null && (
             <button
               type="button"
               onClick={() => openCustomCreator(0)}
-              className="px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-800 font-semibold hover:bg-amber-100 whitespace-nowrap"
+              className="px-2 py-1 rounded bg-white dark:bg-white/10 border border-amber-400/50 text-amber-800 dark:text-amber-200 font-semibold hover:opacity-90 whitespace-nowrap"
             >
               + Add Custom Method
             </button>
           )}
         </div>
         {customRowIdx !== null && onAddMoneyAccount && (
-          <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-2 text-xs">
+          <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-400/30 space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-800">Add Custom Payment Method</span>
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                Add Custom Payment Method
+              </span>
               <button
                 type="button"
                 onClick={() => setCustomRowIdx(null)}
-                className="text-slate-400 hover:text-slate-700"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -193,12 +195,12 @@ export function SplitPaymentInput({
                   }
                 }}
                 placeholder="Method / Account name..."
-                className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
               <select
                 value={customChannel}
                 onChange={(e) => setCustomChannel(e.target.value as MoneySourceChannel)}
-                className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               >
                 <option value="Cash">Cash</option>
                 <option value="Bank">Bank</option>
@@ -213,7 +215,7 @@ export function SplitPaymentInput({
                   value={customWalletType}
                   onChange={(e) => setCustomWalletType(e.target.value)}
                   placeholder="Wallet type..."
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -222,7 +224,7 @@ export function SplitPaymentInput({
                   value={customChargePct}
                   onChange={(e) => setCustomChargePct(e.target.value)}
                   placeholder="Cash-out fee (%)"
-                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -231,23 +233,23 @@ export function SplitPaymentInput({
                   value={customChargeFlat}
                   onChange={(e) => setCustomChargeFlat(e.target.value)}
                   placeholder={`Flat fee (${currencySymbol})`}
-                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             )}
-            {customError && <p className="text-[11px] text-red-600">{customError}</p>}
+            {customError && <p className="text-[11px] text-rose-600 dark:text-rose-400">{customError}</p>}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCustomRowIdx(null)}
-                className="px-2.5 py-1 text-[11px] rounded-lg bg-white border border-slate-200 text-slate-600"
+                className="px-2.5 py-1 text-[11px] rounded-lg btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveCustomMethod}
-                className="px-3 py-1 text-[11px] font-semibold rounded-lg bg-[#0071E3] text-white"
+                className="px-3 py-1 text-[11px] font-semibold rounded-lg btn-primary"
               >
                 Add &amp; Select Method
               </button>
@@ -262,12 +264,14 @@ export function SplitPaymentInput({
     <div className={compact ? 'space-y-1.5' : 'space-y-2'}>
       {(label || splits.length > 1 || typeof maxTotal === 'number') && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {label && <span className="text-xs font-medium text-slate-700">{label}</span>}
+          {label && (
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{label}</span>
+          )}
           <div className="flex items-center gap-2 text-[11px] ml-auto">
             {splits.length > 1 && (
               <span
                 className={`font-mono tabular-nums font-semibold ${
-                  exceedsMax ? 'text-red-600' : 'text-slate-600'
+                  exceedsMax ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
                 Split Total: {formatMoney(totalEntered, currencySymbol)}
@@ -277,7 +281,7 @@ export function SplitPaymentInput({
             <button
               type="button"
               onClick={addSplitRow}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-[#0071E3] hover:bg-blue-100 font-medium transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-500/12 text-[#0071E3] dark:text-sky-300 hover:bg-blue-500/20 font-medium transition-colors"
               title="Add another payment method (Cash, Bank, Wallet, or Custom)"
             >
               <Split className="w-3 h-3" />
@@ -312,8 +316,8 @@ export function SplitPaymentInput({
                     updateRow(idx, { accountCode: e.target.value });
                   }}
                   className={`${
-                    compact ? 'px-2 py-1.5 text-xs rounded-lg' : 'px-2.5 py-2 text-xs rounded-xl'
-                  } bg-white border border-slate-200 min-w-[140px] flex-1`}
+                    compact ? 'px-2.5 py-2 text-xs rounded-xl min-h-[40px]' : 'px-3 py-2 text-xs rounded-xl min-h-[42px]'
+                  } bg-white/85 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-w-[140px] flex-1`}
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -338,10 +342,10 @@ export function SplitPaymentInput({
                   placeholder={`Amt (${currencySymbol})`}
                   className={`${
                     compact
-                      ? 'w-24 px-2 py-1.5 text-xs rounded-lg'
-                      : 'w-28 px-2.5 py-2 text-xs rounded-xl'
-                  } font-mono text-right bg-white border ${
-                    exceedsMax ? 'border-red-400' : 'border-slate-200'
+                      ? 'w-24 px-2.5 py-2 text-xs rounded-xl min-h-[40px]'
+                      : 'w-28 px-3 py-2 text-xs rounded-xl min-h-[42px]'
+                  } font-mono text-right bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border ${
+                    exceedsMax ? 'border-rose-400' : 'border-slate-200 dark:border-white/15'
                   }`}
                 />
 
@@ -349,7 +353,7 @@ export function SplitPaymentInput({
                   <button
                     type="button"
                     onClick={() => fillRemaining(idx)}
-                    className="px-2 py-1 text-[10px] font-medium rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap"
+                    className="px-2.5 py-1.5 text-[10px] font-medium rounded-lg liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:opacity-80 whitespace-nowrap"
                     title="Fill remaining balance into this method"
                   >
                     Fill
@@ -360,7 +364,7 @@ export function SplitPaymentInput({
                   <button
                     type="button"
                     onClick={() => removeRow(idx)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600"
+                    className="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
                     title="Remove payment method"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -371,7 +375,7 @@ export function SplitPaymentInput({
                   <button
                     type="button"
                     onClick={addSplitRow}
-                    className="inline-flex items-center gap-0.5 px-2 py-1.5 text-[11px] font-medium rounded-lg bg-blue-50 text-[#0071E3] hover:bg-blue-100 whitespace-nowrap"
+                    className="inline-flex items-center gap-0.5 px-2.5 py-2 text-[11px] font-medium rounded-xl bg-blue-500/12 text-[#0071E3] dark:text-sky-300 hover:bg-blue-500/20 whitespace-nowrap"
                     title="Split across multiple payment methods"
                   >
                     <Plus className="w-3 h-3" />
@@ -381,10 +385,10 @@ export function SplitPaymentInput({
               </div>
 
               {hasWalletFeeConfig && (
-                <p className="text-[11px] text-slate-500 pl-1 tabular-nums">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 pl-1 tabular-nums">
                   {selectedAccObj?.walletType ? `${selectedAccObj.walletType} · ` : ''}
                   Cash-out / withdrawal charge:{' '}
-                  <span className="font-mono font-medium text-slate-700">
+                  <span className="font-mono font-medium text-slate-700 dark:text-slate-200">
                     {selectedAccObj?.cashOutChargePercent || 0}%
                     {(selectedAccObj?.cashOutChargeFlat || 0) > 0
                       ? ` + ${formatMoney(selectedAccObj?.cashOutChargeFlat || 0, currencySymbol)}`
@@ -397,15 +401,15 @@ export function SplitPaymentInput({
               )}
 
               {customRowIdx === idx && onAddMoneyAccount && (
-                <div className="p-2.5 rounded-xl bg-blue-50/75 border border-blue-200/80 space-y-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-blue-500/10 border border-blue-400/30 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
                       Add Custom Payment Method
                     </span>
                     <button
                       type="button"
                       onClick={() => setCustomRowIdx(null)}
-                      className="text-slate-400 hover:text-slate-700"
+                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
                       aria-label="Close custom payment creator"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -426,12 +430,12 @@ export function SplitPaymentInput({
                         }
                       }}
                       placeholder="Method / Account name..."
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                     <select
                       value={customChannel}
                       onChange={(e) => setCustomChannel(e.target.value as MoneySourceChannel)}
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     >
                       <option value="Cash">Cash</option>
                       <option value="Bank">Bank</option>
@@ -452,7 +456,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder="Wallet type (e.g. Mobile Wallet)"
-                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -467,7 +471,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder="Cash-out charge (%)"
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -482,23 +486,25 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder={`Flat charge (${currencySymbol})`}
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   )}
-                  {customError && <p className="text-[11px] text-red-600">{customError}</p>}
+                  {customError && (
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400">{customError}</p>
+                  )}
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setCustomRowIdx(null)}
-                      className="px-2.5 py-1 text-[11px] rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                      className="px-2.5 py-1 text-[11px] rounded-lg btn-secondary"
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
                       onClick={handleSaveCustomMethod}
-                      className="px-3 py-1 text-[11px] font-semibold rounded-lg bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                      className="px-3 py-1 text-[11px] font-semibold rounded-lg btn-primary"
                     >
                       Add Method
                     </button>
@@ -511,7 +517,7 @@ export function SplitPaymentInput({
       </div>
 
       {exceedsMax && (
-        <p className="text-[11px] text-red-600 font-medium">
+        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
           Combined split payments ({formatMoney(totalEntered, currencySymbol)}) exceed maximum allowed (
           {formatMoney(maxTotal!, currencySymbol)}).
         </p>

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
+  ChevronDown,
   FileText,
   Pencil,
   Plus,
@@ -39,8 +40,11 @@ import {
   getExistingIdsForType,
   validateCustomSmartId,
 } from '../utils/smartId';
+import { useScrollMetrics } from '../hooks/useScrollMetrics';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { SlidingTabs } from './SlidingTabs';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
+import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 import { ZeroPriceAffectedLine, ZeroPriceWarningModal } from './ZeroPriceWarningModal';
 
 interface CorporateViewProps {
@@ -217,6 +221,9 @@ export function CorporateView({
   const [selectedCorpId, setSelectedCorpId] = useState(state.corporateCustomers[0]?.id || '');
   const [subTab, setSubTab] = useState<'movements' | 'catalogue' | 'billing' | 'rewash'>('movements');
   const [showNewCorp, setShowNewCorp] = useState(false);
+  const [expandedCorpInvId, setExpandedCorpInvId] = useState<string | null>(null);
+  const [expandedRewashId, setExpandedRewashId] = useState<string | null>(null);
+  const { isScrolled } = useScrollMetrics(40, 300);
 
   // New Corporate Form
   const [cName, setCName] = useState('');
@@ -537,17 +544,17 @@ export function CorporateView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Corporate Accounts &amp; Linen Movement
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Strictly isolated private catalogues per client, immutable received/delivered logs, and Received-wise or Delivered-wise billing
           </p>
         </div>
 
         <button
           onClick={() => setShowNewCorp((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors self-start sm:self-auto whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl btn-primary self-start sm:self-auto whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           {showNewCorp ? 'Close Form' : 'New Corporate Account'}
@@ -578,50 +585,50 @@ export function CorporateView({
           className="liquid-glass rounded-2xl p-6 grid grid-cols-1 md:grid-cols-3 gap-4"
         >
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Organization Name</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Organization Name</label>
             <input
               required
               value={cName}
               onChange={(e) => setCName(e.target.value)}
               placeholder="e.g., Westin Hotel Dhaka"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Contact Person</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Contact Person</label>
             <input
               required
               value={cContact}
               onChange={(e) => setCContact(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Phone</label>
             <input
               required
               value={cPhone}
               onChange={(e) => setCPhone(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Billing Basis</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Billing Basis</label>
             <select
               value={cBasis}
               onChange={(e) => setCBasis(e.target.value as BillingBasis)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             >
               <option value="Delivered-wise">Delivered-wise (bill upon delivery)</option>
               <option value="Received-wise">Received-wise (bill upon receipt)</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Billing Cycle</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Billing Cycle</label>
             <select
               value={cCycle}
               onChange={(e) => setCCycle(e.target.value as BillingCycle)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             >
               <option value="Daily">Daily</option>
               <option value="Weekly">Weekly</option>
@@ -631,21 +638,21 @@ export function CorporateView({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Cutoff Schedule</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Cutoff Schedule</label>
             <input
               value={cCutoff}
               onChange={(e) => setCCutoff(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             />
           </div>
-          <div className="md:col-span-2 flex items-center gap-3">
+          <div className="md:col-span-2 flex flex-wrap items-center gap-3">
             <input
               value={cAddress}
               onChange={(e) => setCAddress(e.target.value)}
               placeholder="Facility address..."
-              className="flex-1 px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="flex-1 min-w-[200px] min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
-            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer whitespace-nowrap">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={copyRetail}
@@ -657,7 +664,7 @@ export function CorporateView({
           <div className="text-right">
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+              className="min-h-[44px] sm:min-h-[38px] px-5 py-2 text-xs font-semibold rounded-xl btn-primary"
             >
               Create Private Account
             </button>
@@ -667,9 +674,9 @@ export function CorporateView({
 
       {/* Corporate Account Switcher + Main Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 liquid-glass rounded-2xl overflow-hidden divide-y divide-slate-200/60">
+        <div className="lg:col-span-4 liquid-glass rounded-2xl overflow-hidden divide-y divide-slate-200/60 dark:divide-white/10">
           {state.corporateCustomers.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
+            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
               No corporate accounts yet. Click &ldquo;New Corporate Account&rdquo; to add one.
             </div>
           ) : (
@@ -684,34 +691,36 @@ export function CorporateView({
                   setMovProdId(corp.products[0]?.id || '');
                   setMovSrvId(corp.services[0]?.id || '');
                 }}
-                className={`w-full text-left p-4 transition-colors ${
-                  isSelected ? 'bg-white/95' : 'hover:bg-white/60'
+                className={`w-full text-left p-4 transition-colors border-l-2 ${
+                  isSelected
+                    ? 'bg-white/85 dark:bg-white/10 border-l-[#0071E3] dark:border-l-[#38BDF8]'
+                    : 'border-l-transparent hover:bg-white/50 dark:hover:bg-white/5'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-semibold text-slate-500">{corp.id}</span>
+                  <span className="font-mono font-semibold text-slate-500 dark:text-slate-400">{corp.id}</span>
                   <span className="font-semibold" style={{ color: brandColor }}>
                     {corp.billingBasis}
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
                   <span
                     className="w-2.5 h-2.5 rounded-sm shrink-0 inline-block"
                     style={{ backgroundColor: brandColor }}
                   />
-                  <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                  <span className={corp.active === false ? 'line-through text-slate-400' : ''}>
+                  <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                  <span className={corp.active === false ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
                     {corp.name}
                   </span>
                   {corp.active === false && (
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
                       Inactive
                     </span>
                   )}
                 </p>
-                <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5 tabular-nums">
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
                   <span>{corp.billingCycle} · {corp.products.length} private items</span>
-                  <span className="font-mono text-slate-900 font-medium">
+                  <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">
                     Due {formatMoney(corp.outstandingBalance, sym)}
                   </span>
                 </div>
@@ -728,33 +737,33 @@ export function CorporateView({
               <div className="liquid-glass rounded-2xl p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <span className="font-mono font-semibold text-slate-700">{activeCorp.id}</span>
+                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{activeCorp.id}</span>
                       <span>·</span>
                       <span>{activeCorp.contactPerson}</span>
                       <span>·</span>
                       <span>{activeCorp.billingCycle} ({activeCorp.cutoffDayOrTime})</span>
                     </div>
-                    <h2 className="text-xl font-semibold text-slate-900 mt-1">{activeCorp.name}</h2>
+                    <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-1">{activeCorp.name}</h2>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="text-right">
-                      <span className="block text-[11px] text-slate-500">Billing Basis</span>
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">Billing Basis</span>
                       <select
                         value={activeCorp.billingBasis}
                         onChange={(e) =>
                           onUpdateCorporateBillingBasis(activeCorp.id, e.target.value as BillingBasis)
                         }
-                        className="mt-0.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-[#0071E3]"
+                        className="mt-0.5 min-h-[34px] px-2.5 py-1 text-xs font-semibold rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-[#0071E3] dark:text-[#38BDF8]"
                       >
                         <option value="Delivered-wise">Delivered-wise</option>
                         <option value="Received-wise">Received-wise</option>
                       </select>
                     </div>
                     <div className="text-right tabular-nums">
-                      <span className="block text-[11px] text-slate-500">Balance Due</span>
-                      <span className="text-base font-mono font-semibold text-slate-900">
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">Balance Due</span>
+                      <span className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(activeCorp.outstandingBalance, sym)}
                       </span>
                     </div>
@@ -777,7 +786,7 @@ export function CorporateView({
                           setEcAdjReason('Owner balance adjustment');
                           setCustCorpOpen(true);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100"
+                        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 active:scale-[0.97]"
                         title="Owner Customize Corporate Profile & Balance"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -816,7 +825,7 @@ export function CorporateView({
                                 : undefined,
                           });
                         }}
-                        className="p-2 rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                        className="p-2 rounded-xl border border-red-200 dark:border-red-400/30 bg-white/80 dark:bg-red-500/15 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/25"
                         title="Delete or Deactivate corporate account"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -825,41 +834,29 @@ export function CorporateView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit">
-                  <button
-                    onClick={() => setSubTab('movements')}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                      subTab === 'movements' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    Movement Log &amp; Pending
-                  </button>
-                  <button
-                    onClick={() => setSubTab('catalogue')}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                      subTab === 'catalogue' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    Private Catalogue ({activeCorp.products.length})
-                  </button>
-                  <button
-                    onClick={() => setSubTab('billing')}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                      subTab === 'billing' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    Billing &amp; Statements ({unbilledItems.length} unbilled)
-                  </button>
-                  <button
-                    onClick={() => setSubTab('rewash')}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                      subTab === 'rewash' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                    }`}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Rewash Inventory ({corpRewashRecords.length})
-                  </button>
-                </div>
+                <SlidingTabs
+                  options={[
+                    { id: 'movements', label: 'Movement Log & Pending' },
+                    {
+                      id: 'catalogue',
+                      label: 'Private Catalogue',
+                      count: activeCorp.products.length,
+                    },
+                    {
+                      id: 'billing',
+                      label: `Billing & Statements (${unbilledItems.length} unbilled)`,
+                    },
+                    {
+                      id: 'rewash',
+                      label: 'Rewash Inventory',
+                      icon: <RotateCcw className="w-3.5 h-3.5" />,
+                      count: corpRewashRecords.length,
+                    },
+                  ]}
+                  value={subTab}
+                  onChange={setSubTab}
+                  ariaLabel="Corporate workspace tabs"
+                />
               </div>
 
               {subTab === 'movements' && (
@@ -895,18 +892,18 @@ export function CorporateView({
                     className="liquid-glass rounded-2xl p-6 space-y-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         Record Movement Event (Draws Only From {activeCorp.name} Private Catalogue)
                       </h3>
                       <div className="flex flex-wrap items-center gap-2">
-                        <label className="text-[11px] font-medium text-slate-600">Date:</label>
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Date:</label>
                         <input
                           type="date"
                           value={movDate}
                           onChange={(e) => setMovDate(e.target.value)}
-                          className="px-2.5 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                          className="min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
-                        <label className="text-[11px] font-medium text-slate-600 ml-1">
+                        <label className="text-[11px] font-medium text-slate-600 dark:text-slate-300 ml-1">
                           Batch / Order ID:
                         </label>
                         <input
@@ -917,14 +914,14 @@ export function CorporateView({
                             setMovOrderId(e.target.value);
                             setMovOrderErr('');
                           }}
-                          className={`w-36 px-2.5 py-1 text-xs font-mono rounded-lg bg-white border ${
+                          className={`w-36 min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border ${
                             !movOrderCheck.valid || movOrderErr
-                              ? 'border-red-400'
-                              : 'border-slate-200 focus:border-[#0071E3]'
+                              ? 'border-red-400 dark:border-red-400/70'
+                              : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
                           }`}
                         />
                         {movOrderCheck.valid && movOrderCheck.matchedHigherNumber && (
-                          <label className="inline-flex items-center gap-1 text-[11px] text-[#0071E3] cursor-pointer">
+                          <label className="inline-flex items-center gap-1 text-[11px] text-[#0071E3] dark:text-[#38BDF8] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={continueCorpOrderNum}
@@ -936,21 +933,21 @@ export function CorporateView({
                       </div>
                     </div>
                     {(!movOrderCheck.valid || movOrderErr) && (
-                      <p className="text-[11px] text-red-600">{movOrderErr || movOrderCheck.error}</p>
+                      <p className="text-[11px] text-red-600 dark:text-red-400">{movOrderErr || movOrderCheck.error}</p>
                     )}
 
                     {activeCorp.products.length === 0 || activeCorp.services.length === 0 ? (
-                      <p className="text-xs text-amber-700">
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
                         Add at least one product and one service in the Private Catalogue tab before logging movements.
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                         <div className="md:col-span-2">
-                          <label className="block text-[11px] text-slate-500 mb-1">Event</label>
+                          <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Event</label>
                           <select
                             value={movEvent}
                             onChange={(e) => setMovEvent(e.target.value as CorporateMovementType)}
-                            className="w-full px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                            className="w-full min-h-[38px] px-2.5 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             <option value="Received">Received (+)</option>
                             <option value="Delivered">Delivered (-)</option>
@@ -962,11 +959,11 @@ export function CorporateView({
                           </select>
                         </div>
                         <div className="md:col-span-3">
-                          <label className="block text-[11px] text-slate-500 mb-1">Private Product</label>
+                          <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Private Product</label>
                           <select
                             value={movProdId || activeCorp.products[0]?.id || ''}
                             onChange={(e) => setMovProdId(e.target.value)}
-                            className="w-full px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                            className="w-full min-h-[38px] px-2.5 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             {activeCorp.products.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -976,11 +973,11 @@ export function CorporateView({
                           </select>
                         </div>
                         <div className="md:col-span-3">
-                          <label className="block text-[11px] text-slate-500 mb-1">Private Service</label>
+                          <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Private Service</label>
                           <select
                             value={movSrvId || activeCorp.services[0]?.id || ''}
                             onChange={(e) => setMovSrvId(e.target.value)}
-                            className="w-full px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                            className="w-full min-h-[38px] px-2.5 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             {activeCorp.services.map((s) => (
                               <option key={s.id} value={s.id}>
@@ -990,13 +987,13 @@ export function CorporateView({
                           </select>
                         </div>
                         <div className="md:col-span-1">
-                          <label className="block text-[11px] text-slate-500 mb-1">Qty</label>
+                          <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Qty</label>
                           <input
                             type="number"
                             min={1}
                             value={movQty}
                             onChange={(e) => setMovQty(Math.max(1, Number(e.target.value)))}
-                            className="w-full px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                            className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </div>
                         <div className="md:col-span-3 flex gap-2">
@@ -1005,11 +1002,11 @@ export function CorporateView({
                             value={movReason}
                             onChange={(e) => setMovReason(e.target.value)}
                             placeholder="Batch note..."
-                            className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                            className="flex-1 min-w-0 min-h-[38px] px-2.5 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <button
                             type="submit"
-                            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] whitespace-nowrap"
+                            className="min-h-[38px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary whitespace-nowrap"
                           >
                             Post
                           </button>
@@ -1020,85 +1017,87 @@ export function CorporateView({
 
                   {/* Product + Service Physical Balance Summary */}
                   <div className="liquid-glass rounded-2xl p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 mb-3">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                       Physical Linen Summary by Product + Service
                     </h3>
-                    <table className="w-full text-left text-xs border-collapse erp-table">
-                      <thead>
-                        <tr className="border-b border-slate-200/70">
-                          <th className="py-2 px-2">Product + Service</th>
-                          <th className="py-2 px-2 text-right">Total Received</th>
-                          <th className="py-2 px-2 text-right">Total Delivered</th>
-                          <th className="py-2 px-2 text-right">Current Pending</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200/60 tabular-nums font-mono">
-                        {balanceByPair.map((row, i) => (
-                          <tr key={i}>
-                            <td className="py-2.5 px-2 font-sans font-medium text-slate-900">
-                              {row.productName} · {row.serviceName}
-                            </td>
-                            <td className="py-2.5 px-2 text-right text-slate-700">{row.received}</td>
-                            <td className="py-2.5 px-2 text-right text-emerald-700">{row.delivered}</td>
-                            <td className="py-2.5 px-2 text-right font-semibold text-[#0071E3]">{row.pending}</td>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse erp-table">
+                        <thead>
+                          <tr className="border-b border-slate-200/70 dark:border-white/10">
+                            <th className="py-2 px-2 whitespace-nowrap">Product + Service</th>
+                            <th className="py-2 px-2 text-right whitespace-nowrap">Total Received</th>
+                            <th className="py-2 px-2 text-right whitespace-nowrap">Total Delivered</th>
+                            <th className="py-2 px-2 text-right whitespace-nowrap">Current Pending</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums font-mono">
+                          {balanceByPair.map((row, i) => (
+                            <tr key={i}>
+                              <td className="py-2.5 px-2 font-sans font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                {row.productName} · {row.serviceName}
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-slate-700 dark:text-slate-200">{row.received}</td>
+                              <td className="py-2.5 px-2 text-right text-emerald-700 dark:text-emerald-400">{row.delivered}</td>
+                              <td className="py-2.5 px-2 text-right font-semibold text-[#0071E3] dark:text-[#38BDF8]">{row.pending}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
                   {/* Append-Only Movement Log */}
                   <div className="liquid-glass rounded-2xl p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 mb-3">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                       Append-Only Movement Log (Immutable Audit Trail)
                     </h3>
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse erp-table">
                         <thead>
-                          <tr className="border-b border-slate-200/70">
-                            <th className="py-2 px-2">Date / Batch</th>
-                            <th className="py-2 px-2">Event</th>
-                            <th className="py-2 px-2">Item &amp; Service</th>
-                            <th className="py-2 px-2 text-right">Qty</th>
-                            <th className="py-2 px-2 text-right">Pending After</th>
-                            <th className="py-2 px-2 text-right">Billed Status</th>
-                            {onRequestDelete && <th className="py-2 px-2 text-right">Action</th>}
+                          <tr className="border-b border-slate-200/70 dark:border-white/10">
+                            <th className="py-2 px-2 whitespace-nowrap">Date / Batch</th>
+                            <th className="py-2 px-2 whitespace-nowrap">Event</th>
+                            <th className="py-2 px-2 whitespace-nowrap">Item &amp; Service</th>
+                            <th className="py-2 px-2 text-right whitespace-nowrap">Qty</th>
+                            <th className="py-2 px-2 text-right whitespace-nowrap">Pending After</th>
+                            <th className="py-2 px-2 text-right whitespace-nowrap">Billed Status</th>
+                            {onRequestDelete && <th className="py-2 px-2 text-right whitespace-nowrap">Action</th>}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200/60">
+                        <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
                           {[...corpMovements].reverse().map((m) => (
                             <tr key={m.id}>
-                              <td className="py-2.5 px-2 font-mono text-slate-500 whitespace-nowrap">
+                              <td className="py-2.5 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                 <p>{new Date(m.date).toLocaleDateString()}</p>
                                 {m.orderId && (
-                                  <p className="text-[10px] text-slate-400">{m.orderId}</p>
+                                  <p className="text-[10px] text-slate-400 dark:text-slate-500">{m.orderId}</p>
                                 )}
                               </td>
-                              <td className="py-2.5 px-2 font-semibold text-slate-800">
+                              <td className="py-2.5 px-2 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                                 {m.event}
                                 {m.isOpening && (
-                                  <span className="ml-1.5 text-[10px] font-mono text-[#0071E3]">
+                                  <span className="ml-1.5 text-[10px] font-mono text-[#0071E3] dark:text-[#38BDF8]">
                                     Opening
                                   </span>
                                 )}
                               </td>
                               <td className="py-2.5 px-2">
-                                <p className="text-slate-900 font-medium">
+                                <p className="text-slate-900 dark:text-slate-100 font-medium">
                                   {m.productName} · {m.serviceName}
                                 </p>
-                                {m.reason && <p className="text-[11px] text-slate-500">{m.reason}</p>}
+                                {m.reason && <p className="text-[11px] text-slate-500 dark:text-slate-400">{m.reason}</p>}
                               </td>
                               <td
                                 className={`py-2.5 px-2 text-right font-mono tabular-nums font-semibold ${
-                                  m.qtyDelta >= 0 ? 'text-emerald-700' : 'text-[#0071E3]'
+                                  m.qtyDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#0071E3] dark:text-[#38BDF8]'
                                 }`}
                               >
                                 {m.qtyDelta > 0 ? `+${m.qtyDelta}` : m.qtyDelta}
                               </td>
-                              <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-900">
+                              <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
                                 {m.pendingAfter}
                               </td>
-                              <td className="py-2.5 px-2 text-right text-slate-600 whitespace-nowrap">
+                              <td className="py-2.5 px-2 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
                                 {m.billedQty > 0
                                   ? `Billed (${m.billedQty}) ${m.invoiceId || ''}`
                                   : 'Unbilled'}
@@ -1120,7 +1119,7 @@ export function CorporateView({
                                           setEmUnitPrice(m.unitPriceSnapshot);
                                           setEmReason(m.reason || '');
                                         }}
-                                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100"
+                                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
                                         title="Customize movement (Owner)"
                                       >
                                         <SlidersHorizontal className="w-3 h-3" />
@@ -1160,447 +1159,453 @@ export function CorporateView({
                                             },
                                           });
                                         }}
-                                        className="p-1 text-slate-400 hover:text-red-600"
-                                        title={
-                                          isOwner
-                                            ? 'Delete movement (Owner Override)'
-                                            : 'Movement entries are audit-protected'
+                                          className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                          title={
+                                            isOwner
+                                              ? 'Delete movement (Owner Override)'
+                                              : 'Movement entries are audit-protected'
+                                          }
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {subTab === 'catalogue' && (
+                  <div className="liquid-glass rounded-2xl p-6 space-y-5">
+                    <div>
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                        Private Catalogue for {activeCorp.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Changes here apply strictly to {activeCorp.name} and never affect retail or other corporate accounts. Click any price cell to edit inline.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!newProdName.trim()) return;
+                          onAddCorporateProduct(activeCorp.id, newProdName.trim(), newProdType);
+                          setNewProdName('');
+                        }}
+                        className="flex gap-2"
+                      >
+                        <input
+                          value={newProdName}
+                          onChange={(e) => setNewProdName(e.target.value)}
+                          placeholder="New private product..."
+                          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                        />
+                        <input
+                          value={newProdType}
+                          onChange={(e) => setNewProdType(e.target.value)}
+                          placeholder="Type"
+                          className="w-28 px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                        />
+                        <button
+                          type="submit"
+                          className="px-3 py-1.5 text-xs font-medium rounded-lg btn-primary"
+                        >
+                          Add Product
+                        </button>
+                      </form>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!newSrvName.trim()) return;
+                          onAddCorporateService(activeCorp.id, newSrvName.trim());
+                          setNewSrvName('');
+                        }}
+                        className="flex gap-2"
+                      >
+                        <input
+                          value={newSrvName}
+                          onChange={(e) => setNewSrvName(e.target.value)}
+                          placeholder="New private service..."
+                          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                        />
+                        <button
+                          type="submit"
+                          className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.97]"
+                        >
+                          Add Service
+                        </button>
+                      </form>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse erp-table">
+                        <thead>
+                          <tr className="border-b border-slate-200/70 dark:border-white/10">
+                            <th className="py-2.5 px-3">Product</th>
+                            <th className="py-2.5 px-3">Type</th>
+                            {activeCorp.services.map((s) => {
+                              const usedSrv = corpMovements.some((m) => m.serviceId === s.id);
+                              return (
+                                <th key={s.id} className="py-2.5 px-3 text-right">
+                                  <div className="inline-flex items-center justify-end gap-1.5">
+                                    <span>{s.name}</span>
+                                    {onRequestDelete && onDeleteCorporateService && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onRequestDelete({
+                                            itemType: 'Corporate Service',
+                                            itemNameOrId: `${s.name} (${activeCorp.name})`,
+                                            bodyText: usedSrv
+                                              ? `"${s.name}" is referenced in historical movement logs for ${activeCorp.name}. Removing it removes future price matrix columns.`
+                                              : `Delete private service "${s.name}" from ${activeCorp.name}?`,
+                                            linkedInfo: usedSrv
+                                              ? 'Past movements and issued invoices keep their recorded service names.'
+                                              : undefined,
+                                            onConfirmDelete: () =>
+                                              onDeleteCorporateService(activeCorp.id, s.id),
+                                          })
                                         }
+                                        className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                        title={`Delete service ${s.name}`}
                                       >
-                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <Trash2 className="w-3 h-3" />
                                       </button>
                                     )}
                                   </div>
-                                </td>
-                              )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {subTab === 'catalogue' && (
-                <div className="liquid-glass rounded-2xl p-6 space-y-5">
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      Private Catalogue for {activeCorp.name}
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Changes here apply strictly to {activeCorp.name} and never affect retail or other corporate accounts. Click any price cell to edit inline.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!newProdName.trim()) return;
-                        onAddCorporateProduct(activeCorp.id, newProdName.trim(), newProdType);
-                        setNewProdName('');
-                      }}
-                      className="flex gap-2"
-                    >
-                      <input
-                        value={newProdName}
-                        onChange={(e) => setNewProdName(e.target.value)}
-                        placeholder="New private product..."
-                        className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
-                      />
-                      <input
-                        value={newProdType}
-                        onChange={(e) => setNewProdType(e.target.value)}
-                        placeholder="Type"
-                        className="w-28 px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
-                      />
-                      <button
-                        type="submit"
-                        className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#0071E3] text-white"
-                      >
-                        Add Product
-                      </button>
-                    </form>
-
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!newSrvName.trim()) return;
-                        onAddCorporateService(activeCorp.id, newSrvName.trim());
-                        setNewSrvName('');
-                      }}
-                      className="flex gap-2"
-                    >
-                      <input
-                        value={newSrvName}
-                        onChange={(e) => setNewSrvName(e.target.value)}
-                        placeholder="New private service..."
-                        className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
-                      />
-                      <button
-                        type="submit"
-                        className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white"
-                      >
-                        Add Service
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse erp-table">
-                      <thead>
-                        <tr className="border-b border-slate-200/70">
-                          <th className="py-2.5 px-3">Product</th>
-                          <th className="py-2.5 px-3">Type</th>
-                          {activeCorp.services.map((s) => {
-                            const usedSrv = corpMovements.some((m) => m.serviceId === s.id);
+                                </th>
+                              );
+                            })}
+                            {onRequestDelete && <th className="py-2.5 px-3 text-right">Action</th>}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                          {activeCorp.products.map((p) => {
+                            const usedProd = corpMovements.some((m) => m.productId === p.id);
                             return (
-                              <th key={s.id} className="py-2.5 px-3 text-right">
-                                <div className="inline-flex items-center justify-end gap-1.5">
-                                  <span>{s.name}</span>
-                                  {onRequestDelete && onDeleteCorporateService && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onRequestDelete({
-                                          itemType: 'Corporate Service',
-                                          itemNameOrId: `${s.name} (${activeCorp.name})`,
-                                          bodyText: usedSrv
-                                            ? `"${s.name}" is referenced in historical movement logs for ${activeCorp.name}. Removing it removes future price matrix columns.`
-                                            : `Delete private service "${s.name}" from ${activeCorp.name}?`,
-                                          linkedInfo: usedSrv
-                                            ? 'Past movements and issued invoices keep their recorded service names.'
-                                            : undefined,
-                                          onConfirmDelete: () =>
-                                            onDeleteCorporateService(activeCorp.id, s.id),
-                                        })
-                                      }
-                                      className="text-slate-400 hover:text-red-600"
-                                      title={`Delete service ${s.name}`}
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                </div>
-                              </th>
-                            );
-                          })}
-                          {onRequestDelete && <th className="py-2.5 px-3 text-right">Action</th>}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200/60">
-                        {activeCorp.products.map((p) => {
-                          const usedProd = corpMovements.some((m) => m.productId === p.id);
-                          return (
-                            <tr key={p.id}>
-                              <td className="py-2.5 px-3 font-medium text-slate-900">{p.name}</td>
-                              <td className="py-2.5 px-3 text-slate-500">{p.type}</td>
-                              {activeCorp.services.map((s) => {
-                                const entry = activeCorp.prices.find(
-                                  (pr) => pr.productId === p.id && pr.serviceId === s.id
-                                );
-                                const isEditing =
-                                  editingPriceCell?.productId === p.id &&
-                                  editingPriceCell?.serviceId === s.id;
-                                return (
-                                  <td key={s.id} className="py-2.5 px-3 text-right font-mono tabular-nums">
-                                    {isEditing ? (
-                                      <input
-                                        autoFocus
-                                        type="number"
-                                        min={0}
-                                        step="0.5"
-                                        value={editingPriceCell.value}
-                                        onChange={(e) =>
-                                          setEditingPriceCell({
-                                            ...editingPriceCell,
-                                            value: e.target.value,
-                                          })
-                                        }
-                                        onBlur={() => {
-                                          const val = Number(editingPriceCell.value);
-                                          if (!Number.isNaN(val) && val >= 0) {
-                                            onUpsertCorporatePrice(activeCorp.id, p.id, s.id, val);
+                              <tr key={p.id}>
+                                <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
+                                  {p.name}
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                                  {p.type}
+                                </td>
+                                {activeCorp.services.map((s) => {
+                                  const entry = activeCorp.prices.find(
+                                    (pr) => pr.productId === p.id && pr.serviceId === s.id
+                                  );
+                                  const isEditing =
+                                    editingPriceCell?.productId === p.id &&
+                                    editingPriceCell?.serviceId === s.id;
+                                  return (
+                                    <td key={s.id} className="py-2.5 px-3 text-right font-mono tabular-nums">
+                                      {isEditing ? (
+                                        <input
+                                          autoFocus
+                                          type="number"
+                                          min={0}
+                                          step="0.5"
+                                          value={editingPriceCell.value}
+                                          onChange={(e) =>
+                                            setEditingPriceCell({
+                                              ...editingPriceCell,
+                                              value: e.target.value,
+                                            })
                                           }
-                                          setEditingPriceCell(null);
-                                        }}
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') {
+                                          onBlur={() => {
                                             const val = Number(editingPriceCell.value);
                                             if (!Number.isNaN(val) && val >= 0) {
                                               onUpsertCorporatePrice(activeCorp.id, p.id, s.id, val);
                                             }
                                             setEditingPriceCell(null);
-                                          } else if (e.key === 'Escape') {
-                                            setEditingPriceCell(null);
-                                          }
-                                        }}
-                                        className="w-20 px-2 py-1 text-right rounded bg-white border border-[#0071E3]"
-                                      />
-                                    ) : (
-                                      <div className="inline-flex items-center justify-end gap-1">
-                                        <button
-                                          onClick={() =>
-                                            setEditingPriceCell({
-                                              productId: p.id,
-                                              serviceId: s.id,
-                                              value: entry ? String(entry.price) : '',
-                                            })
-                                          }
-                                          className="hover:text-[#0071E3]"
-                                        >
-                                          {entry ? formatMoney(entry.price, sym) : 'Set price'}
-                                        </button>
-                                        {entry && onRequestDelete && onDeleteCorporatePrice && (
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                              const val = Number(editingPriceCell.value);
+                                              if (!Number.isNaN(val) && val >= 0) {
+                                                onUpsertCorporatePrice(activeCorp.id, p.id, s.id, val);
+                                              }
+                                              setEditingPriceCell(null);
+                                            } else if (e.key === 'Escape') {
+                                              setEditingPriceCell(null);
+                                            }
+                                          }}
+                                          className="w-20 px-2 py-1 text-right rounded bg-white/90 dark:bg-slate-900 border border-[#0071E3] dark:border-[#38BDF8] text-slate-900 dark:text-slate-100"
+                                        />
+                                      ) : (
+                                        <div className="inline-flex items-center justify-end gap-1">
                                           <button
-                                            type="button"
                                             onClick={() =>
-                                              onRequestDelete({
-                                                itemType: 'Private Rate',
-                                                itemNameOrId: `${p.name} · ${s.name} (${formatMoney(entry.price, sym)})`,
-                                                bodyText: `Clear the private rate for "${p.name} · ${s.name}" on ${activeCorp.name}? Future unbilled lines without a rate will trigger a zero-price warning.`,
-                                                onConfirmDelete: () =>
-                                                  onDeleteCorporatePrice(activeCorp.id, p.id, s.id),
+                                              setEditingPriceCell({
+                                                productId: p.id,
+                                                serviceId: s.id,
+                                                value: entry ? String(entry.price) : '',
                                               })
                                             }
-                                            className="p-0.5 text-slate-300 hover:text-red-600"
-                                            title="Clear price"
+                                            className="hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
                                           >
-                                            <Trash2 className="w-3 h-3" />
+                                            {entry ? formatMoney(entry.price, sym) : 'Set price'}
                                           </button>
-                                        )}
-                                      </div>
-                                    )}
+                                          {entry && onRequestDelete && onDeleteCorporatePrice && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                onRequestDelete({
+                                                  itemType: 'Private Rate',
+                                                  itemNameOrId: `${p.name} · ${s.name} (${formatMoney(entry.price, sym)})`,
+                                                  bodyText: `Clear the private rate for "${p.name} · ${s.name}" on ${activeCorp.name}? Future unbilled lines without a rate will trigger a zero-price warning.`,
+                                                  onConfirmDelete: () =>
+                                                    onDeleteCorporatePrice(activeCorp.id, p.id, s.id),
+                                                })
+                                              }
+                                              className="p-0.5 text-slate-300 dark:text-slate-600 hover:text-red-600 dark:hover:text-red-400"
+                                              title="Clear price"
+                                            >
+                                              <Trash2 className="w-3 h-3" />
+                                            </button>
+                                          )}
+                                        </div>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                                {onRequestDelete && (
+                                  <td className="py-2.5 px-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onRequestDelete({
+                                          itemType: 'Corporate Product',
+                                          itemNameOrId: `${p.name} (${activeCorp.name})`,
+                                          bodyText: usedProd
+                                            ? `Product "${p.name}" has historical movement records for ${activeCorp.name}. Deleting it hides it from future movements while preserving history.`
+                                            : `Delete private product "${p.name}" from ${activeCorp.name}?`,
+                                          onConfirmDelete: () =>
+                                            onDeleteCorporateProduct?.(activeCorp.id, p.id),
+                                        })
+                                      }
+                                      className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                      title={`Delete ${p.name}`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
                                   </td>
-                                );
-                              })}
-                              {onRequestDelete && (
-                                <td className="py-2.5 px-3 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onRequestDelete({
-                                        itemType: 'Corporate Product',
-                                        itemNameOrId: `${p.name} (${activeCorp.name})`,
-                                        bodyText: usedProd
-                                          ? `Product "${p.name}" has historical movement records for ${activeCorp.name}. Deleting it hides it from future movements while preserving history.`
-                                          : `Delete private product "${p.name}" from ${activeCorp.name}?`,
-                                        onConfirmDelete: () =>
-                                          onDeleteCorporateProduct?.(activeCorp.id, p.id),
-                                      })
-                                    }
-                                    className="p-1 text-slate-400 hover:text-red-600"
-                                    title={`Delete ${p.name}`}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {subTab === 'billing' && (
-                <div className="space-y-6">
-                  <div className="liquid-glass rounded-2xl p-6 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div>
-                        <h3 className="text-base font-semibold text-slate-900">
-                          Unbilled Eligible Movements ({activeCorp.billingBasis})
-                        </h3>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {activeCorp.billingBasis === 'Delivered-wise'
-                            ? 'Only physically delivered quantities not yet invoiced are eligible.'
-                            : 'Received quantities not yet invoiced are eligible upon receipt.'}{' '}
-                          Billed quantities are locked to prevent duplicate billing.
-                        </p>
-                      </div>
-                      <div className="text-right tabular-nums">
-                        <span className="text-xs text-slate-500">Billable Total</span>
-                        <p className="text-lg font-mono font-semibold text-slate-900">
-                          {formatMoney(unbilledTotal, sym)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {billingRateError && (
-                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-                        {billingRateError}
-                      </div>
-                    )}
-
-                    {unbilledItems.length === 0 ? (
-                      <p className="text-xs text-slate-500 py-4">
-                        All eligible {activeCorp.billingBasis.toLowerCase()} movements have been billed.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left text-xs border-collapse erp-table">
-                            <thead>
-                              <tr className="border-b border-slate-200/70">
-                                <th className="py-2 px-2">Date &amp; Event</th>
-                                <th className="py-2 px-2">Product &amp; Service</th>
-                                <th className="py-2 px-2 text-right">Unbilled Qty</th>
-                                <th className="py-2 px-2 text-right">Private Rate</th>
-                                <th className="py-2 px-2 text-right">Discount ({sym})</th>
-                                <th className="py-2 px-2 text-right">Net Amount</th>
+                                )}
                               </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-200/60 tabular-nums">
-                              {unbilledItems.map((item) => {
-                                const isHighlighted = highlightedMovementIds.has(item.movement.id);
-                                return (
-                                  <tr
-                                    key={item.movement.id}
-                                    className={isHighlighted ? 'bg-red-50/90' : ''}
-                                  >
-                                    <td className="py-2.5 px-2 font-mono text-slate-600">
-                                      {new Date(item.movement.date).toLocaleDateString()} · {item.movement.event}
-                                    </td>
-                                    <td className="py-2.5 px-2 font-medium text-slate-900">
-                                      {item.movement.productName} · {item.movement.serviceName}
-                                    </td>
-                                    <td
-                                      className={`py-2.5 px-2 text-right font-mono ${
-                                        isHighlighted && item.unbilledQty <= 0
-                                          ? 'text-red-600 font-bold'
-                                          : ''
-                                      }`}
-                                    >
-                                      {item.unbilledQty}
-                                    </td>
-                                    <td
-                                      className={`py-2.5 px-2 text-right font-mono ${
-                                        item.rate <= 0 ? 'text-red-600 font-semibold' : ''
-                                      }`}
-                                    >
-                                      {formatMoney(item.rate, sym)}
-                                    </td>
-                                    <td className="py-2 px-2 text-right">
-                                      <div className="inline-flex flex-col items-end">
-                                        <input
-                                          type="number"
-                                          min={0}
-                                          max={item.gross}
-                                          step="0.5"
-                                          value={lineDiscounts[item.movement.id] ?? 0}
-                                          onChange={(e) => {
-                                            const clamped = computeLineNetAmount(
-                                              item.unbilledQty,
-                                              item.rate,
-                                              Math.max(0, Number(e.target.value))
-                                            ).discount;
-                                            setLineDiscounts((prev) => ({
-                                              ...prev,
-                                              [item.movement.id]: clamped,
-                                            }));
-                                          }}
-                                          aria-label={`Discount for ${item.movement.productName}`}
-                                          className="w-20 px-2 py-1 text-right text-xs font-mono rounded-lg bg-white border border-slate-200"
-                                        />
-                                        {item.discountPct > 0 && (
-                                          <span className="text-[10px] font-mono text-emerald-700">
-                                            -{item.discountPct}%
-                                          </span>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="py-2.5 px-2 text-right font-mono font-semibold text-slate-900">
-                                      {formatMoney(item.lineTotal, sym)}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
 
-                        <div className="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
-                          <div className="space-y-1">
-                            <p className="font-semibold text-slate-800">
-                              Custom Discount (Applied After Private Rates)
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              Any billing user can set a custom percentage or flat discount for this invoice
-                              {activeCorp.discountPct > 0
-                                ? ` · Contract default: ${activeCorp.discountPct}%`
-                                : ''}
-                            </p>
+                {subTab === 'billing' && (
+                  <div className="space-y-6">
+                    <div className="liquid-glass rounded-2xl p-6 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                            Unbilled Eligible Movements ({activeCorp.billingBasis})
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {activeCorp.billingBasis === 'Delivered-wise'
+                              ? 'Only physically delivered quantities not yet invoiced are eligible.'
+                              : 'Received quantities not yet invoiced are eligible upon receipt.'}{' '}
+                            Billed quantities are locked to prevent duplicate billing.
+                          </p>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            Billable Total
+                          </span>
+                          <p className="text-lg font-mono font-semibold text-slate-900 dark:text-slate-100">
+                            {formatMoney(unbilledTotal, sym)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {billingRateError && (
+                        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-400/30 text-xs text-red-700 dark:text-red-300 font-medium">
+                          {billingRateError}
+                        </div>
+                      )}
+
+                      {unbilledItems.length === 0 ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 py-4">
+                          All eligible {activeCorp.billingBasis.toLowerCase()} movements have been billed.
+                        </p>
+                      ) : (
+                        <>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs border-collapse erp-table">
+                              <thead>
+                                <tr className="border-b border-slate-200/70 dark:border-white/10">
+                                  <th className="py-2 px-2">Date &amp; Event</th>
+                                  <th className="py-2 px-2">Product &amp; Service</th>
+                                  <th className="py-2 px-2 text-right">Unbilled Qty</th>
+                                  <th className="py-2 px-2 text-right">Private Rate</th>
+                                  <th className="py-2 px-2 text-right">Discount ({sym})</th>
+                                  <th className="py-2 px-2 text-right">Net Amount</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
+                                {unbilledItems.map((item) => {
+                                  const isHighlighted = highlightedMovementIds.has(item.movement.id);
+                                  return (
+                                    <tr
+                                      key={item.movement.id}
+                                      className={isHighlighted ? 'bg-red-50/90 dark:bg-red-500/15' : ''}
+                                    >
+                                      <td className="py-2.5 px-2 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                                        {new Date(item.movement.date).toLocaleDateString()} · {item.movement.event}
+                                      </td>
+                                      <td className="py-2.5 px-2 font-medium text-slate-900 dark:text-slate-100">
+                                        {item.movement.productName} · {item.movement.serviceName}
+                                      </td>
+                                      <td
+                                        className={`py-2.5 px-2 text-right font-mono ${
+                                          isHighlighted && item.unbilledQty <= 0
+                                            ? 'text-red-600 dark:text-red-400 font-bold'
+                                            : ''
+                                        }`}
+                                      >
+                                        {item.unbilledQty}
+                                      </td>
+                                      <td
+                                        className={`py-2.5 px-2 text-right font-mono ${
+                                          item.rate <= 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''
+                                        }`}
+                                      >
+                                        {formatMoney(item.rate, sym)}
+                                      </td>
+                                      <td className="py-2 px-2 text-right">
+                                        <div className="inline-flex flex-col items-end">
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            max={item.gross}
+                                            step="0.5"
+                                            value={lineDiscounts[item.movement.id] ?? 0}
+                                            onChange={(e) => {
+                                              const clamped = computeLineNetAmount(
+                                                item.unbilledQty,
+                                                item.rate,
+                                                Math.max(0, Number(e.target.value))
+                                              ).discount;
+                                              setLineDiscounts((prev) => ({
+                                                ...prev,
+                                                [item.movement.id]: clamped,
+                                              }));
+                                            }}
+                                            aria-label={`Discount for ${item.movement.productName}`}
+                                            className="w-20 px-2 py-1 text-right text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                                          />
+                                          {item.discountPct > 0 && (
+                                            <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
+                                              -{item.discountPct}%
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="py-2.5 px-2 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
+                                        {formatMoney(item.lineTotal, sym)}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-3">
-                            <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80">
-                              <button
-                                type="button"
-                                onClick={() => setCustomDiscountType('percent')}
-                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
-                                  customDiscountType === 'percent'
-                                    ? 'bg-white text-slate-900 shadow-xs'
-                                    : 'text-slate-600'
-                                }`}
-                              >
-                                % Percent
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setCustomDiscountType('amount')}
-                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
-                                  customDiscountType === 'amount'
-                                    ? 'bg-white text-slate-900 shadow-xs'
-                                    : 'text-slate-600'
-                                }`}
-                              >
-                                {sym} Flat
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="number"
-                                min={0}
-                                max={customDiscountType === 'percent' ? 100 : unbilledTotal}
-                                step="0.01"
-                                value={customDiscountValue}
-                                onChange={(e) => setCustomDiscountValue(e.target.value)}
-                                aria-label="Custom billing discount"
-                                className="w-24 px-2.5 py-1.5 text-xs font-mono text-right rounded-lg bg-white border border-slate-200"
-                              />
-                              <span className="font-mono text-slate-500">
-                                {customDiscountType === 'percent' ? '%' : sym}
-                              </span>
-                            </div>
-
-                            <div className="text-right font-mono tabular-nums pl-2 border-l border-slate-200 space-y-0.5">
-                              <p className="text-[11px] font-medium text-violet-700">
-                                Subtotal: {formatMoney(unbilledTotal, sym)}
+                          <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/12 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+                            <div className="space-y-1">
+                              <p className="font-semibold text-slate-800 dark:text-slate-200">
+                                Custom Discount (Applied After Private Rates)
                               </p>
-                              {corpBillDiscountAmount > 0 && (
-                                <p className="text-[11px] font-medium text-emerald-700">
-                                  Discount: -{formatMoney(corpBillDiscountAmount, sym)}
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                Any billing user can set a custom percentage or flat discount for this invoice
+                                {activeCorp.discountPct > 0
+                                  ? ` · Contract default: ${activeCorp.discountPct}%`
+                                  : ''}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3">
+                              <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80 dark:bg-white/10">
+                                <button
+                                  type="button"
+                                  onClick={() => setCustomDiscountType('percent')}
+                                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                                    customDiscountType === 'percent'
+                                      ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                                      : 'text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  % Percent
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setCustomDiscountType('amount')}
+                                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                                    customDiscountType === 'amount'
+                                      ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                                      : 'text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {sym} Flat
+                                </button>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={customDiscountType === 'percent' ? 100 : unbilledTotal}
+                                  step="0.01"
+                                  value={customDiscountValue}
+                                  onChange={(e) => setCustomDiscountValue(e.target.value)}
+                                  aria-label="Custom billing discount"
+                                  className="w-24 px-2.5 py-1.5 text-xs font-mono text-right rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                                />
+                                <span className="font-mono text-slate-500 dark:text-slate-400">
+                                  {customDiscountType === 'percent' ? '%' : sym}
+                                </span>
+                              </div>
+
+                              <div className="text-right font-mono tabular-nums pl-2 border-l border-slate-200 dark:border-white/15 space-y-0.5">
+                                <p className="text-[11px] font-medium text-violet-700 dark:text-violet-400">
+                                  Subtotal: {formatMoney(unbilledTotal, sym)}
                                 </p>
-                              )}
-                              <p className="text-sm font-semibold text-[#0071E3]">
-                                Net Total: {formatMoney(corpBillNetTotal, sym)}
-                              </p>
+                                {corpBillDiscountAmount > 0 && (
+                                  <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                    Discount: -{formatMoney(corpBillDiscountAmount, sym)}
+                                  </p>
+                                )}
+                                <p className="text-sm font-semibold text-[#0071E3] dark:text-[#38BDF8]">
+                                  Net Total: {formatMoney(corpBillNetTotal, sym)}
+                                </p>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-200/70">
-                          <input
-                            type="text"
-                            value={periodLabel}
-                            onChange={(e) => setPeriodLabel(e.target.value)}
-                            placeholder="Billing period description..."
-                            className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 w-64"
-                          />
+                          <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-200/70 dark:border-white/10">
+                            <input
+                              type="text"
+                              value={periodLabel}
+                              onChange={(e) => setPeriodLabel(e.target.value)}
+                              placeholder="Billing period description..."
+                              className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 w-64"
+                            />
                           <button
                             type="button"
                             onClick={() => {
@@ -1663,8 +1668,8 @@ export function CorporateView({
 
                   {/* Corporate Invoices & Payment Collection */}
                   <div className="liquid-glass rounded-2xl p-6 space-y-4">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/70">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/70 dark:border-white/10">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         Issued Corporate Invoices &amp; Collections
                       </h3>
                       <form
@@ -1694,7 +1699,7 @@ export function CorporateView({
                         className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto lg:min-w-[460px]"
                       >
                         <div className="sm:w-52">
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Invoice # (Optional)
                           </label>
                           <input
@@ -1703,7 +1708,7 @@ export function CorporateView({
                             value={targetPayInvoiceId}
                             onChange={(e) => setTargetPayInvoiceId(e.target.value)}
                             placeholder="Auto: Oldest Unpaid"
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <datalist id={`corp-pay-inv-${activeCorp.id}`}>
                             {[...corpInvoices]
@@ -1738,7 +1743,7 @@ export function CorporateView({
                         </div>
                         <button
                           type="submit"
-                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white whitespace-nowrap self-end"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.97] whitespace-nowrap self-end"
                         >
                           <Wallet className="w-3.5 h-3.5" />
                           Record Payment
@@ -1747,116 +1752,231 @@ export function CorporateView({
                     </div>
 
                     {corpInvoices.length === 0 ? (
-                      <p className="text-xs text-slate-500">No corporate invoices generated yet.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        No corporate invoices generated yet.
+                      </p>
                     ) : (
-                      <div className="divide-y divide-slate-200/60">
-                        {corpInvoices.map((inv) => (
-                          <div key={inv.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div>
-                              <p className="font-mono font-semibold text-slate-900">
-                                {inv.id} · <span className="font-sans text-[#0071E3]">{inv.billingBasis}</span>
-                              </p>
-                              <p className="text-slate-500 mt-0.5">
-                                {inv.periodCovered} · Issued {new Date(inv.issuedAt).toLocaleDateString()}
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <div className="text-right font-mono tabular-nums">
-                                <p className="font-semibold text-slate-900">{formatMoney(inv.grandTotal, sym)}</p>
-                                <p className={inv.dueAmount > 0 ? 'text-amber-700 font-medium' : 'text-emerald-700'}>
-                                  {inv.dueAmount > 0 ? `Due ${formatMoney(inv.dueAmount, sym)}` : 'Paid'}
-                                </p>
+                      <div className="divide-y divide-slate-200/60 dark:divide-white/10">
+                        {corpInvoices.map((inv) => {
+                          const isExpanded = expandedCorpInvId === inv.id;
+                          const itemDiscounts = inv.lines.reduce(
+                            (sum, line) => sum + (line.discount || 0),
+                            0
+                          );
+                          const totalDiscount = Number(
+                            (inv.discountTotal + itemDiscounts).toFixed(2)
+                          );
+                          const linkedRewashes = corpRewashRecords.filter(
+                            (rw) => rw.originalInvoiceRef === inv.id
+                          );
+
+                          return (
+                            <div
+                              key={inv.id}
+                              className={`transition-colors border-l-2 ${
+                                isExpanded
+                                  ? 'border-l-[#0071E3] dark:border-l-[#38BDF8] bg-blue-50/35 dark:bg-sky-500/10 px-3 -mx-3 rounded-xl'
+                                  : 'border-l-transparent'
+                              }`}
+                            >
+                              <div className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedCorpInvId((prev) =>
+                                      prev === inv.id ? null : inv.id
+                                    )
+                                  }
+                                  aria-expanded={isExpanded}
+                                  className="text-left flex items-start gap-2 min-w-0 flex-1"
+                                >
+                                  <ChevronDown
+                                    className={`w-4 h-4 mt-0.5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-200 ${
+                                      isExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
+                                    }`}
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                                      {inv.id} ·{' '}
+                                      <span className="font-sans text-[#0071E3] dark:text-[#38BDF8]">
+                                        {inv.billingBasis}
+                                      </span>
+                                    </p>
+                                    <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                                      {inv.periodCovered} · Issued{' '}
+                                      {new Date(inv.issuedAt).toLocaleDateString()} ·{' '}
+                                      {inv.lines.length} item(s)
+                                    </p>
+                                  </div>
+                                </button>
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <div className="text-right font-mono tabular-nums">
+                                    <p className="font-semibold text-slate-900 dark:text-slate-100">
+                                      {formatMoney(inv.grandTotal, sym)}
+                                    </p>
+                                    <p
+                                      className={
+                                        inv.dueAmount > 0
+                                          ? 'text-amber-700 dark:text-amber-400 font-medium'
+                                          : 'text-emerald-700 dark:text-emerald-400'
+                                      }
+                                    >
+                                      {inv.dueAmount > 0
+                                        ? `Due ${formatMoney(inv.dueAmount, sym)}`
+                                        : 'Paid'}
+                                    </p>
+                                  </div>
+                                  {inv.dueAmount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTargetPayInvoiceId(inv.id);
+                                        setPaySplits([
+                                          {
+                                            accountCode: defaultCorpMoneyCode,
+                                            accountName: moneyAccounts.find(
+                                              (a) => a.code === defaultCorpMoneyCode
+                                            )?.name,
+                                            amount: inv.dueAmount,
+                                          },
+                                        ]);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 active:scale-[0.98]"
+                                      title={`Select ${inv.id} for payment`}
+                                    >
+                                      <Wallet className="w-3.5 h-3.5" />
+                                      Pay
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => onOpenInvoice(inv.id)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
+                                  >
+                                    <FileText className="w-3.5 h-3.5" />
+                                    View / Print
+                                  </button>
+                                  {isOwner && onOwnerCustomizeInvoice && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditInvTarget(inv);
+                                        setEiIssuedAt(toDateInputValue(inv.issuedAt));
+                                        setEiDueDate(toDateInputValue(inv.dueDate));
+                                        setEiPeriod(inv.periodCovered || '');
+                                        setEiPayTerms(inv.paymentTerms);
+                                        setEiTermsCond(inv.termsAndConditions);
+                                        setEiLines(inv.lines.map((l) => ({ ...l })));
+                                        setEiDiscount(inv.discountTotal);
+                                        setEiExtra(inv.extraCharges);
+                                        setEiPaid(inv.paidAmount);
+                                        setEiPayAcc(defaultCorpMoneyCode);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 active:scale-[0.98]"
+                                      title="Customize corporate invoice (Owner)"
+                                    >
+                                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                                      Customize
+                                    </button>
+                                  )}
+                                  {onRequestDelete && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (isOwner && onOwnerDeleteInvoice) {
+                                          onRequestDelete({
+                                            itemType: 'Corporate Invoice (Owner Override)',
+                                            itemNameOrId: `${inv.id} (${inv.customerName})`,
+                                            bodyText: `Permanently delete corporate invoice ${inv.id} (${formatMoney(
+                                              inv.grandTotal,
+                                              sym
+                                            )}), unbill linked movements, and reverse its Sales journal & client due balance?`,
+                                            accountingProtected: false,
+                                            onConfirmDelete: () => onOwnerDeleteInvoice(inv.id),
+                                          });
+                                          return;
+                                        }
+                                        onRequestDelete({
+                                          itemType: 'Posted Invoice',
+                                          itemNameOrId: `${inv.id} (${inv.customerName})`,
+                                          bodyText: `Invoice ${inv.id} (${formatMoney(inv.grandTotal, sym)}) is already posted to the accounting ledger and linked corporate movements.`,
+                                          linkedInfo:
+                                            'Under double-entry accounting rules, issued invoices cannot be plain-deleted. Reverse the sales journal entry in Accounting instead.',
+                                          accountingProtected: true,
+                                          alternativeLabel: onGoToAccounting
+                                            ? 'Reverse in Accounting'
+                                            : undefined,
+                                          onAlternative: onGoToAccounting,
+                                        });
+                                      }}
+                                      className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                      title={
+                                        isOwner
+                                          ? 'Delete invoice (Owner Override)'
+                                          : 'Posted invoice protection'
+                                      }
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
-                              {inv.dueAmount > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setTargetPayInvoiceId(inv.id);
-                                    setPaySplits([
-                                      {
-                                        accountCode: defaultCorpMoneyCode,
-                                        accountName:
-                                          moneyAccounts.find((a) => a.code === defaultCorpMoneyCode)?.name,
-                                        amount: inv.dueAmount,
-                                      },
-                                    ]);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100"
-                                  title={`Select ${inv.id} for payment`}
-                                >
-                                  <Wallet className="w-3.5 h-3.5" />
-                                  Pay
-                                </button>
-                              )}
-                              <button
-                                onClick={() => onOpenInvoice(inv.id)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
-                              >
-                                <FileText className="w-3.5 h-3.5" />
-                                View / Print
-                              </button>
-                              {isOwner && onOwnerCustomizeInvoice && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditInvTarget(inv);
-                                    setEiIssuedAt(toDateInputValue(inv.issuedAt));
-                                    setEiDueDate(toDateInputValue(inv.dueDate));
-                                    setEiPeriod(inv.periodCovered || '');
-                                    setEiPayTerms(inv.paymentTerms);
-                                    setEiTermsCond(inv.termsAndConditions);
-                                    setEiLines(inv.lines.map((l) => ({ ...l })));
-                                    setEiDiscount(inv.discountTotal);
-                                    setEiExtra(inv.extraCharges);
-                                    setEiPaid(inv.paidAmount);
-                                    setEiPayAcc(defaultCorpMoneyCode);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100"
-                                  title="Customize corporate invoice (Owner)"
-                                >
-                                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                                  Customize
-                                </button>
-                              )}
-                              {onRequestDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (isOwner && onOwnerDeleteInvoice) {
-                                      onRequestDelete({
-                                        itemType: 'Corporate Invoice (Owner Override)',
-                                        itemNameOrId: `${inv.id} (${inv.customerName})`,
-                                        bodyText: `Permanently delete corporate invoice ${inv.id} (${formatMoney(
-                                          inv.grandTotal,
-                                          sym
-                                        )}), unbill linked movements, and reverse its Sales journal & client due balance?`,
-                                        accountingProtected: false,
-                                        onConfirmDelete: () => onOwnerDeleteInvoice(inv.id),
-                                      });
-                                      return;
-                                    }
-                                    onRequestDelete({
-                                      itemType: 'Posted Invoice',
-                                      itemNameOrId: `${inv.id} (${inv.customerName})`,
-                                      bodyText: `Invoice ${inv.id} (${formatMoney(inv.grandTotal, sym)}) is already posted to the accounting ledger and linked corporate movements.`,
-                                      linkedInfo:
-                                        'Under double-entry accounting rules, issued invoices cannot be plain-deleted. Reverse the sales journal entry in Accounting instead.',
-                                      accountingProtected: true,
-                                      alternativeLabel: onGoToAccounting
-                                        ? 'Reverse in Accounting'
-                                        : undefined,
-                                      onAlternative: onGoToAccounting,
-                                    });
-                                  }}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600"
-                                  title={isOwner ? 'Delete invoice (Owner Override)' : 'Posted invoice protection'}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+
+                              <SqueezeExpandDrawer open={isExpanded}>
+                                <div className="pb-3.5 pl-6 pr-2 space-y-2.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                  <div className="rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5">
+                                    <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200 pb-1 border-b border-slate-200/60 dark:border-white/10">
+                                      <span>Billed Line Breakdown</span>
+                                      <span className="font-mono">
+                                        Mode: {inv.paymentMode || inv.paymentTerms}
+                                      </span>
+                                    </div>
+                                    {inv.lines.map((line, lIdx) => (
+                                      <div
+                                        key={`${inv.id}-${lIdx}`}
+                                        className="flex items-center justify-between gap-2"
+                                      >
+                                        <span className="truncate">
+                                          {line.quantity}x {line.productName} · {line.serviceName} @{' '}
+                                          {formatMoney(line.unitPrice, sym)}
+                                          {(line.discount || 0) > 0 && (
+                                            <span className="ml-1 text-emerald-700 dark:text-emerald-400 font-medium">
+                                              (Disc -{formatMoney(line.discount || 0, sym)})
+                                            </span>
+                                          )}
+                                        </span>
+                                        <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100 shrink-0">
+                                          {formatMoney(line.total, sym)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                    <div className="pt-1.5 border-t border-slate-200/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
+                                      <span>
+                                        Subtotal: {formatMoney(inv.subtotal, sym)}
+                                        {totalDiscount > 0
+                                          ? ` · Discount: -${formatMoney(totalDiscount, sym)}`
+                                          : ''}
+                                        {inv.extraCharges > 0
+                                          ? ` · Extra: +${formatMoney(inv.extraCharges, sym)}`
+                                          : ''}
+                                      </span>
+                                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                                        Paid: {formatMoney(inv.paidAmount, sym)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  {linkedRewashes.length > 0 && (
+                                    <div className="rounded-xl bg-amber-50/80 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-400/30 px-3 py-2 text-amber-900 dark:text-amber-200">
+                                      Linked Rewash History:{' '}
+                                      {linkedRewashes
+                                        .map((rw) => `${rw.quantity}x ${rw.itemName} (${rw.status})`)
+                                        .join(', ')}
+                                    </div>
+                                  )}
+                                </div>
+                              </SqueezeExpandDrawer>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1869,46 +1989,48 @@ export function CorporateView({
                   <div className="liquid-glass rounded-2xl p-6 space-y-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h3 className="text-base font-semibold text-slate-900">
+                        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                           Rewash Inventory Tracker · {activeCorp.name}
                         </h3>
-                        <p className="text-xs text-slate-500 mt-0.5">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                           Non-billable corporate rewash log strictly isolated to {activeCorp.name} — excluded from invoice totals &amp; revenue journals.
                         </p>
                       </div>
-                      <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 whitespace-nowrap">
+                      <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 whitespace-nowrap">
                         Non-Billable Tracker
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 tabular-nums">
-                      <div className="p-3 rounded-xl bg-white/80 border border-slate-200">
-                        <p className="text-[11px] text-slate-500">Total Rewash Pcs</p>
-                        <p className="text-lg font-mono font-semibold text-slate-900 mt-0.5">
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Total Rewash Pcs
+                        </p>
+                        <p className="text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                           {rewashSummary.totalPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 border border-slate-200">
-                        <p className="text-[11px] text-slate-500">This Month</p>
-                        <p className="text-lg font-mono font-semibold text-[#0071E3] mt-0.5">
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">This Month</p>
+                        <p className="text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-0.5">
                           {rewashSummary.thisMonthPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 border border-slate-200">
-                        <p className="text-[11px] text-slate-500">Pending</p>
-                        <p className="text-lg font-mono font-semibold text-amber-700 mt-0.5">
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Pending</p>
+                        <p className="text-lg font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
                           {rewashSummary.pendingPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 border border-slate-200">
-                        <p className="text-[11px] text-slate-500">In Rewash</p>
-                        <p className="text-lg font-mono font-semibold text-violet-700 mt-0.5">
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">In Rewash</p>
+                        <p className="text-lg font-mono font-semibold text-violet-700 dark:text-violet-400 mt-0.5">
                           {rewashSummary.inRewashPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 border border-slate-200">
-                        <p className="text-[11px] text-slate-500">Completed</p>
-                        <p className="text-lg font-mono font-semibold text-emerald-700 mt-0.5">
+                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Completed</p>
+                        <p className="text-lg font-mono font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                           {rewashSummary.completedPieces}
                         </p>
                       </div>
@@ -1948,13 +2070,13 @@ export function CorporateView({
                       }}
                       className="liquid-glass rounded-2xl p-6 space-y-4 text-xs"
                     >
-                      <h4 className="text-sm font-semibold text-slate-900">
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         Log Corporate Rewash Item
                       </h4>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Item (Private Catalogue or Custom)
                           </label>
                           <select
@@ -1965,7 +2087,7 @@ export function CorporateView({
                               const prod = activeCorp.products.find((p) => p.id === val);
                               if (prod) setRwCategory(prod.type || '');
                             }}
-                            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             {activeCorp.products.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -1978,7 +2100,7 @@ export function CorporateView({
 
                         {rwSelectedProdId === '__custom__' ? (
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                               Custom Item Name
                             </label>
                             <input
@@ -1986,25 +2108,25 @@ export function CorporateView({
                               value={rwCustomItemName}
                               onChange={(e) => setRwCustomItemName(e.target.value)}
                               placeholder="e.g., King Duvet Cover"
-                              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                              className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                             />
                           </div>
                         ) : (
                           <div>
-                            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                            <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                               Category
                             </label>
                             <input
                               value={rwCategory}
                               onChange={(e) => setRwCategory(e.target.value)}
                               placeholder="e.g., Commercial Linen"
-                              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                              className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                             />
                           </div>
                         )}
 
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Service (Optional)
                           </label>
                           <input
@@ -2012,7 +2134,7 @@ export function CorporateView({
                             value={rwServiceName}
                             onChange={(e) => setRwServiceName(e.target.value)}
                             placeholder="Wash & Press..."
-                            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <datalist id={`corp-srv-list-${activeCorp.id}`}>
                             {activeCorp.services.map((s) => (
@@ -2022,7 +2144,7 @@ export function CorporateView({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Quantity (Pcs)
                           </label>
                           <input
@@ -2031,14 +2153,14 @@ export function CorporateView({
                             min={1}
                             value={rwQty}
                             onChange={(e) => setRwQty(Math.max(1, Number(e.target.value)))}
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Original Batch / Order Ref
                           </label>
                           <input
@@ -2046,7 +2168,7 @@ export function CorporateView({
                             value={rwOrderRef}
                             onChange={(e) => setRwOrderRef(e.target.value)}
                             placeholder="Optional e.g. CORD-001"
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <datalist id={`corp-ord-refs-${activeCorp.id}`}>
                             {Array.from(
@@ -2062,7 +2184,7 @@ export function CorporateView({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Original Invoice Ref
                           </label>
                           <input
@@ -2070,7 +2192,7 @@ export function CorporateView({
                             value={rwInvoiceRef}
                             onChange={(e) => setRwInvoiceRef(e.target.value)}
                             placeholder="Optional e.g. CINV-001"
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <datalist id={`corp-inv-refs-${activeCorp.id}`}>
                             {corpInvoices.map((inv) => (
@@ -2080,25 +2202,25 @@ export function CorporateView({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Date Logged
                           </label>
                           <input
                             type="date"
                             value={rwDate}
                             onChange={(e) => setRwDate(e.target.value)}
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Initial Status
                           </label>
                           <select
                             value={rwStatus}
                             onChange={(e) => setRwStatus(e.target.value as RewashStatus)}
-                            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                            className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             <option value="Pending">Pending</option>
                             <option value="In Rewash">In Rewash</option>
@@ -2113,11 +2235,11 @@ export function CorporateView({
                           value={rwReason}
                           onChange={(e) => setRwReason(e.target.value)}
                           placeholder="Reason / quality note (e.g. stubborn oil stain on edge, press crease)..."
-                          className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200"
+                          className="flex-1 px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         />
                         <button
                           type="submit"
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] whitespace-nowrap shrink-0"
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl btn-primary whitespace-nowrap shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           Log Rewash Entry
@@ -2126,16 +2248,22 @@ export function CorporateView({
                     </form>
                   )}
 
-                  {/* Filters & Rewash Records Table */}
+                  {/* Scroll-Aware Sticky Filters & Rewash Records Table */}
                   <div className="liquid-glass rounded-2xl p-6 space-y-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
+                    <div
+                      className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
+                        isScrolled
+                          ? 'py-2 px-3.5 liquid-glass-elevated'
+                          : 'p-3 bg-white/60 dark:bg-white/6 backdrop-blur-xs border-slate-200/70 dark:border-white/10'
+                      }`}
+                    >
                       <div className="relative flex-1 min-w-[200px]">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           value={rwSearch}
                           onChange={(e) => setRwSearch(e.target.value)}
                           placeholder="Filter by item, reason, order or invoice ref..."
-                          className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200"
+                          className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         />
                       </div>
 
@@ -2145,7 +2273,7 @@ export function CorporateView({
                           onChange={(e) =>
                             setRwStatusFilter(e.target.value as 'ALL' | RewashStatus)
                           }
-                          className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200"
+                          className="px-2.5 py-1.5 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         >
                           <option value="ALL">All Statuses</option>
                           <option value="Pending">Pending</option>
@@ -2157,14 +2285,14 @@ export function CorporateView({
                           value={rwDateFrom}
                           onChange={(e) => setRwDateFrom(e.target.value)}
                           title="From date"
-                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white border border-slate-200"
+                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <input
                           type="date"
                           value={rwDateTo}
                           onChange={(e) => setRwDateTo(e.target.value)}
                           title="To date"
-                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white border border-slate-200"
+                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -2174,7 +2302,7 @@ export function CorporateView({
                             setRwDateFrom(`${ym}-01`);
                             setRwDateTo(toDateInputValue());
                           }}
-                          className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3] whitespace-nowrap"
+                          className="px-2.5 py-1.5 rounded-xl btn-secondary hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap"
                         >
                           This Month
                         </button>
@@ -2187,7 +2315,7 @@ export function CorporateView({
                               setRwDateFrom('');
                               setRwDateTo('');
                             }}
-                            className="px-2.5 py-1.5 rounded-xl text-slate-500 hover:text-slate-800 whitespace-nowrap"
+                            className="px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap"
                           >
                             Clear
                           </button>
@@ -2196,7 +2324,7 @@ export function CorporateView({
                     </div>
 
                     {filteredCorpRewash.length === 0 ? (
-                      <p className="text-center text-slate-500 py-8">
+                      <p className="text-center text-slate-500 dark:text-slate-400 py-8">
                         {corpRewashRecords.length === 0
                           ? `No rewash items logged for ${activeCorp.name} yet.`
                           : 'No rewash entries match the current filters.'}
@@ -2205,7 +2333,7 @@ export function CorporateView({
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse erp-table">
                           <thead>
-                            <tr className="border-b border-slate-200/70">
+                            <tr className="border-b border-slate-200/70 dark:border-white/10">
                               <th className="py-2 px-2">Date</th>
                               <th className="py-2 px-2">Item &amp; Details</th>
                               <th className="py-2 px-2">Origin Refs</th>
@@ -2215,102 +2343,166 @@ export function CorporateView({
                               <th className="py-2 px-2 text-right">Actions</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200/60">
-                            {filteredCorpRewash.map((rec) => (
-                              <tr key={rec.id}>
-                                <td className="py-2.5 px-2 font-mono text-slate-500 whitespace-nowrap">
-                                  <p>{new Date(rec.loggedDate).toLocaleDateString()}</p>
-                                  <p className="text-[10px] text-slate-400">{rec.id}</p>
-                                </td>
-                                <td className="py-2.5 px-2">
-                                  <p className="font-semibold text-slate-900">{rec.itemName}</p>
-                                  <p className="text-[11px] text-slate-500">
-                                    {[rec.category, rec.serviceName].filter(Boolean).join(' · ') || 'Rewash Item'}
-                                  </p>
-                                </td>
-                                <td className="py-2.5 px-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">
-                                  {rec.originalOrderRef && <p>Ord: {rec.originalOrderRef}</p>}
-                                  {rec.originalInvoiceRef && <p>Inv: {rec.originalInvoiceRef}</p>}
-                                  {!rec.originalOrderRef && !rec.originalInvoiceRef && (
-                                    <span className="text-slate-400">—</span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-slate-900">
-                                  {rec.quantity}
-                                </td>
-                                <td className="py-2.5 px-2">
-                                  <p className="text-slate-700">{rec.reason}</p>
-                                  <p className="text-[10px] text-slate-400">By {rec.loggedBy}</p>
-                                </td>
-                                <td className="py-2.5 px-2">
-                                  {onUpdateCorporateRewash ? (
-                                    <select
-                                      value={rec.status}
-                                      onChange={(e) =>
-                                        onUpdateCorporateRewash(rec.id, {
-                                          status: e.target.value as RewashStatus,
-                                        })
-                                      }
-                                      className={`px-2 py-1 text-[11px] font-semibold rounded-lg border bg-white ${
-                                        rec.status === 'Completed'
-                                          ? 'border-emerald-200 text-emerald-700'
-                                          : rec.status === 'In Rewash'
-                                            ? 'border-violet-200 text-violet-700'
-                                            : 'border-amber-200 text-amber-700'
-                                      }`}
+                          <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                            {filteredCorpRewash.map((rec) => {
+                              const isRwExpanded = expandedRewashId === rec.id;
+                              return (
+                                <Fragment key={rec.id}>
+                                  <tr
+                                    onClick={() =>
+                                      setExpandedRewashId((prev) =>
+                                        prev === rec.id ? null : rec.id
+                                      )
+                                    }
+                                    className={`cursor-pointer transition-colors border-l-2 ${
+                                      isRwExpanded
+                                        ? 'border-l-[#0071E3] dark:border-l-[#38BDF8] bg-blue-50/35 dark:bg-sky-500/10'
+                                        : 'border-l-transparent hover:bg-slate-50/70 dark:hover:bg-white/5'
+                                    }`}
+                                  >
+                                    <td className="py-2.5 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                      <p className="inline-flex items-center gap-1">
+                                        <ChevronDown
+                                          className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
+                                            isRwExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
+                                          }`}
+                                        />
+                                        {new Date(rec.loggedDate).toLocaleDateString()}
+                                      </p>
+                                      <p className="text-[10px] text-slate-400 dark:text-slate-500 pl-4">
+                                        {rec.id}
+                                      </p>
+                                    </td>
+                                    <td className="py-2.5 px-2">
+                                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                                        {rec.itemName}
+                                      </p>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                        {[rec.category, rec.serviceName]
+                                          .filter(Boolean)
+                                          .join(' · ') || 'Rewash Item'}
+                                      </p>
+                                    </td>
+                                    <td className="py-2.5 px-2 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                      {rec.originalOrderRef && <p>Ord: {rec.originalOrderRef}</p>}
+                                      {rec.originalInvoiceRef && (
+                                        <p>Inv: {rec.originalInvoiceRef}</p>
+                                      )}
+                                      {!rec.originalOrderRef && !rec.originalInvoiceRef && (
+                                        <span className="text-slate-400 dark:text-slate-500">—</span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                                      {rec.quantity}
+                                    </td>
+                                    <td className="py-2.5 px-2">
+                                      <p className="text-slate-700 dark:text-slate-200">{rec.reason}</p>
+                                      <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                                        By {rec.loggedBy}
+                                      </p>
+                                    </td>
+                                    <td
+                                      className="py-2.5 px-2"
+                                      onClick={(e) => e.stopPropagation()}
                                     >
-                                      <option value="Pending">Pending</option>
-                                      <option value="In Rewash">In Rewash</option>
-                                      <option value="Completed">Completed</option>
-                                    </select>
-                                  ) : (
-                                    <span className="font-semibold text-slate-700">{rec.status}</span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                                  <div className="inline-flex items-center gap-1">
-                                    {onUpdateCorporateRewash && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditRewashTarget(rec);
-                                          setErItemName(rec.itemName);
-                                          setErCategory(rec.category || '');
-                                          setErServiceName(rec.serviceName || '');
-                                          setErQty(rec.quantity);
-                                          setErOrderRef(rec.originalOrderRef || '');
-                                          setErInvoiceRef(rec.originalInvoiceRef || '');
-                                          setErDate(toDateInputValue(rec.loggedDate));
-                                          setErStatus(rec.status);
-                                          setErReason(rec.reason);
-                                        }}
-                                        className="p-1 text-slate-500 hover:text-[#0071E3] rounded"
-                                        title="Edit rewash record"
-                                      >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                    {onDeleteCorporateRewash && onRequestDelete && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onRequestDelete({
-                                            itemType: 'Corporate Rewash Entry',
-                                            itemNameOrId: `${rec.id} · ${rec.quantity}x ${rec.itemName}`,
-                                            bodyText: `Delete non-billable rewash record "${rec.quantity}x ${rec.itemName}" from ${activeCorp.name}?`,
-                                            onConfirmDelete: () => onDeleteCorporateRewash(rec.id),
-                                          })
-                                        }
-                                        className="p-1 text-slate-400 hover:text-red-600 rounded"
-                                        title="Delete rewash entry"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
+                                      {onUpdateCorporateRewash ? (
+                                        <select
+                                          value={rec.status}
+                                          onChange={(e) =>
+                                            onUpdateCorporateRewash(rec.id, {
+                                              status: e.target.value as RewashStatus,
+                                            })
+                                          }
+                                          className={`px-2 py-1 text-[11px] font-semibold rounded-lg border bg-white/85 dark:bg-slate-900 transition-colors duration-200 ${
+                                            rec.status === 'Completed'
+                                              ? 'border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-400'
+                                              : rec.status === 'In Rewash'
+                                                ? 'border-violet-200 dark:border-violet-400/30 text-violet-700 dark:text-violet-400'
+                                                : 'border-amber-200 dark:border-amber-400/30 text-amber-700 dark:text-amber-400'
+                                          }`}
+                                        >
+                                          <option value="Pending">Pending</option>
+                                          <option value="In Rewash">In Rewash</option>
+                                          <option value="Completed">Completed</option>
+                                        </select>
+                                      ) : (
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                          {rec.status}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td
+                                      className="py-2.5 px-2 text-right whitespace-nowrap"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      <div className="inline-flex items-center gap-1">
+                                        {onUpdateCorporateRewash && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setEditRewashTarget(rec);
+                                              setErItemName(rec.itemName);
+                                              setErCategory(rec.category || '');
+                                              setErServiceName(rec.serviceName || '');
+                                              setErQty(rec.quantity);
+                                              setErOrderRef(rec.originalOrderRef || '');
+                                              setErInvoiceRef(rec.originalInvoiceRef || '');
+                                              setErDate(toDateInputValue(rec.loggedDate));
+                                              setErStatus(rec.status);
+                                              setErReason(rec.reason);
+                                            }}
+                                            className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] rounded"
+                                            title="Edit rewash record"
+                                          >
+                                            <Pencil className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                        {onDeleteCorporateRewash && onRequestDelete && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              onRequestDelete({
+                                                itemType: 'Corporate Rewash Entry',
+                                                itemNameOrId: `${rec.id} · ${rec.quantity}x ${rec.itemName}`,
+                                                bodyText: `Delete non-billable rewash record "${rec.quantity}x ${rec.itemName}" from ${activeCorp.name}?`,
+                                                onConfirmDelete: () =>
+                                                  onDeleteCorporateRewash(rec.id),
+                                              })
+                                            }
+                                            className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                                            title="Delete rewash entry"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                  <tr className="border-0">
+                                    <td colSpan={7} className="p-0 border-0">
+                                      <SqueezeExpandDrawer open={isRwExpanded}>
+                                        <div className="px-4 py-2.5 bg-blue-50/30 dark:bg-sky-500/10 border-b border-slate-200/70 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                                          <span>
+                                            Rewash Audit: <b>{rec.quantity}</b> pcs of{' '}
+                                            <b>{rec.itemName}</b> ({rec.serviceName || 'Laundry'}) ·
+                                            Logged by <b>{rec.loggedBy}</b>
+                                          </span>
+                                          <span className="font-mono text-slate-500 dark:text-slate-400">
+                                            Status: {rec.status}
+                                            {rec.originalInvoiceRef
+                                              ? ` · Orig Inv: ${rec.originalInvoiceRef}`
+                                              : ''}
+                                            {rec.originalOrderRef
+                                              ? ` · Orig Ord: ${rec.originalOrderRef}`
+                                              : ''}
+                                          </span>
+                                        </div>
+                                      </SqueezeExpandDrawer>
+                                    </td>
+                                  </tr>
+                                </Fragment>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -2320,7 +2512,7 @@ export function CorporateView({
               )}
             </>
           ) : (
-            <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               Select a corporate account to manage private pricing, movements, and billing.
             </div>
           )}
@@ -2330,26 +2522,26 @@ export function CorporateView({
       {/* Generate Corporate Invoice Modal with Custom Invoice ID */}
       {invoiceDialogOpen && activeCorp && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setInvoiceDialogOpen(false)}
         >
           <div
-            className="w-full max-w-md liquid-glass rounded-2xl p-6 space-y-4"
+            className="w-full max-w-md liquid-glass-elevated rounded-2xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/70">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Generate Corporate Invoice
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {activeCorp.name} · {activeCorp.billingBasis}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInvoiceDialogOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2357,7 +2549,7 @@ export function CorporateView({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Corporate Invoice ID (Auto-filled, editable)
                 </label>
                 <input
@@ -2369,17 +2561,19 @@ export function CorporateView({
                     setCorpInvErr('');
                   }}
                   placeholder="CINV-0001"
-                  className={`w-full px-3 py-2 font-mono rounded-xl bg-white border focus:outline-none ${
+                  className={`w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border focus:outline-none ${
                     !corpInvCheck.valid || corpInvErr
-                      ? 'border-red-400'
-                      : 'border-slate-200 focus:border-[#0071E3]'
+                      ? 'border-red-400 dark:border-red-400/70'
+                      : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
                   }`}
                 />
                 {(!corpInvCheck.valid || corpInvErr) && (
-                  <p className="text-[11px] text-red-600 mt-1">{corpInvErr || corpInvCheck.error}</p>
+                  <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">
+                    {corpInvErr || corpInvCheck.error}
+                  </p>
                 )}
                 {corpInvCheck.valid && corpInvCheck.matchedHigherNumber && (
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#0071E3] mt-1 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-[#0071E3] dark:text-[#38BDF8] mt-1 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={continueCorpInvNum}
@@ -2391,48 +2585,54 @@ export function CorporateView({
               </div>
 
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Period Covered</label>
+                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Period Covered
+                </label>
                 <input
                   value={periodLabel}
                   onChange={(e) => setPeriodLabel(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Invoice Date</label>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Invoice Date
+                  </label>
                   <input
                     type="date"
                     value={invIssueDate}
                     onChange={(e) => setInvIssueDate(e.target.value)}
-                    className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Due Date</label>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Due Date
+                  </label>
                   <input
                     type="date"
                     value={invDueDate}
                     onChange={(e) => setInvDueDate(e.target.value)}
-                    className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/12 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="font-medium text-slate-700">
+                  <label className="font-medium text-slate-700 dark:text-slate-300">
                     Custom Discount (After Private Rate)
                   </label>
-                  <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80">
+                  <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80 dark:bg-white/10">
                     <button
                       type="button"
                       onClick={() => setCustomDiscountType('percent')}
                       className={`px-2 py-0.5 text-[11px] font-semibold rounded-md ${
                         customDiscountType === 'percent'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600'
+                          ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       %
@@ -2442,8 +2642,8 @@ export function CorporateView({
                       onClick={() => setCustomDiscountType('amount')}
                       className={`px-2 py-0.5 text-[11px] font-semibold rounded-md ${
                         customDiscountType === 'amount'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600'
+                          ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {sym}
@@ -2459,21 +2659,21 @@ export function CorporateView({
                     value={customDiscountValue}
                     onChange={(e) => setCustomDiscountValue(e.target.value)}
                     placeholder="0"
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
-                  <span className="text-slate-500 font-mono shrink-0">
+                  <span className="text-slate-500 dark:text-slate-400 font-mono shrink-0">
                     {customDiscountType === 'percent' ? '%' : sym}
                   </span>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-white/80 border border-slate-200/80 space-y-1.5 tabular-nums">
-                <div className="flex items-center justify-between text-violet-700 font-medium">
+              <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200/80 dark:border-white/12 space-y-1.5 tabular-nums">
+                <div className="flex items-center justify-between text-violet-700 dark:text-violet-400 font-medium">
                   <span>{unbilledItems.length} unbilled line(s) (Private Rate Subtotal)</span>
                   <span className="font-mono">{formatMoney(unbilledTotal, sym)}</span>
                 </div>
                 {corpBillDiscountAmount > 0 && (
-                  <div className="flex items-center justify-between text-emerald-700 font-medium">
+                  <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 font-medium">
                     <span>
                       Custom Discount (
                       {customDiscountType === 'percent'
@@ -2484,7 +2684,7 @@ export function CorporateView({
                     <span className="font-mono">-{formatMoney(corpBillDiscountAmount, sym)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70 font-semibold text-[#0071E3]">
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/10 font-semibold text-[#0071E3] dark:text-[#38BDF8]">
                   <span>Final Invoice Total</span>
                   <span className="font-mono">
                     {formatMoney(corpBillNetTotal, sym)}
@@ -2497,7 +2697,7 @@ export function CorporateView({
               <button
                 type="button"
                 onClick={() => setInvoiceDialogOpen(false)}
-                className="px-3.5 py-2 text-xs font-medium rounded-xl bg-white border border-slate-200 text-slate-700"
+                className="px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
               >
                 Cancel
               </button>
@@ -2562,7 +2762,7 @@ export function CorporateView({
       {/* Owner Customize Corporate Account & Balance Modal */}
       {isOwner && custCorpOpen && activeCorp && onOwnerUpdateCorporateProfile && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setCustCorpOpen(false)}
         >
           <form
@@ -2586,21 +2786,21 @@ export function CorporateView({
               });
               setCustCorpOpen(false);
             }}
-            className="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 my-auto"
+            className="w-full max-w-2xl liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Corporate Account · {activeCorp.id}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Edit profile, discount, billing rules, or adjust Balance Due anytime (Owner)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCustCorpOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2608,32 +2808,40 @@ export function CorporateView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Organization Name</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Organization Name
+                </label>
                 <input
                   required
                   value={ecName}
                   onChange={(e) => setEcName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Contact Person</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Contact Person
+                </label>
                 <input
                   value={ecContact}
                   onChange={(e) => setEcContact(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Phone</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Phone
+                </label>
                 <input
                   value={ecPhone}
                   onChange={(e) => setEcPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Discount (%)</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Discount (%)
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -2641,26 +2849,30 @@ export function CorporateView({
                   step="0.5"
                   value={ecDiscount}
                   onChange={(e) => setEcDiscount(Number(e.target.value))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Billing Basis</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Billing Basis
+                </label>
                 <select
                   value={ecBasis}
                   onChange={(e) => setEcBasis(e.target.value as BillingBasis)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 >
                   <option value="Delivered-wise">Delivered-wise</option>
                   <option value="Received-wise">Received-wise</option>
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Billing Cycle</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Billing Cycle
+                </label>
                 <select
                   value={ecCycle}
                   onChange={(e) => setEcCycle(e.target.value as BillingCycle)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 >
                   <option value="Daily">Daily</option>
                   <option value="Weekly">Weekly</option>
@@ -2670,31 +2882,33 @@ export function CorporateView({
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-medium text-slate-600 mb-1">Address &amp; Cutoff</label>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Address &amp; Cutoff
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     value={ecAddress}
                     onChange={(e) => setEcAddress(e.target.value)}
                     placeholder="Address..."
-                    className="px-3 py-2 rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 min-h-[38px]"
                   />
                   <input
                     value={ecCutoff}
                     onChange={(e) => setEcCutoff(e.target.value)}
                     placeholder="Cutoff schedule..."
-                    className="px-3 py-2 rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 min-h-[38px]"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3 text-xs">
-              <p className="font-semibold text-amber-900">
+            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 space-y-3 text-xs">
+              <p className="font-semibold text-amber-900 dark:text-amber-200">
                 Adjust Outstanding Balance (Posts balanced ledger adjustment)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Balance Due ({sym})
                   </label>
                   <input
@@ -2703,28 +2917,28 @@ export function CorporateView({
                     step="0.01"
                     value={ecOutstanding}
                     onChange={(e) => setEcOutstanding(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Adjustment Date
                   </label>
                   <input
                     type="date"
                     value={ecAdjDate}
                     onChange={(e) => setEcAdjDate(e.target.value)}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Offset Account
                   </label>
                   <select
                     value={ecAdjOffset}
                     onChange={(e) => setEcAdjOffset(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                   >
                     {state.accounts
                       .filter((a) => a.code !== '1110')
@@ -2740,21 +2954,21 @@ export function CorporateView({
                 value={ecAdjReason}
                 onChange={(e) => setEcAdjReason(e.target.value)}
                 placeholder="Reason for adjustment..."
-                className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200"
+                className="w-full px-3 py-1.5 rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 min-h-[36px]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setCustCorpOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600"
+                className="px-4 py-2 text-xs font-medium rounded-xl btn-secondary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="px-5 py-2 text-xs font-semibold rounded-xl btn-primary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Save Corporate Changes
               </button>
@@ -2766,7 +2980,7 @@ export function CorporateView({
       {/* Owner Customize Corporate Movement Modal */}
       {isOwner && editMovTarget && activeCorp && onOwnerCustomizeCorporateMovement && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditMovTarget(null)}
         >
           <form
@@ -2785,45 +2999,51 @@ export function CorporateView({
               });
               setEditMovTarget(null);
             }}
-            className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-lg liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 text-xs my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Customize Movement · {editMovTarget.orderId || editMovTarget.id}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditMovTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Movement Date</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Movement Date
+                </label>
                 <input
                   type="date"
                   required
                   value={emDate}
                   onChange={(e) => setEmDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Batch / Order ID</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Batch / Order ID
+                </label>
                 <input
                   value={emOrderId}
                   onChange={(e) => setEmOrderId(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Event</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Event
+                </label>
                 <select
                   value={emEvent}
                   onChange={(e) => setEmEvent(e.target.value as CorporateMovementType)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 >
                   <option value="Received">Received (+)</option>
                   <option value="Delivered">Delivered (-)</option>
@@ -2835,21 +3055,25 @@ export function CorporateView({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Quantity</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Quantity
+                </label>
                 <input
                   type="number"
                   min={0}
                   value={emQty}
                   onChange={(e) => setEmQty(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Private Product</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Private Product
+                </label>
                 <select
                   value={emProdId}
                   onChange={(e) => setEmProdId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 >
                   {activeCorp.products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -2859,11 +3083,13 @@ export function CorporateView({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Private Service</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Private Service
+                </label>
                 <select
                   value={emSrvId}
                   onChange={(e) => setEmSrvId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 >
                   {activeCorp.services.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -2873,36 +3099,40 @@ export function CorporateView({
                 </select>
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Rate ({sym})</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Rate ({sym})
+                </label>
                 <input
                   type="number"
                   min={0}
                   step="0.5"
                   value={emUnitPrice}
                   onChange={(e) => setEmUnitPrice(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Reason / Note</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Reason / Note
+                </label>
                 <input
                   value={emReason}
                   onChange={(e) => setEmReason(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setEditMovTarget(null)}
-                className="px-4 py-2 font-medium rounded-xl border border-slate-200 text-slate-600"
+                className="px-4 py-2 font-medium rounded-xl btn-secondary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="px-5 py-2 font-semibold rounded-xl btn-primary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Save Movement
               </button>
@@ -2914,7 +3144,7 @@ export function CorporateView({
       {/* Owner Customize Corporate Invoice Modal */}
       {isOwner && editInvTarget && activeCorp && onOwnerCustomizeInvoice && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditInvTarget(null)}
         >
           <form
@@ -2938,21 +3168,21 @@ export function CorporateView({
               });
               setEditInvTarget(null);
             }}
-            className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 my-auto text-xs"
+            className="w-full max-w-3xl liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 my-auto text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Corporate Invoice · {editInvTarget.id}
                 </h3>
-                <p className="text-slate-500">
+                <p className="text-slate-500 dark:text-slate-400">
                   Edit billing date, due date, lines, discounts, charges, and collected amount
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditInvTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2960,38 +3190,46 @@ export function CorporateView({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Invoice Billing Date</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Invoice Billing Date
+                </label>
                 <input
                   type="date"
                   required
                   value={eiIssuedAt}
                   onChange={(e) => setEiIssuedAt(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Due Date</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Due Date
+                </label>
                 <input
                   type="date"
                   required
                   value={eiDueDate}
                   onChange={(e) => setEiDueDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Period Covered</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Period Covered
+                </label>
                 <input
                   value={eiPeriod}
                   onChange={(e) => setEiPeriod(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-700">Billed Lines</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  Billed Lines
+                </span>
                 <button
                   type="button"
                   onClick={() =>
@@ -3007,7 +3245,7 @@ export function CorporateView({
                       },
                     ])
                   }
-                  className="inline-flex items-center gap-1 font-medium text-[#0071E3] hover:underline"
+                  className="inline-flex items-center gap-1 font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Line
@@ -3018,10 +3256,12 @@ export function CorporateView({
                 return (
                 <div
                   key={i}
-                  className="grid grid-cols-12 gap-2 items-end p-2 rounded-xl bg-slate-50 border border-slate-200"
+                  className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50/80 dark:bg-white/6 border border-slate-200/80 dark:border-white/12"
                 >
-                  <div className="col-span-3">
-                    <label className="block text-[10px] text-slate-500">Item</label>
+                  <div className="col-span-2 sm:col-span-3">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
+                      Item
+                    </label>
                     <input
                       value={line.productName}
                       onChange={(e) =>
@@ -3031,11 +3271,13 @@ export function CorporateView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1 rounded bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
-                  <div className="col-span-2">
-                    <label className="block text-[10px] text-slate-500">Service</label>
+                  <div className="col-span-2 sm:col-span-2">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
+                      Service
+                    </label>
                     <input
                       value={line.serviceName}
                       onChange={(e) =>
@@ -3045,11 +3287,13 @@ export function CorporateView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1 rounded bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
-                  <div className="col-span-2">
-                    <label className="block text-[10px] text-slate-500">Qty</label>
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
+                      Qty
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -3064,11 +3308,13 @@ export function CorporateView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1 font-mono rounded bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
-                  <div className="col-span-2">
-                    <label className="block text-[10px] text-slate-500">Price</label>
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
+                      Price
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -3084,11 +3330,11 @@ export function CorporateView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1 font-mono rounded bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
-                  <div className="col-span-2">
-                    <label className="block text-[10px] text-slate-500">
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
                       Disc ({sym}){lineCalc.discountPct > 0 ? ` · ${lineCalc.discountPct}%` : ''}
                     </label>
                     <input
@@ -3107,18 +3353,18 @@ export function CorporateView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1 font-mono rounded bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
-                  <div className="col-span-1 flex items-center justify-end gap-1 pb-0.5">
-                    <span className="text-[10px] font-mono tabular-nums font-semibold text-slate-700">
+                  <div className="col-span-1 sm:col-span-1 flex items-center justify-end gap-1 pb-1">
+                    <span className="text-[10px] font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                       {formatMoney(lineCalc.net, sym)}
                     </span>
                     {eiLines.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setEiLines((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="p-1 text-red-500 hover:bg-red-50 rounded"
+                        className="p-1 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 rounded"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -3129,43 +3375,51 @@ export function CorporateView({
               })}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Discount ({sym})</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Discount ({sym})
+                </label>
                 <input
                   type="number"
                   min={0}
                   value={eiDiscount}
                   onChange={(e) => setEiDiscount(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Extra Charges ({sym})</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Extra Charges ({sym})
+                </label>
                 <input
                   type="number"
                   min={0}
                   value={eiExtra}
                   onChange={(e) => setEiExtra(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Paid Amount ({sym})</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Paid Amount ({sym})
+                </label>
                 <input
                   type="number"
                   min={0}
                   value={eiPaid}
                   onChange={(e) => setEiPaid(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Payment Account</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Payment Account
+                </label>
                 <select
                   value={eiPayAcc}
                   onChange={(e) => setEiPayAcc(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -3176,17 +3430,17 @@ export function CorporateView({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setEditInvTarget(null)}
-                className="px-4 py-2 font-medium rounded-xl border border-slate-200 text-slate-600"
+                className="px-4 py-2 font-medium rounded-xl btn-secondary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="px-5 py-2 font-semibold rounded-xl btn-primary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Save Invoice &amp; Sync Ledger
               </button>
@@ -3198,7 +3452,7 @@ export function CorporateView({
       {/* Edit Corporate Rewash Modal */}
       {editRewashTarget && onUpdateCorporateRewash && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditRewashTarget(null)}
         >
           <form
@@ -3219,93 +3473,111 @@ export function CorporateView({
               });
               setEditRewashTarget(null);
             }}
-            className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-xs"
+            className="w-full max-w-lg liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 text-xs my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Edit Rewash Entry · {editRewashTarget.id}
                 </h3>
-                <p className="text-slate-500">Non-billable corporate rewash record</p>
+                <p className="text-slate-500 dark:text-slate-400">
+                  Non-billable corporate rewash record
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditRewashTarget(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Item Name</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Item Name
+                </label>
                 <input
                   required
                   value={erItemName}
                   onChange={(e) => setErItemName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Category</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Category
+                </label>
                 <input
                   value={erCategory}
                   onChange={(e) => setErCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Service</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Service
+                </label>
                 <input
                   value={erServiceName}
                   onChange={(e) => setErServiceName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Quantity</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Quantity
+                </label>
                 <input
                   type="number"
                   min={1}
                   required
                   value={erQty}
                   onChange={(e) => setErQty(Math.max(1, Number(e.target.value)))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Original Order Ref</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Original Order Ref
+                </label>
                 <input
                   value={erOrderRef}
                   onChange={(e) => setErOrderRef(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Original Invoice Ref</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Original Invoice Ref
+                </label>
                 <input
                   value={erInvoiceRef}
                   onChange={(e) => setErInvoiceRef(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Date Logged</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Date Logged
+                </label>
                 <input
                   type="date"
                   required
                   value={erDate}
                   onChange={(e) => setErDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Status</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Status
+                </label>
                 <select
                   value={erStatus}
                   onChange={(e) => setErStatus(e.target.value as RewashStatus)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 >
                   <option value="Pending">Pending</option>
                   <option value="In Rewash">In Rewash</option>
@@ -3315,26 +3587,28 @@ export function CorporateView({
             </div>
 
             <div>
-              <label className="block font-medium text-slate-600 mb-1">Reason / Notes</label>
+              <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                Reason / Notes
+              </label>
               <input
                 required
                 value={erReason}
                 onChange={(e) => setErReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setEditRewashTarget(null)}
-                className="px-4 py-2 font-medium rounded-xl border border-slate-200 text-slate-600"
+                className="px-4 py-2 font-medium rounded-xl btn-secondary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="px-4 py-2 font-semibold rounded-xl btn-primary min-h-[44px] sm:min-h-[38px] active:scale-[0.97]"
               >
                 Save Rewash Changes
               </button>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  ChevronDown,
   Gavel,
   Pencil,
   Plus,
@@ -14,7 +15,10 @@ import {
 } from 'lucide-react';
 import { Employee, ErpState, ExpenseRecord, PayrollRecord, StaffFineRecord } from '../types/erp';
 import { formatMoney, getMoneySourceAccounts, toDateInputValue } from '../utils/accounting';
+import { useScrollMetrics } from '../hooks/useScrollMetrics';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { SlidingTabs } from './SlidingTabs';
+import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 
 interface EmployeesExpensesViewProps {
   state: ErpState;
@@ -118,6 +122,9 @@ export function EmployeesExpensesView({
 }: EmployeesExpensesViewProps) {
   const sym = state.settings.currencySymbol;
   const [subTab, setSubTab] = useState<'employees' | 'expenses'>('employees');
+  const [expandedEmpId, setExpandedEmpId] = useState<string | null>(null);
+  const [expandedExpId, setExpandedExpId] = useState<string | null>(null);
+  const { isScrolled } = useScrollMetrics(40, 300);
 
   const moneyAccounts = useMemo(() => getMoneySourceAccounts(state.accounts), [state.accounts]);
   const defaultPayrollCode =
@@ -308,10 +315,10 @@ export function EmployeesExpensesView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Employees, Payroll &amp; Business Expenses
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Owner-led staff roster, custom roles &amp; pay terms, instant salary fines, and operating expense controls
           </p>
         </div>
@@ -321,30 +328,29 @@ export function EmployeesExpensesView({
             <button
               type="button"
               onClick={() => openFineModalFor()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25 whitespace-nowrap shrink-0 active:scale-[0.97]"
             >
               <Gavel className="w-3.5 h-3.5" />
               Apply Instant Fine
             </button>
           )}
-          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
-            <button
-              onClick={() => setSubTab('employees')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                subTab === 'employees' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Staff &amp; Payroll ({state.employees.length})
-            </button>
-            <button
-              onClick={() => setSubTab('expenses')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                subTab === 'expenses' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Operating Expenses ({state.expenses.length})
-            </button>
-          </div>
+          <SlidingTabs
+            options={[
+              {
+                id: 'employees',
+                label: 'Staff & Payroll',
+                count: state.employees.length,
+              },
+              {
+                id: 'expenses',
+                label: 'Operating Expenses',
+                count: state.expenses.length,
+              },
+            ]}
+            value={subTab}
+            onChange={setSubTab}
+            ariaLabel="Staff and expense sections"
+          />
         </div>
       </div>
 
@@ -353,35 +359,35 @@ export function EmployeesExpensesView({
           {/* Summary KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] font-medium text-slate-500">Active Staff</p>
-              <p className="text-lg font-semibold font-mono tabular-nums text-slate-900 mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Active Staff</p>
+              <p className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
                 {staffSummary.activeStaffCount}
-                <span className="text-xs font-normal text-slate-400 ml-1">
+                <span className="text-xs font-normal text-slate-400 dark:text-slate-500 ml-1">
                   / {state.employees.length}
                 </span>
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] font-medium text-slate-500">Base Rate Total</p>
-              <p className="text-lg font-semibold font-mono tabular-nums text-slate-900 mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Base Rate Total</p>
+              <p className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
                 {formatMoney(staffSummary.totalBasePayroll, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] font-medium text-slate-500">Staff Advances</p>
-              <p className="text-lg font-semibold font-mono tabular-nums text-amber-700 mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Staff Advances</p>
+              <p className="text-lg font-semibold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1">
                 {formatMoney(staffSummary.totalAdvances, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] font-medium text-slate-500">Active Fines</p>
-              <p className="text-lg font-semibold font-mono tabular-nums text-rose-700 mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Active Fines</p>
+              <p className="text-lg font-semibold font-mono tabular-nums text-rose-700 dark:text-rose-400 mt-1">
                 {formatMoney(staffSummary.totalActiveFines, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4 col-span-2 sm:col-span-1">
-              <p className="text-[11px] font-medium text-slate-500">Est. Net Payable</p>
-              <p className="text-lg font-semibold font-mono tabular-nums text-[#0071E3] mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Est. Net Payable</p>
+              <p className="text-lg font-semibold font-mono tabular-nums text-[#0071E3] dark:text-[#38BDF8] mt-1">
                 {formatMoney(staffSummary.totalNetPayable, sym)}
               </p>
             </div>
@@ -410,17 +416,17 @@ export function EmployeesExpensesView({
               }}
               className="lg:col-span-7 liquid-glass rounded-2xl p-6 space-y-4"
             >
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Process Salary, Wage, Overtime, Bonus or Advance
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Employee</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Employee</label>
                   <select
                     value={empId}
                     onChange={(e) => setEmpId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     {state.employees.length === 0 && (
                       <option value="">No employees added yet</option>
@@ -433,11 +439,11 @@ export function EmployeesExpensesView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Payroll Type</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Payroll Type</label>
                   <select
                     value={payType}
                     onChange={(e) => setPayType(e.target.value as PayrollRecord['type'])}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     <option value="Salary">Monthly Salary</option>
                     <option value="Wage">Daily Wage</option>
@@ -447,11 +453,11 @@ export function EmployeesExpensesView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Payment Account</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Payment Account</label>
                   <select
                     value={resolvedPayAcc}
                     onChange={(e) => setPayAcc(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     {moneyAccounts.map((acc) => (
                       <option key={acc.code} value={acc.code}>
@@ -463,22 +469,22 @@ export function EmployeesExpensesView({
               </div>
 
               {selectedEmp && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300">
                   <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
                     <span>
-                      Base: <strong className="text-slate-900">{formatMoney(selectedEmp.baseRate, sym)}</strong>
+                      Base: <strong className="text-slate-900 dark:text-slate-100">{formatMoney(selectedEmp.baseRate, sym)}</strong>
                     </span>
                     <span>
-                      Due: <strong className="text-slate-900">{formatMoney(selectedEmp.salaryDue, sym)}</strong>
+                      Due: <strong className="text-slate-900 dark:text-slate-100">{formatMoney(selectedEmp.salaryDue, sym)}</strong>
                     </span>
                     <span>
-                      Adv: <strong className="text-amber-700">{formatMoney(selectedEmp.advanceBalance, sym)}</strong>
+                      Adv: <strong className="text-amber-700 dark:text-amber-400">{formatMoney(selectedEmp.advanceBalance, sym)}</strong>
                     </span>
                     <span>
-                      Fines: <strong className="text-rose-700">{formatMoney(selectedEmpActiveFine, sym)}</strong>
+                      Fines: <strong className="text-rose-700 dark:text-rose-400">{formatMoney(selectedEmpActiveFine, sym)}</strong>
                     </span>
                     <span>
-                      Est. Net: <strong className="text-[#0071E3]">{formatMoney(selectedEmpEstNet, sym)}</strong>
+                      Est. Net: <strong className="text-[#0071E3] dark:text-[#38BDF8]">{formatMoney(selectedEmpEstNet, sym)}</strong>
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -486,7 +492,7 @@ export function EmployeesExpensesView({
                       <button
                         type="button"
                         onClick={() => setDeduction(String(selectedEmpActiveFine))}
-                        className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-medium hover:bg-rose-100 whitespace-nowrap shrink-0"
+                        className="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300 font-medium hover:bg-rose-100 dark:hover:bg-rose-500/25 whitespace-nowrap shrink-0"
                       >
                         Prefill Fines ({formatMoney(selectedEmpActiveFine, sym)})
                       </button>
@@ -494,7 +500,7 @@ export function EmployeesExpensesView({
                     <button
                       type="button"
                       onClick={() => setGross(String(selectedEmp.baseRate))}
-                      className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-medium hover:bg-slate-100 whitespace-nowrap shrink-0"
+                      className="px-2 py-1 rounded-lg bg-white/85 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-white/15 whitespace-nowrap shrink-0"
                     >
                       Use Base Rate
                     </button>
@@ -504,16 +510,16 @@ export function EmployeesExpensesView({
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Payroll Date</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Payroll Date</label>
                   <input
                     type="date"
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="w-full px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Gross Amount ({sym})</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Gross Amount ({sym})</label>
                   <input
                     type="number"
                     required
@@ -521,11 +527,11 @@ export function EmployeesExpensesView({
                     value={gross}
                     onChange={(e) => setGross(e.target.value)}
                     placeholder="0.00"
-                    className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                     Advance / Fine Ded. ({sym})
                   </label>
                   <input
@@ -533,16 +539,16 @@ export function EmployeesExpensesView({
                     min={0}
                     value={deduction}
                     onChange={(e) => setDeduction(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">Note</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Note</label>
                   <input
                     value={payNote}
                     onChange={(e) => setPayNote(e.target.value)}
                     placeholder="Period / days worked..."
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -550,7 +556,7 @@ export function EmployeesExpensesView({
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl btn-primary whitespace-nowrap shrink-0"
                 >
                   <Wallet className="w-3.5 h-3.5" />
                   Post Payroll &amp; Ledger Entry
@@ -579,13 +585,13 @@ export function EmployeesExpensesView({
               }}
               className="lg:col-span-5 liquid-glass rounded-2xl p-6 space-y-3"
             >
-              <h2 className="text-base font-semibold text-slate-900">Add Staff Profile</h2>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Add Staff Profile</h2>
               <input
                 required
                 value={newEmpName}
                 onChange={(e) => setNewEmpName(e.target.value)}
                 placeholder="Employee full name"
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -594,7 +600,7 @@ export function EmployeesExpensesView({
                     value={newEmpRole}
                     onChange={(e) => setNewEmpRole(e.target.value)}
                     placeholder="Role (pick or type custom)"
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                   <datalist id="rinse-staff-roles">
                     {staffRoles.map((r) => (
@@ -606,7 +612,7 @@ export function EmployeesExpensesView({
                   value={newEmpPhone}
                   onChange={(e) => setNewEmpPhone(e.target.value)}
                   placeholder="Phone"
-                  className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -615,7 +621,7 @@ export function EmployeesExpensesView({
                   onChange={(e) =>
                     setNewEmpPayType(e.target.value as 'Monthly Salary' | 'Daily Wage')
                   }
-                  className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Monthly Salary">Monthly Salary</option>
                   <option value="Daily Wage">Daily Wage</option>
@@ -626,18 +632,18 @@ export function EmployeesExpensesView({
                   value={newEmpRate}
                   onChange={(e) => setNewEmpRate(e.target.value)}
                   placeholder={`Rate (${sym})`}
-                  className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
               <input
                 value={newEmpCustomTerms}
                 onChange={(e) => setNewEmpCustomTerms(e.target.value)}
                 placeholder="Custom pay terms (e.g., 26 days/mo, 1.5x OT, weekly payout)"
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white whitespace-nowrap shrink-0"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Save Employee
@@ -649,17 +655,17 @@ export function EmployeesExpensesView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <div className="liquid-glass rounded-2xl p-6">
               <div className="flex items-center justify-between gap-2 mb-3">
-                <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-slate-400" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-slate-400 dark:text-slate-500" />
                   Staff Roster &amp; Running Balance
                 </h3>
-                <span className="text-[11px] text-slate-500 font-mono tabular-nums">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                   {state.employees.length} profiles
                 </span>
               </div>
-              <div className="divide-y divide-slate-200/60 text-xs">
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {state.employees.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400">
+                  <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
                     No staff profiles added yet. Use &ldquo;Add Staff Profile&rdquo; to register employees.
                   </p>
                 )}
@@ -671,116 +677,199 @@ export function EmployeesExpensesView({
                     emp.baseRate + emp.salaryDue - emp.advanceBalance - empActiveFines
                   );
                   const hasBalance = emp.salaryDue > 0 || emp.advanceBalance > 0 || empActiveFines > 0;
+                  const isEmpExpanded = expandedEmpId === emp.id;
+                  const recentPayouts = state.payrollRecords
+                    .filter((pr) => pr.employeeId === emp.id)
+                    .slice(0, 3);
+                  const empFines = staffFines.filter((f) => f.employeeId === emp.id).slice(0, 3);
+
                   return (
-                    <div key={emp.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
-                          <span className={!emp.active ? 'line-through text-slate-400' : ''}>
-                            {emp.name}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-medium text-slate-700">
-                            {emp.role}
-                          </span>
-                          {!emp.active && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
-                              Inactive
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-slate-500 mt-0.5">
-                          {emp.payType} ({formatMoney(emp.baseRate, sym)})
-                          {emp.phone ? ` · ${emp.phone}` : ''}
-                        </p>
-                        {emp.customPayTerms && (
-                          <p className="text-[11px] text-slate-600 mt-0.5">
-                            Terms: {emp.customPayTerms}
-                          </p>
-                        )}
+                    <div
+                      key={emp.id}
+                      className={`transition-colors border-l-2 ${
+                        isEmpExpanded
+                          ? 'border-l-[#0071E3] dark:border-l-[#38BDF8] bg-blue-50/35 dark:bg-sky-500/10 px-3 -mx-3 rounded-xl'
+                          : 'border-l-transparent'
+                      }`}
+                    >
+                      <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedEmpId((prev) => (prev === emp.id ? null : emp.id))
+                          }
+                          aria-expanded={isEmpExpanded}
+                          className="text-left min-w-0 flex items-start gap-2 flex-1"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 mt-0.5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-200 ${
+                              isEmpExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
+                              <span className={!emp.active ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
+                                {emp.name}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-medium text-slate-700 dark:text-slate-200">
+                                {emp.role}
+                              </span>
+                              {!emp.active && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                                  Inactive
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                              {emp.payType} ({formatMoney(emp.baseRate, sym)})
+                              {emp.phone ? ` · ${emp.phone}` : ''}
+                            </p>
+                          </div>
+                        </button>
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                          <div className="text-right font-mono tabular-nums space-y-0.5">
+                            <p className="text-slate-900 dark:text-slate-100">
+                              Net Est:{' '}
+                              <span className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">
+                                {formatMoney(netPayable, sym)}
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Due: {formatMoney(emp.salaryDue, sym)} · Adv:{' '}
+                              <span className="text-amber-700 dark:text-amber-400">
+                                {formatMoney(emp.advanceBalance, sym)}
+                              </span>
+                            </p>
+                            {empActiveFines > 0 && (
+                              <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium">
+                                Fines: -{formatMoney(empActiveFines, sym)}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {onApplyStaffFine && (
+                              <button
+                                type="button"
+                                onClick={() => openFineModalFor(emp.id)}
+                                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25 whitespace-nowrap shrink-0 active:scale-[0.98]"
+                                title={`Apply fine or deduction to ${emp.name}`}
+                              >
+                                <Gavel className="w-3 h-3" />
+                                Fine
+                              </button>
+                            )}
+                            {onUpdateEmployee && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditEmpTarget(emp);
+                                  setEeEmpName(emp.name);
+                                  setEeEmpRole(emp.role);
+                                  setEeEmpPhone(emp.phone);
+                                  setEeEmpPayType(emp.payType);
+                                  setEeEmpRate(String(emp.baseRate));
+                                  setEeEmpTerms(emp.customPayTerms || '');
+                                  setEeEmpSalaryDue(String(emp.salaryDue));
+                                  setEeEmpActive(emp.active);
+                                }}
+                                className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/10"
+                                title={`Edit profile & pay terms for ${emp.name}`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {onRequestDelete && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onRequestDelete({
+                                    itemType: 'Employee',
+                                    itemNameOrId: `${emp.name} (${emp.role})`,
+                                    bodyText:
+                                      hasPayroll || hasBalance
+                                        ? `"${emp.name}" has posted payroll entries, fines, or staff advance/salary balances.`
+                                        : `Delete staff profile "${emp.name}"?`,
+                                    linkedInfo:
+                                      hasPayroll || hasBalance
+                                        ? 'Staff members with payroll or accounting balances should be deactivated instead of deleted.'
+                                        : undefined,
+                                    alternativeLabel:
+                                      emp.active && onDeactivateEmployee
+                                        ? 'Deactivate Instead'
+                                        : undefined,
+                                    onAlternative:
+                                      emp.active && onDeactivateEmployee
+                                        ? () => onDeactivateEmployee(emp.id)
+                                        : undefined,
+                                    accountingProtected: hasBalance,
+                                    onConfirmDelete:
+                                      !hasPayroll && !hasBalance && onDeleteEmployee
+                                        ? () => onDeleteEmployee(emp.id)
+                                        : undefined,
+                                  })
+                                }
+                                className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                title={`Delete or deactivate ${emp.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                        <div className="text-right font-mono tabular-nums space-y-0.5">
-                          <p className="text-slate-900">
-                            Net Est: <span className="font-semibold text-[#0071E3]">{formatMoney(netPayable, sym)}</span>
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            Due: {formatMoney(emp.salaryDue, sym)} · Adv: <span className="text-amber-700">{formatMoney(emp.advanceBalance, sym)}</span>
-                          </p>
-                          {empActiveFines > 0 && (
-                            <p className="text-[11px] text-rose-700 font-medium">
-                              Fines: -{formatMoney(empActiveFines, sym)}
+
+                      <SqueezeExpandDrawer open={isEmpExpanded}>
+                        <div className="pb-3.5 pl-6 pr-2 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+                          {emp.customPayTerms && (
+                            <p className="text-slate-700 dark:text-slate-200">
+                              <span className="font-semibold">Pay Terms:</span>{' '}
+                              {emp.customPayTerms}
                             </p>
                           )}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 p-2.5 space-y-1">
+                              <p className="font-semibold text-slate-700 dark:text-slate-200">Recent Payouts</p>
+                              {recentPayouts.length === 0 ? (
+                                <p className="text-slate-400 dark:text-slate-500">No payouts recorded yet.</p>
+                              ) : (
+                                recentPayouts.map((pr) => (
+                                  <div
+                                    key={pr.id}
+                                    className="flex items-center justify-between gap-2"
+                                  >
+                                    <span className="truncate">
+                                      {new Date(pr.date).toLocaleDateString()} · {pr.type}
+                                    </span>
+                                    <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
+                                      {formatMoney(pr.netPaid, sym)}
+                                    </span>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                            <div className="rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 p-2.5 space-y-1">
+                              <p className="font-semibold text-slate-700 dark:text-slate-200">Recent Fines</p>
+                              {empFines.length === 0 ? (
+                                <p className="text-slate-400 dark:text-slate-500">No salary fines on record.</p>
+                              ) : (
+                                empFines.map((fine) => (
+                                  <div
+                                    key={fine.id}
+                                    className="flex items-center justify-between gap-2"
+                                  >
+                                    <span className="truncate">
+                                      {fine.reason} ({fine.status})
+                                    </span>
+                                    <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                                      {formatMoney(fine.amount, sym)}
+                                    </span>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          {onApplyStaffFine && (
-                            <button
-                              type="button"
-                              onClick={() => openFineModalFor(emp.id)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 whitespace-nowrap shrink-0"
-                              title={`Apply fine or deduction to ${emp.name}`}
-                            >
-                              <Gavel className="w-3 h-3" />
-                              Fine
-                            </button>
-                          )}
-                          {onUpdateEmployee && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditEmpTarget(emp);
-                                setEeEmpName(emp.name);
-                                setEeEmpRole(emp.role);
-                                setEeEmpPhone(emp.phone);
-                                setEeEmpPayType(emp.payType);
-                                setEeEmpRate(String(emp.baseRate));
-                                setEeEmpTerms(emp.customPayTerms || '');
-                                setEeEmpSalaryDue(String(emp.salaryDue));
-                                setEeEmpActive(emp.active);
-                              }}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                              title={`Edit profile & pay terms for ${emp.name}`}
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {onRequestDelete && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onRequestDelete({
-                                  itemType: 'Employee',
-                                  itemNameOrId: `${emp.name} (${emp.role})`,
-                                  bodyText:
-                                    hasPayroll || hasBalance
-                                      ? `"${emp.name}" has posted payroll entries, fines, or staff advance/salary balances.`
-                                      : `Delete staff profile "${emp.name}"?`,
-                                  linkedInfo:
-                                    hasPayroll || hasBalance
-                                      ? 'Staff members with payroll or accounting balances should be deactivated instead of deleted.'
-                                      : undefined,
-                                  alternativeLabel:
-                                    emp.active && onDeactivateEmployee
-                                      ? 'Deactivate Instead'
-                                      : undefined,
-                                  onAlternative:
-                                    emp.active && onDeactivateEmployee
-                                      ? () => onDeactivateEmployee(emp.id)
-                                      : undefined,
-                                  accountingProtected: hasBalance,
-                                  onConfirmDelete:
-                                    !hasPayroll && !hasBalance && onDeleteEmployee
-                                      ? () => onDeleteEmployee(emp.id)
-                                      : undefined,
-                                })
-                              }
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600"
-                              title={`Delete or deactivate ${emp.name}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
+                      </SqueezeExpandDrawer>
                     </div>
                   );
                 })}
@@ -788,25 +877,25 @@ export function EmployeesExpensesView({
             </div>
 
             <div className="liquid-glass rounded-2xl p-6">
-              <h3 className="text-sm font-semibold text-slate-900 mb-3">Payroll Ledger History</h3>
-              <div className="divide-y divide-slate-200/60 text-xs">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Payroll Ledger History</h3>
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {state.payrollRecords.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400">
+                  <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
                     No payroll entries recorded yet.
                   </p>
                 )}
                 {state.payrollRecords.map((pr) => (
                   <div key={pr.id} className="py-3 flex items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold text-slate-900">
-                        {pr.employeeName} · <span className="text-[#0071E3]">{pr.type}</span>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        {pr.employeeName} · <span className="text-[#0071E3] dark:text-[#38BDF8]">{pr.type}</span>
                       </p>
-                      <p className="text-slate-500 mt-0.5">
+                      <p className="text-slate-500 dark:text-slate-400 mt-0.5">
                         {new Date(pr.date).toLocaleDateString()} — {pr.note}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono tabular-nums font-semibold text-slate-900">
+                      <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(pr.netPaid, sym)}
                       </span>
                       {isOwner && onOwnerCustomizePayroll && (
@@ -821,7 +910,7 @@ export function EmployeesExpensesView({
                             setEpAcc(pr.paymentAccountCode || defaultPayrollCode);
                             setEpNote(pr.note);
                           }}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 whitespace-nowrap shrink-0"
                           title="Customize payroll entry (Owner)"
                         >
                           <SlidersHorizontal className="w-3 h-3" />
@@ -854,7 +943,7 @@ export function EmployeesExpensesView({
                                   onAlternative: onGoToAccounting,
                                 })
                           }
-                          className="p-1 text-slate-400 hover:text-red-600"
+                          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                           title={
                             isOwner && onOwnerDeletePayroll
                               ? 'Delete payroll entry (Owner)'
@@ -876,11 +965,11 @@ export function EmployeesExpensesView({
             <div className="lg:col-span-7 liquid-glass rounded-2xl p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
-                    <Gavel className="w-4 h-4 text-rose-600" />
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    <Gavel className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                     Salary Fines &amp; Deductions Audit Log
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     Timestamped fine records for staff balance reconciliation and dispute checks
                   </p>
                 </div>
@@ -888,7 +977,7 @@ export function EmployeesExpensesView({
                   <select
                     value={fineEmpFilter}
                     onChange={(e) => setFineEmpFilter(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">All Staff</option>
                     {state.employees.map((e) => (
@@ -900,7 +989,7 @@ export function EmployeesExpensesView({
                   <select
                     value={fineStatusFilter}
                     onChange={(e) => setFineStatusFilter(e.target.value as 'ALL' | 'Active' | 'Waived')}
-                    className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">All Status</option>
                     <option value="Active">Active</option>
@@ -909,9 +998,9 @@ export function EmployeesExpensesView({
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-200/60 text-xs">
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {filteredFines.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400">
+                  <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
                     No salary fines or deductions match the current filter.
                   </p>
                 )}
@@ -919,20 +1008,20 @@ export function EmployeesExpensesView({
                   <div key={fine.id} className="py-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-slate-900">{fine.employeeName}</span>
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">{fine.employeeName}</span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                             fine.status === 'Active'
-                              ? 'bg-rose-50 border-rose-200 text-rose-700'
-                              : 'bg-slate-100 border-slate-200 text-slate-600'
+                              ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300'
+                              : 'bg-slate-100 dark:bg-white/10 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {fine.status}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400">{fine.id}</span>
+                        <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">{fine.id}</span>
                       </div>
-                      <p className="text-slate-700 mt-1">{fine.reason}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-slate-700 dark:text-slate-200 mt-1">{fine.reason}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {new Date(fine.date).toLocaleString()} · Logged by {fine.createdBy}
                         {fine.status === 'Waived' && fine.waivedReason
                           ? ` · Waived (${fine.waivedReason})`
@@ -942,7 +1031,7 @@ export function EmployeesExpensesView({
                     <div className="flex items-center gap-2 shrink-0">
                       <span
                         className={`font-mono tabular-nums font-semibold ${
-                          fine.status === 'Active' ? 'text-rose-700' : 'line-through text-slate-400'
+                          fine.status === 'Active' ? 'text-rose-700 dark:text-rose-400' : 'line-through text-slate-400 dark:text-slate-500'
                         }`}
                       >
                         -{formatMoney(fine.amount, sym)}
@@ -951,7 +1040,7 @@ export function EmployeesExpensesView({
                         <button
                           type="button"
                           onClick={() => onToggleStaffFineStatus(fine.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-[11px] font-medium rounded-lg btn-secondary whitespace-nowrap shrink-0"
                           title={fine.status === 'Active' ? 'Waive this fine' : 'Restore fine as active'}
                         >
                           <RotateCcw className="w-3 h-3" />
@@ -970,7 +1059,7 @@ export function EmployeesExpensesView({
                               onConfirmDelete: () => onDeleteStaffFine(fine.id),
                             })
                           }
-                          className="p-1 text-slate-400 hover:text-red-600"
+                          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                           title="Delete fine record"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -985,8 +1074,8 @@ export function EmployeesExpensesView({
             {/* Custom Staff Roles Manager */}
             <div className="lg:col-span-5 liquid-glass rounded-2xl p-6 space-y-4">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Custom Staff Roles</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Custom Staff Roles</h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Create, rename, or remove custom staff roles used across your roster
                 </p>
               </div>
@@ -1005,18 +1094,18 @@ export function EmployeesExpensesView({
                     value={newRoleInput}
                     onChange={(e) => setNewRoleInput(e.target.value)}
                     placeholder="New role (e.g., Spotter, Night Rider)"
-                    className="flex-1 px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 text-white whitespace-nowrap shrink-0"
+                    className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap shrink-0 active:scale-[0.97]"
                   >
                     Add Role
                   </button>
                 </form>
               )}
 
-              <div className="divide-y divide-slate-200/60 text-xs">
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {staffRoles.map((roleName) => {
                   const assignedCount = state.employees.filter((e) => e.role === roleName).length;
                   const isEditing = editingRole === roleName;
@@ -1037,18 +1126,18 @@ export function EmployeesExpensesView({
                             autoFocus
                             value={editingRoleValue}
                             onChange={(e) => setEditingRoleValue(e.target.value)}
-                            className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-300"
+                            className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-slate-100"
                           />
                           <button
                             type="submit"
-                            className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-[#0071E3] text-white whitespace-nowrap shrink-0"
+                            className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-primary whitespace-nowrap shrink-0"
                           >
                             Save
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingRole(null)}
-                            className="px-2 py-1 text-[11px] rounded-lg border border-slate-200 text-slate-600"
+                            className="min-h-[34px] px-2 py-1 text-[11px] rounded-lg btn-secondary"
                           >
                             Cancel
                           </button>
@@ -1056,8 +1145,8 @@ export function EmployeesExpensesView({
                       ) : (
                         <>
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-slate-800">{roleName}</span>
-                            <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+                            <span className="font-medium text-slate-800 dark:text-slate-200">{roleName}</span>
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono tabular-nums">
                               ({assignedCount})
                             </span>
                           </div>
@@ -1069,7 +1158,7 @@ export function EmployeesExpensesView({
                                   setEditingRole(roleName);
                                   setEditingRoleValue(roleName);
                                 }}
-                                className="p-1 text-slate-400 hover:text-slate-700"
+                                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
                                 title={`Rename ${roleName}`}
                               >
                                 <Pencil className="w-3 h-3" />
@@ -1089,7 +1178,7 @@ export function EmployeesExpensesView({
                                     onConfirmDelete: () => onDeleteStaffRole(roleName),
                                   })
                                 }
-                                className="p-1 text-slate-400 hover:text-red-600"
+                                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                                 title={`Delete ${roleName}`}
                               >
                                 <Trash2 className="w-3 h-3" />
@@ -1110,29 +1199,35 @@ export function EmployeesExpensesView({
       {subTab === 'expenses' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 liquid-glass rounded-2xl p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
+            <div
+              className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border ${
+                isScrolled
+                  ? 'py-2 px-3.5 liquid-glass-elevated'
+                  : 'pb-3 border-x-0 border-t-0 rounded-none border-b border-slate-200/70 dark:border-white/10'
+              }`}
+            >
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Recorded Business Expenses
                 </h2>
-                <p className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                   {filteredExpenses.length} entries · Total: {formatMoney(filteredExpensesTotal, sym)}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     value={expSearch}
                     onChange={(e) => setExpSearch(e.target.value)}
                     placeholder="Search bill or ref..."
-                    className="pl-7 pr-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200 w-40"
+                    className="min-h-[36px] pl-7 pr-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 w-40"
                   />
                 </div>
                 <select
                   value={expCatFilter}
                   onChange={(e) => setExpCatFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                  className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   <option value="ALL">All Categories</option>
                   {state.settings.expenseCategories.map((cat) => (
@@ -1143,98 +1238,144 @@ export function EmployeesExpensesView({
                 </select>
               </div>
             </div>
-            <div className="divide-y divide-slate-200/60 mt-2 text-xs">
+            <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2 text-xs">
               {filteredExpenses.length === 0 && (
-                <p className="py-6 text-center text-xs text-slate-400">
+                <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
                   {state.expenses.length === 0
                     ? 'No business expenses recorded yet.'
                     : 'No expenses match your search or category filter.'}
                 </p>
               )}
-              {filteredExpenses.map((exp) => (
-                <div key={exp.id} className="py-3.5 flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-slate-500">
-                      <span className="font-semibold text-slate-800">{exp.category}</span>
-                      <span>·</span>
-                      <span className="font-mono">{new Date(exp.date).toLocaleDateString()}</span>
-                      <span>·</span>
-                      <span className="font-mono">{exp.reference}</span>
-                      {exp.recurring && (
-                        <>
-                          <span>·</span>
-                          <span className="text-[#0071E3] font-medium">
-                            Recurring ({exp.recurrenceCycle})
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <p className="text-slate-700 mt-1">{exp.description}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono tabular-nums font-semibold text-slate-900 whitespace-nowrap">
-                      {formatMoney(exp.amount, sym)}
-                    </span>
-                    {isOwner && onOwnerCustomizeExpense && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditExpenseTarget(exp);
-                          setEeDate(toDateInputValue(exp.date));
-                          setEeCategory(exp.category);
-                          setEeAmount(String(exp.amount));
-                          setEeAcc(exp.paymentAccountCode || defaultExpenseCode);
-                          setEeRef(exp.reference);
-                          setEeDesc(exp.description);
-                          setEeRecurring(Boolean(exp.recurring));
-                          setEeCycle(exp.recurrenceCycle || 'Monthly');
-                        }}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 whitespace-nowrap shrink-0"
-                        title="Customize expense (Owner)"
-                      >
-                        <SlidersHorizontal className="w-3 h-3" />
-                        Customize
-                      </button>
-                    )}
-                    {onRequestDelete && (
+              {filteredExpenses.map((exp) => {
+                const isExpExpanded = expandedExpId === exp.id;
+                const payAccObj = state.accounts.find((a) => a.code === exp.paymentAccountCode);
+                return (
+                  <div
+                    key={exp.id}
+                    className={`transition-colors border-l-2 ${
+                      isExpExpanded
+                        ? 'border-l-[#0071E3] dark:border-l-[#38BDF8] bg-blue-50/35 dark:bg-sky-500/10 px-3 -mx-3 rounded-xl'
+                        : 'border-l-transparent'
+                    }`}
+                  >
+                    <div className="py-3.5 flex items-start justify-between gap-4">
                       <button
                         type="button"
                         onClick={() =>
-                          isOwner && onOwnerDeleteExpense
-                            ? onRequestDelete({
-                                itemType: 'Posted Expense',
-                                itemNameOrId: `${exp.reference} · ${exp.category} (${formatMoney(exp.amount, sym)})`,
-                                bodyText: `Permanently delete expense ${exp.id} (${exp.description}) and recalculate ledger balances?`,
-                                accountingProtected: false,
-                                onConfirmDelete: () => onOwnerDeleteExpense(exp.id),
-                              })
-                            : onRequestDelete({
-                                itemType: 'Posted Expense',
-                                itemNameOrId: `${exp.reference} · ${exp.category} (${formatMoney(exp.amount, sym)})`,
-                                bodyText:
-                                  'Operating expenses are posted to double-entry expense and cash/bank accounts.',
-                                linkedInfo:
-                                  'Under accounting rules, posted expenses cannot be plain-deleted. Reverse the expense journal entry in Accounting instead.',
-                                accountingProtected: true,
-                                alternativeLabel: onGoToAccounting
-                                  ? 'Reverse in Accounting'
-                                  : undefined,
-                                onAlternative: onGoToAccounting,
-                              })
+                          setExpandedExpId((prev) => (prev === exp.id ? null : exp.id))
                         }
-                        className="p-1 text-slate-400 hover:text-red-600"
-                        title={
-                          isOwner && onOwnerDeleteExpense
-                            ? 'Delete expense (Owner)'
-                            : 'Audit-protected expense'
-                        }
+                        aria-expanded={isExpExpanded}
+                        className="text-left flex items-start gap-2 min-w-0 flex-1"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <ChevronDown
+                          className={`w-4 h-4 mt-0.5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-200 ${
+                            isExpExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">{exp.category}</span>
+                            <span>·</span>
+                            <span className="font-mono">{new Date(exp.date).toLocaleDateString()}</span>
+                            <span>·</span>
+                            <span className="font-mono">{exp.reference}</span>
+                            {exp.recurring && (
+                              <>
+                                <span>·</span>
+                                <span className="text-[#0071E3] dark:text-[#38BDF8] font-medium">
+                                  Recurring ({exp.recurrenceCycle})
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-200 mt-1">{exp.description}</p>
+                        </div>
                       </button>
-                    )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          {formatMoney(exp.amount, sym)}
+                        </span>
+                        {isOwner && onOwnerCustomizeExpense && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditExpenseTarget(exp);
+                              setEeDate(toDateInputValue(exp.date));
+                              setEeCategory(exp.category);
+                              setEeAmount(String(exp.amount));
+                              setEeAcc(exp.paymentAccountCode || defaultExpenseCode);
+                              setEeRef(exp.reference);
+                              setEeDesc(exp.description);
+                              setEeRecurring(Boolean(exp.recurring));
+                              setEeCycle(exp.recurrenceCycle || 'Monthly');
+                            }}
+                            className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 whitespace-nowrap shrink-0 active:scale-[0.98]"
+                            title="Customize expense (Owner)"
+                          >
+                            <SlidersHorizontal className="w-3 h-3" />
+                            Customize
+                          </button>
+                        )}
+                        {onRequestDelete && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isOwner && onOwnerDeleteExpense
+                                ? onRequestDelete({
+                                    itemType: 'Posted Expense',
+                                    itemNameOrId: `${exp.reference} · ${exp.category} (${formatMoney(exp.amount, sym)})`,
+                                    bodyText: `Permanently delete expense ${exp.id} (${exp.description}) and recalculate ledger balances?`,
+                                    accountingProtected: false,
+                                    onConfirmDelete: () => onOwnerDeleteExpense(exp.id),
+                                  })
+                                : onRequestDelete({
+                                    itemType: 'Posted Expense',
+                                    itemNameOrId: `${exp.reference} · ${exp.category} (${formatMoney(exp.amount, sym)})`,
+                                    bodyText:
+                                      'Operating expenses are posted to double-entry expense and cash/bank accounts.',
+                                    linkedInfo:
+                                      'Under accounting rules, posted expenses cannot be plain-deleted. Reverse the expense journal entry in Accounting instead.',
+                                    accountingProtected: true,
+                                    alternativeLabel: onGoToAccounting
+                                      ? 'Reverse in Accounting'
+                                      : undefined,
+                                    onAlternative: onGoToAccounting,
+                                  })
+                            }
+                            className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                            title={
+                              isOwner && onOwnerDeleteExpense
+                                ? 'Delete expense (Owner)'
+                                : 'Audit-protected expense'
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <SqueezeExpandDrawer open={isExpExpanded}>
+                      <div className="pb-3 pl-6 pr-2 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          Paid via{' '}
+                          <b className="text-slate-800 dark:text-slate-200">
+                            {payAccObj
+                              ? `${payAccObj.name} (${payAccObj.code})`
+                              : exp.paymentAccountCode}
+                          </b>
+                          {' · '}Ref <span className="font-mono">{exp.reference}</span>
+                        </span>
+                        {exp.recurring && exp.nextDueDate && (
+                          <span className="text-[#0071E3] dark:text-[#38BDF8] font-mono">
+                            Next due: {new Date(exp.nextDueDate).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                    </SqueezeExpandDrawer>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
@@ -1260,12 +1401,12 @@ export function EmployeesExpensesView({
               }}
               className="liquid-glass rounded-2xl p-6 space-y-3"
             >
-              <h2 className="text-base font-semibold text-slate-900">Record Operating Expense</h2>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Record Operating Expense</h2>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={expCategory}
                   onChange={(e) => setExpCategory(e.target.value)}
-                  className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {state.settings.expenseCategories.map((cat) => (
                     <option key={cat} value={cat}>
@@ -1276,7 +1417,7 @@ export function EmployeesExpensesView({
                 <select
                   value={resolvedExpAcc}
                   onChange={(e) => setExpAcc(e.target.value)}
-                  className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -1290,7 +1431,7 @@ export function EmployeesExpensesView({
                   type="date"
                   value={expDate}
                   onChange={(e) => setExpDate(e.target.value)}
-                  className="px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -1299,13 +1440,13 @@ export function EmployeesExpensesView({
                   value={expAmount}
                   onChange={(e) => setExpAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
                 <input
                   value={expRef}
                   onChange={(e) => setExpRef(e.target.value)}
                   placeholder="Bill / Voucher ref"
-                  className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
               <input
@@ -1313,10 +1454,10 @@ export function EmployeesExpensesView({
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
                 placeholder="Description..."
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <div className="flex items-center justify-between gap-2 pt-1">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={expRecurring}
@@ -1328,7 +1469,7 @@ export function EmployeesExpensesView({
                   <select
                     value={expCycle}
                     onChange={(e) => setExpCycle(e.target.value as 'Weekly' | 'Monthly')}
-                    className="px-2 py-1 text-xs rounded-lg bg-white border border-slate-200"
+                    className="min-h-[34px] px-2 py-1 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     <option value="Monthly">Monthly</option>
                     <option value="Weekly">Weekly</option>
@@ -1337,7 +1478,7 @@ export function EmployeesExpensesView({
               </div>
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white"
+                className="w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl btn-primary"
               >
                 <Receipt className="w-3.5 h-3.5" />
                 Post Expense to Ledger
@@ -1358,18 +1499,18 @@ export function EmployeesExpensesView({
                   value={newExpCategory}
                   onChange={(e) => setNewExpCategory(e.target.value)}
                   placeholder="Custom expense category..."
-                  className="flex-1 px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
                 <button
                   type="submit"
-                  className="px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 text-white whitespace-nowrap shrink-0"
+                  className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap shrink-0 active:scale-[0.97]"
                 >
                   Add Category
                 </button>
               </form>
 
               {state.settings.expenseCategories.length > 0 && (
-                <div className="divide-y divide-slate-200/60 text-xs">
+                <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                   {state.settings.expenseCategories.map((cat) => {
                     const usedCount = state.expenses.filter((e) => e.category === cat).length;
                     const isEditingCat = editingExpCat === cat;
@@ -1393,18 +1534,18 @@ export function EmployeesExpensesView({
                               autoFocus
                               value={editingExpCatValue}
                               onChange={(e) => setEditingExpCatValue(e.target.value)}
-                              className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-white border border-slate-300"
+                              className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-300 dark:border-white/20 text-slate-900 dark:text-slate-100"
                             />
                             <button
                               type="submit"
-                              className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-[#0071E3] text-white whitespace-nowrap shrink-0"
+                              className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-primary whitespace-nowrap shrink-0"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingExpCat(null)}
-                              className="px-2 py-1 text-[11px] rounded-lg border border-slate-200 text-slate-600"
+                              className="min-h-[34px] px-2 py-1 text-[11px] rounded-lg btn-secondary"
                             >
                               Cancel
                             </button>
@@ -1412,8 +1553,8 @@ export function EmployeesExpensesView({
                         ) : (
                           <>
                             <div className="flex items-center gap-2">
-                              <span className="font-medium text-slate-800">{cat}</span>
-                              <span className="text-[11px] text-slate-400 font-mono tabular-nums">
+                              <span className="font-medium text-slate-800 dark:text-slate-200">{cat}</span>
+                              <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono tabular-nums">
                                 ({usedCount})
                               </span>
                             </div>
@@ -1425,7 +1566,7 @@ export function EmployeesExpensesView({
                                     setEditingExpCat(cat);
                                     setEditingExpCatValue(cat);
                                   }}
-                                  className="p-1 text-slate-400 hover:text-slate-700"
+                                  className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
                                   title={`Rename ${cat}`}
                                 >
                                   <Pencil className="w-3 h-3" />
@@ -1447,7 +1588,7 @@ export function EmployeesExpensesView({
                                       onConfirmDelete: () => onDeleteExpenseCategory(cat),
                                     })
                                   }
-                                  className="p-1 text-slate-400 hover:text-red-600"
+                                  className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                                   title={`Remove ${cat}`}
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -1469,7 +1610,7 @@ export function EmployeesExpensesView({
       {/* Owner Customize Payroll Modal */}
       {isOwner && editPayrollTarget && onOwnerCustomizePayroll && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setEditPayrollTarget(null)}
         >
           <form
@@ -1486,19 +1627,19 @@ export function EmployeesExpensesView({
               });
               setEditPayrollTarget(null);
             }}
-            className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-lg rounded-2xl liquid-glass-elevated p-6 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Payroll · {editPayrollTarget.employeeName}
                 </h3>
-                <p className="text-slate-500">{editPayrollTarget.id}</p>
+                <p className="text-slate-500 dark:text-slate-400">{editPayrollTarget.id}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditPayrollTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1506,7 +1647,7 @@ export function EmployeesExpensesView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Payroll Date
                 </label>
                 <input
@@ -1514,15 +1655,17 @@ export function EmployeesExpensesView({
                   required
                   value={epDate}
                   onChange={(e) => setEpDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Type</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Type
+                </label>
                 <select
                   value={epType}
                   onChange={(e) => setEpType(e.target.value as PayrollRecord['type'])}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Salary">Monthly Salary</option>
                   <option value="Wage">Daily Wage</option>
@@ -1532,7 +1675,7 @@ export function EmployeesExpensesView({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Gross Amount ({sym})
                 </label>
                 <input
@@ -1542,11 +1685,11 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={epGross}
                   onChange={(e) => setEpGross(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Deduction ({sym})
                 </label>
                 <input
@@ -1555,19 +1698,19 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={epDeduction}
                   onChange={(e) => setEpDeduction(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Payment Account
               </label>
               <select
                 value={epAcc}
                 onChange={(e) => setEpAcc(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               >
                 {moneyAccounts.map((acc) => (
                   <option key={acc.code} value={acc.code}>
@@ -1578,25 +1721,27 @@ export function EmployeesExpensesView({
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">Note</label>
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                Note
+              </label>
               <input
                 value={epNote}
                 onChange={(e) => setEpNote(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setEditPayrollTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium"
+                className="px-4 py-2 rounded-xl btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-[#0071E3] text-white font-semibold"
+                className="px-4 py-2 rounded-xl btn-primary font-semibold"
               >
                 Save Payroll Changes
               </button>
@@ -1608,7 +1753,7 @@ export function EmployeesExpensesView({
       {/* Owner Customize Expense Modal */}
       {isOwner && editExpenseTarget && onOwnerCustomizeExpense && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setEditExpenseTarget(null)}
         >
           <form
@@ -1627,21 +1772,21 @@ export function EmployeesExpensesView({
               });
               setEditExpenseTarget(null);
             }}
-            className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-lg rounded-2xl liquid-glass-elevated p-6 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Expense · {editExpenseTarget.id}
                 </h3>
-                <p className="text-slate-500">
+                <p className="text-slate-500 dark:text-slate-400">
                   Edit date, category, amount, payment source, and recurring schedule (Owner)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditExpenseTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1649,7 +1794,7 @@ export function EmployeesExpensesView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Expense Date
                 </label>
                 <input
@@ -1657,17 +1802,17 @@ export function EmployeesExpensesView({
                   required
                   value={eeDate}
                   onChange={(e) => setEeDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Category
                 </label>
                 <select
                   value={eeCategory}
                   onChange={(e) => setEeCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 >
                   {Array.from(
                     new Set([...state.settings.expenseCategories, editExpenseTarget.category])
@@ -1679,7 +1824,7 @@ export function EmployeesExpensesView({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Amount ({sym})
                 </label>
                 <input
@@ -1689,17 +1834,17 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={eeAmount}
                   onChange={(e) => setEeAmount(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Payment Account
                 </label>
                 <select
                   value={eeAcc}
                   onChange={(e) => setEeAcc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -1712,30 +1857,30 @@ export function EmployeesExpensesView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Bill / Voucher Reference
                 </label>
                 <input
                   value={eeRef}
                   onChange={(e) => setEeRef(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Description
                 </label>
                 <input
                   required
                   value={eeDesc}
                   onChange={(e) => setEeDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={eeRecurring}
@@ -1747,7 +1892,7 @@ export function EmployeesExpensesView({
                 <select
                   value={eeCycle}
                   onChange={(e) => setEeCycle(e.target.value as 'Weekly' | 'Monthly')}
-                  className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                  className="px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Monthly">Monthly</option>
                   <option value="Weekly">Weekly</option>
@@ -1755,17 +1900,17 @@ export function EmployeesExpensesView({
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setEditExpenseTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium"
+                className="px-4 py-2 rounded-xl btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-[#0071E3] text-white font-semibold"
+                className="px-4 py-2 rounded-xl btn-primary font-semibold"
               >
                 Save Expense Changes
               </button>
@@ -1777,7 +1922,7 @@ export function EmployeesExpensesView({
       {/* Apply Instant Salary Fine Modal */}
       {fineModalOpen && onApplyStaffFine && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setFineModalOpen(false)}
         >
           <form
@@ -1794,36 +1939,36 @@ export function EmployeesExpensesView({
               });
               setFineModalOpen(false);
             }}
-            className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-md rounded-2xl liquid-glass-elevated p-6 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Gavel className="w-4 h-4 text-rose-600" />
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  <Gavel className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                   Apply Instant Salary Fine
                 </h3>
-                <p className="text-slate-500">
+                <p className="text-slate-500 dark:text-slate-400">
                   Immediately updates active deductions and staff net balance
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setFineModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Staff Member
               </label>
               <select
                 required
                 value={fineEmpId}
                 onChange={(e) => setFineEmpId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
               >
                 {state.employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
@@ -1835,7 +1980,7 @@ export function EmployeesExpensesView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Fine Amount ({sym})
                 </label>
                 <input
@@ -1846,23 +1991,25 @@ export function EmployeesExpensesView({
                   value={fineAmount}
                   onChange={(e) => setFineAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Date</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Date
+                </label>
                 <input
                   type="date"
                   required
                   value={fineDate}
                   onChange={(e) => setFineDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Reason / Incident Note
               </label>
               <input
@@ -1870,21 +2017,21 @@ export function EmployeesExpensesView({
                 value={fineReason}
                 onChange={(e) => setFineReason(e.target.value)}
                 placeholder="e.g., Late arrival, garment damage, unapproved absence..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setFineModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium"
+                className="px-4 py-2 rounded-xl btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-rose-600 text-white font-semibold hover:bg-rose-700"
+                className="px-4 py-2 rounded-xl bg-rose-600 text-white font-semibold hover:bg-rose-700 active:scale-[0.97]"
               >
                 Apply Salary Fine
               </button>
@@ -1896,7 +2043,7 @@ export function EmployeesExpensesView({
       {/* Customize Staff Profile Modal */}
       {editEmpTarget && onUpdateEmployee && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setEditEmpTarget(null)}
         >
           <form
@@ -1915,21 +2062,21 @@ export function EmployeesExpensesView({
               });
               setEditEmpTarget(null);
             }}
-            className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-lg rounded-2xl liquid-glass-elevated p-6 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Edit Staff Profile · {editEmpTarget.name}
                 </h3>
-                <p className="text-slate-500">
+                <p className="text-slate-500 dark:text-slate-400">
                   Customize role, pay rate, custom pay terms, and active status
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditEmpTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1937,47 +2084,55 @@ export function EmployeesExpensesView({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Full Name</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Full Name
+                </label>
                 <input
                   required
                   value={eeEmpName}
                   onChange={(e) => setEeEmpName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Role</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Role
+                </label>
                 <input
                   list="rinse-staff-roles"
                   required
                   value={eeEmpRole}
                   onChange={(e) => setEeEmpRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Phone</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Phone
+                </label>
                 <input
                   value={eeEmpPhone}
                   onChange={(e) => setEeEmpPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">Pay Type</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Pay Type
+                </label>
                 <select
                   value={eeEmpPayType}
                   onChange={(e) =>
                     setEeEmpPayType(e.target.value as 'Monthly Salary' | 'Daily Wage')
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Monthly Salary">Monthly Salary</option>
                   <option value="Daily Wage">Daily Wage</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Base Rate ({sym})
                 </label>
                 <input
@@ -1987,11 +2142,11 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={eeEmpRate}
                   onChange={(e) => setEeEmpRate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Salary Due ({sym})
                 </label>
                 <input
@@ -2000,24 +2155,24 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={eeEmpSalaryDue}
                   onChange={(e) => setEeEmpSalaryDue(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+              <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Custom Pay Terms
               </label>
               <input
                 value={eeEmpTerms}
                 onChange={(e) => setEeEmpTerms(e.target.value)}
                 placeholder="e.g., 26 shifts/mo, overtime Tk 120/hr, weekly Sunday off"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
             </div>
 
-            <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={eeEmpActive}
@@ -2026,17 +2181,17 @@ export function EmployeesExpensesView({
               Active employee on payroll roster
             </label>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setEditEmpTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-medium"
+                className="px-4 py-2 rounded-xl btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-[#0071E3] text-white font-semibold"
+                className="px-4 py-2 rounded-xl btn-primary font-semibold"
               >
                 Save Staff Profile
               </button>

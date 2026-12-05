@@ -7,7 +7,9 @@ import {
   isDateKeyInRange,
   toDateInputValue,
 } from '../utils/accounting';
+import { useScrollMetrics } from '../hooks/useScrollMetrics';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { SlidingTabs } from './SlidingTabs';
 
 interface InventoryViewProps {
   state: ErpState;
@@ -47,6 +49,7 @@ export function InventoryView({
 }: InventoryViewProps) {
   const sym = state.settings.currencySymbol;
   const [subTab, setSubTab] = useState<'stock' | 'suppliers' | 'movements'>('stock');
+  const { isScrolled } = useScrollMetrics(40, 300);
 
   const moneyAccounts = useMemo(() => getMoneySourceAccounts(state.accounts), [state.accounts]);
   const defaultBankOrFirstCode =
@@ -214,69 +217,54 @@ export function InventoryView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Chemical Inventory &amp; Suppliers
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Measured chemical &amp; consumable stock (kg/litre/pack), batch expiry, low-stock alerts, and supplier payables
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
-          <button
-            onClick={() => setSubTab('stock')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              subTab === 'stock' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Stock ({state.chemicals.length})
-          </button>
-          <button
-            onClick={() => setSubTab('suppliers')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              subTab === 'suppliers' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Suppliers ({state.suppliers.length})
-          </button>
-          <button
-            onClick={() => setSubTab('movements')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-              subTab === 'movements' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-            }`}
-          >
-            Stock Ledger
-          </button>
-        </div>
+        <SlidingTabs
+          options={[
+            { id: 'stock', label: 'Stock', count: state.chemicals.length },
+            { id: 'suppliers', label: 'Suppliers', count: state.suppliers.length },
+            { id: 'movements', label: 'Stock Ledger' },
+          ]}
+          value={subTab}
+          onChange={setSubTab}
+          className="self-start sm:self-auto"
+          ariaLabel="Inventory tabs"
+        />
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="liquid-glass rounded-2xl p-4">
-          <span className="text-xs text-slate-500">Inventory Asset Valuation</span>
-          <p className="text-xl font-mono font-semibold text-slate-900 mt-1 tabular-nums">
+          <span className="text-xs text-slate-500 dark:text-slate-400">Inventory Asset Valuation</span>
+          <p className="text-xl font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
             {formatMoney(totalValuation, sym)}
           </p>
         </div>
         <div className="liquid-glass rounded-2xl p-4">
-          <span className="text-xs text-slate-500">Period Consumption Cost</span>
-          <p className="text-xl font-mono font-semibold text-[#0071E3] mt-1 tabular-nums">
+          <span className="text-xs text-slate-500 dark:text-slate-400">Period Consumption Cost</span>
+          <p className="text-xl font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-1 tabular-nums">
             {formatMoney(consumptionByCategory.grandTotalCost, sym)}
           </p>
         </div>
         <div className="liquid-glass rounded-2xl p-4">
-          <span className="text-xs text-slate-500">Low-Stock Alerts</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Low-Stock Alerts</span>
           <p
             className={`text-xl font-mono font-semibold mt-1 tabular-nums ${
-              lowStockCount > 0 ? 'text-amber-600' : 'text-emerald-700'
+              lowStockCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {lowStockCount} item(s)
           </p>
         </div>
         <div className="liquid-glass rounded-2xl p-4">
-          <span className="text-xs text-slate-500">Total Supplier Payables</span>
-          <p className="text-xl font-mono font-semibold text-slate-900 mt-1 tabular-nums">
+          <span className="text-xs text-slate-500 dark:text-slate-400">Total Supplier Payables</span>
+          <p className="text-xl font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
             {formatMoney(
               state.suppliers.reduce((s, sup) => s + sup.dueBalance, 0),
               sym
@@ -288,14 +276,20 @@ export function InventoryView({
       {/* Custom Date Range Filter Bar + Category Consumption Breakdown */}
       {subTab !== 'suppliers' && (
         <div className="liquid-glass rounded-2xl p-5 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200/70">
+          <div
+            className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl ${
+              isScrolled
+                ? 'py-2 px-3.5 liquid-glass-elevated'
+                : 'pb-3 border-b border-slate-200/70 dark:border-white/10 rounded-none'
+            }`}
+          >
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#0071E3]" />
+              <Calendar className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8] shrink-0" />
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Category Consumption Breakdown
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Grouped by chemical category (Consumed, Issued &amp; Damaged) within selected dates
                 </p>
               </div>
@@ -307,10 +301,10 @@ export function InventoryView({
                   key={preset}
                   type="button"
                   onClick={() => applyChemRangePreset(preset)}
-                  className={`px-2.5 py-1.5 rounded-lg border transition-colors ${
+                  className={`px-3 py-1.5 min-h-[38px] rounded-lg border transition-colors ${
                     rangePreset === preset
                       ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                      : 'bg-white border-slate-200 text-slate-600 hover:border-[#0071E3]'
+                      : 'bg-white/85 dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
                   }`}
                 >
                   {preset === '7D'
@@ -330,9 +324,9 @@ export function InventoryView({
                   setRangePreset('Custom');
                   setStartDate(e.target.value);
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-mono"
+                className="px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono"
               />
-              <span className="text-slate-400">to</span>
+              <span className="text-slate-400 dark:text-slate-500">to</span>
               <input
                 type="date"
                 aria-label="End Date"
@@ -341,13 +335,13 @@ export function InventoryView({
                   setRangePreset('Custom');
                   setEndDate(e.target.value);
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-mono"
+                className="px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono"
               />
             </div>
           </div>
 
           {consumptionByCategory.categories.length === 0 ? (
-            <p className="text-xs text-slate-500 py-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
               No chemical consumption movements recorded in the selected date range.
             </p>
           ) : (
@@ -355,33 +349,33 @@ export function InventoryView({
               {consumptionByCategory.categories.map((cat) => (
                 <div
                   key={cat.category}
-                  className="rounded-xl bg-white/85 border border-slate-200/80 p-4 space-y-2.5 text-xs"
+                  className="rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 p-4 space-y-2.5 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-slate-900">{cat.category}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{cat.category}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                         {cat.unitSummary} · {cat.movementCount} movement(s)
                       </p>
                     </div>
                     <div className="text-right font-mono tabular-nums">
-                      <p className="font-semibold text-[#0071E3]">
+                      <p className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">
                         {formatMoney(cat.totalCost, sym)}
                       </p>
-                      <p className="text-[10px] text-slate-500">{cat.sharePct}% share</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">{cat.sharePct}% share</p>
                     </div>
                   </div>
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#0071E3]"
                       style={{ width: `${Math.min(100, Math.max(4, cat.sharePct))}%` }}
                     />
                   </div>
-                  <div className="pt-2 border-t border-slate-100 space-y-1 tabular-nums">
+                  <div className="pt-2 border-t border-slate-100 dark:border-white/10 space-y-1 tabular-nums">
                     {cat.items.map((item) => (
                       <div key={item.itemId || item.itemName} className="flex justify-between gap-2 text-[11px]">
-                        <span className="text-slate-700 truncate">{item.itemName}</span>
-                        <span className="font-mono text-slate-900 shrink-0">
+                        <span className="text-slate-700 dark:text-slate-300 truncate">{item.itemName}</span>
+                        <span className="font-mono text-slate-900 dark:text-slate-100 shrink-0">
                           {item.qty} {item.unit} ({formatMoney(item.cost, sym)})
                         </span>
                       </div>
@@ -424,14 +418,14 @@ export function InventoryView({
             }}
             className="liquid-glass rounded-2xl p-6 space-y-4"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Record Stock Purchase, Issue, Consumption or Adjustment (Auto-Posts Accounting)
               </h2>
               <button
                 type="button"
                 onClick={() => setShowNewChem((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {showNewChem ? 'Hide New Chemical' : 'Add Chemical SKU'}
@@ -440,7 +434,7 @@ export function InventoryView({
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
               <div className="md:col-span-3">
-                <label className="block text-[11px] text-slate-500 mb-1">Chemical / Consumable</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Chemical / Consumable</label>
                 <select
                   value={movItemId}
                   onChange={(e) => {
@@ -448,7 +442,7 @@ export function InventoryView({
                     const found = state.chemicals.find((c) => c.id === e.target.value);
                     if (found) setMovCost(found.purchaseCost);
                   }}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {state.chemicals.length === 0 && (
                     <option value="">No chemicals in stock yet</option>
@@ -461,11 +455,11 @@ export function InventoryView({
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[11px] text-slate-500 mb-1">Movement Type</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Movement Type</label>
                 <select
                   value={movType}
                   onChange={(e) => setMovType(e.target.value as StockMovement['type'])}
-                  className="w-full px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Received">Received (Purchase)</option>
                   <option value="Consumed">Consumed in Wash</option>
@@ -476,33 +470,33 @@ export function InventoryView({
                 </select>
               </div>
               <div className="md:col-span-1">
-                <label className="block text-[11px] text-slate-500 mb-1">Qty</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Qty</label>
                 <input
                   type="number"
                   min={0.5}
                   step="0.5"
                   value={movQty}
                   onChange={(e) => setMovQty(Number(e.target.value))}
-                  className="w-full px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-[11px] text-slate-500 mb-1">Unit Cost ({sym})</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Unit Cost ({sym})</label>
                 <input
                   type="number"
                   min={0}
                   value={movCost}
                   onChange={(e) => setMovCost(Number(e.target.value))}
-                  className="w-full px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               {movType === 'Received' && (
                 <div className="md:col-span-2">
-                  <label className="block text-[11px] text-slate-500 mb-1">Settlement</label>
+                  <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Settlement</label>
                   <select
                     value={movSettlementCode}
                     onChange={(e) => setMovSettlementCode(e.target.value)}
-                    className="w-full px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     <option value="CREDIT">Supplier Credit (AP)</option>
                     {moneyAccounts.map((acc) => (
@@ -519,11 +513,11 @@ export function InventoryView({
                   value={movReason}
                   onChange={(e) => setMovReason(e.target.value)}
                   placeholder="Reason / Batch ref..."
-                  className="flex-1 min-w-0 px-2.5 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="flex-1 min-w-0 px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] whitespace-nowrap"
+                  className="btn-primary px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl whitespace-nowrap active:scale-[0.97]"
                 >
                   Post
                 </button>
@@ -557,18 +551,18 @@ export function InventoryView({
                 value={chemName}
                 onChange={(e) => setChemName(e.target.value)}
                 placeholder="Chemical / Consumable name"
-                className="col-span-2 px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="col-span-2 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <input
                 value={chemCat}
                 onChange={(e) => setChemCat(e.target.value)}
                 placeholder="Category (Detergent, Bleach...)"
-                className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <select
                 value={chemUnit}
                 onChange={(e) => setChemUnit(e.target.value)}
-                className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               >
                 <option value="kg">kg</option>
                 <option value="litre">litre</option>
@@ -578,7 +572,7 @@ export function InventoryView({
               <select
                 value={chemSupId}
                 onChange={(e) => setChemSupId(e.target.value)}
-                className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               >
                 {state.suppliers.length === 0 && (
                   <option value="">No supplier (Optional)</option>
@@ -594,24 +588,24 @@ export function InventoryView({
                 value={chemCost}
                 onChange={(e) => setChemCost(Number(e.target.value))}
                 placeholder="Unit cost"
-                className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <input
                 type="number"
                 value={chemThreshold}
                 onChange={(e) => setChemThreshold(Number(e.target.value))}
                 placeholder="Alert threshold"
-                className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
               <input
                 type="date"
                 value={chemExpiry}
                 onChange={(e) => setChemExpiry(e.target.value)}
-                className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
               <button
                 type="submit"
-                className="col-span-2 md:col-span-4 px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white"
+                className="col-span-2 md:col-span-4 px-4 py-2.5 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors active:scale-[0.97]"
               >
                 Save Chemical SKU
               </button>
@@ -623,7 +617,7 @@ export function InventoryView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
-                  <tr className="border-b border-slate-200/80 font-semibold">
+                  <tr className="border-b border-slate-200/80 dark:border-white/10 font-semibold whitespace-nowrap">
                     <th className="py-3 px-4">Chemical / Consumable</th>
                     <th className="py-3 px-4">Category · Batch</th>
                     <th className="py-3 px-4">Expiry</th>
@@ -633,12 +627,12 @@ export function InventoryView({
                     {onRequestDelete && <th className="py-3 px-4 text-right">Action</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60">
+                <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
                   {state.chemicals.length === 0 && (
                     <tr>
                       <td
                         colSpan={onRequestDelete ? 7 : 6}
-                        className="py-8 text-center text-xs text-slate-400"
+                        className="py-8 text-center text-xs text-slate-400 dark:text-slate-500"
                       >
                         No chemical SKUs added yet. Click &ldquo;Add Chemical SKU&rdquo; above to add your inventory items.
                       </td>
@@ -654,46 +648,46 @@ export function InventoryView({
 
                     return (
                       <tr key={c.id} className={c.active === false ? 'opacity-55' : ''}>
-                        <td className="py-3 px-4">
-                          <p className="font-semibold text-slate-900 flex items-center gap-1.5">
-                            <FlaskConical className="w-3.5 h-3.5 text-slate-400" />
-                            <span className={c.active === false ? 'line-through text-slate-400' : ''}>
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                            <FlaskConical className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                            <span className={c.active === false ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
                               {c.name}
                             </span>
                             {c.active === false && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
                                 Inactive
                               </span>
                             )}
                           </p>
                           {isLow && c.active !== false && (
-                            <p className="text-[11px] text-amber-700 font-medium flex items-center gap-1 mt-0.5">
+                            <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1 mt-0.5">
                               <AlertTriangle className="w-3 h-3" />
                               Low stock (below {c.lowStockThreshold} {c.unit})
                             </p>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-slate-600">
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {c.category} · <span className="font-mono">{c.batchNumber}</span>
                         </td>
                         <td
-                          className={`py-3 px-4 font-mono tabular-nums ${
-                            expiringSoon ? 'text-red-600 font-semibold' : 'text-slate-600'
+                          className={`py-3 px-4 font-mono tabular-nums whitespace-nowrap ${
+                            expiringSoon ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {new Date(c.expiryDate).toLocaleDateString()} ({daysToExp}d)
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {c.currentQty} {c.unit}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                           {formatMoney(c.purchaseCost, sym)}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                           {formatMoney(c.currentQty * c.purchaseCost, sym)}
                         </td>
                         {onRequestDelete && (
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() =>
@@ -722,7 +716,7 @@ export function InventoryView({
                                       : undefined,
                                 })
                               }
-                              className="p-1 text-slate-400 hover:text-red-600"
+                              className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors"
                               title={`Delete or deactivate ${c.name}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -743,7 +737,7 @@ export function InventoryView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 space-y-4">
             {state.suppliers.length === 0 && (
-              <div className="liquid-glass rounded-2xl p-8 text-center text-xs text-slate-400">
+              <div className="liquid-glass rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-slate-500">
                 No suppliers added yet. Use the form on the right to add a supplier.
               </div>
             )}
@@ -751,26 +745,26 @@ export function InventoryView({
               <div key={sup.id} className="liquid-glass rounded-2xl p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span className="font-mono font-semibold">{sup.id}</span>
                       <span>·</span>
                       <span>{sup.phone}</span>
                     </div>
-                    <h3 className="text-base font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
-                      <Truck className="w-4 h-4 text-slate-400" />
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
+                      <Truck className="w-4 h-4 text-slate-400 dark:text-slate-500" />
                       {sup.name}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {sup.address} · Supplies: {sup.suppliedProducts}
                     </p>
                   </div>
 
                   <div className="flex items-start gap-3">
                     <div className="text-right tabular-nums">
-                      <span className="text-xs text-slate-500">Payable Due</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Payable Due</span>
                       <p
                         className={`text-lg font-mono font-semibold ${
-                          sup.dueBalance > 0 ? 'text-amber-700' : 'text-emerald-700'
+                          sup.dueBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
                         {formatMoney(sup.dueBalance, sym)}
@@ -810,7 +804,7 @@ export function InventoryView({
                                 : undefined,
                           });
                         }}
-                        className="p-1.5 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                        className="p-2 rounded-lg border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20 transition-colors"
                         title="Delete or Deactivate supplier"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -829,14 +823,14 @@ export function InventoryView({
                       onPaySupplier(sup.id, amt, chosenCode);
                       setPayAmounts((prev) => ({ ...prev, [sup.id]: '' }));
                     }}
-                    className="pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-end gap-2"
+                    className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-end gap-2"
                   >
                     <select
                       value={payAccounts[sup.id] || defaultBankOrFirstCode}
                       onChange={(e) =>
                         setPayAccounts((prev) => ({ ...prev, [sup.id]: e.target.value }))
                       }
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     >
                       {moneyAccounts.map((acc) => (
                         <option key={acc.code} value={acc.code}>
@@ -853,11 +847,11 @@ export function InventoryView({
                         setPayAmounts((prev) => ({ ...prev, [sup.id]: e.target.value }))
                       }
                       placeholder={`Pay (${sym})`}
-                      className="w-28 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-28 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white"
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors"
                     >
                       <Wallet className="w-3.5 h-3.5" />
                       Pay Payable
@@ -885,36 +879,36 @@ export function InventoryView({
             }}
             className="lg:col-span-5 liquid-glass rounded-2xl p-6 space-y-3"
           >
-            <h3 className="text-base font-semibold text-slate-900">Add Chemical / Consumable Supplier</h3>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Add Chemical / Consumable Supplier</h3>
             <input
               required
               value={supName}
               onChange={(e) => setSupName(e.target.value)}
               placeholder="Supplier company name"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
             <input
               required
               value={supPhone}
               onChange={(e) => setSupPhone(e.target.value)}
               placeholder="Phone number"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
             <input
               value={supAddr}
               onChange={(e) => setSupAddr(e.target.value)}
               placeholder="Address"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
             <input
               value={supProducts}
               onChange={(e) => setSupProducts(e.target.value)}
               placeholder="Supplied chemicals / packaging..."
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
             />
             <button
               type="submit"
-              className="w-full px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white"
+              className="btn-primary w-full px-4 py-2.5 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl active:scale-[0.97]"
             >
               Save Supplier Profile
             </button>
@@ -924,73 +918,75 @@ export function InventoryView({
 
       {subTab === 'movements' && (
         <div className="liquid-glass rounded-2xl overflow-hidden">
-          <table className="w-full text-left text-xs border-collapse erp-table">
-            <thead>
-              <tr className="border-b border-slate-200/80 font-semibold">
-                <th className="py-3 px-4">Date</th>
-                <th className="py-3 px-4">Item</th>
-                <th className="py-3 px-4">Event</th>
-                <th className="py-3 px-4">Reference &amp; Reason</th>
-                <th className="py-3 px-4 text-right">Qty</th>
-                <th className="py-3 px-4 text-right">Value</th>
-                {onRequestDelete && <th className="py-3 px-4 text-right">Action</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/60">
-              {filteredMovements.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={onRequestDelete ? 7 : 6}
-                    className="py-8 text-center text-xs text-slate-400"
-                  >
-                    No stock movements found in this date range.
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse erp-table">
+              <thead>
+                <tr className="border-b border-slate-200/80 dark:border-white/10 font-semibold whitespace-nowrap">
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">Item</th>
+                  <th className="py-3 px-4">Event</th>
+                  <th className="py-3 px-4">Reference &amp; Reason</th>
+                  <th className="py-3 px-4 text-right">Qty</th>
+                  <th className="py-3 px-4 text-right">Value</th>
+                  {onRequestDelete && <th className="py-3 px-4 text-right">Action</th>}
                 </tr>
-              )}
-              {[...filteredMovements].reverse().map((m) => (
-                <tr key={m.id}>
-                  <td className="py-2.5 px-4 font-mono text-slate-500">
-                    {new Date(m.date).toLocaleDateString()}
-                  </td>
-                  <td className="py-2.5 px-4 font-medium text-slate-900">{m.itemName}</td>
-                  <td className="py-2.5 px-4 font-semibold text-slate-700">{m.type}</td>
-                  <td className="py-2.5 px-4 text-slate-600">
-                    {m.reference} — {m.reason}
-                  </td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums">{m.qty}</td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums">
-                    {formatMoney(m.qty * m.unitCost, sym)}
-                  </td>
-                  {onRequestDelete && (
-                    <td className="py-2.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onRequestDelete({
-                            itemType: 'Stock Movement',
-                            itemNameOrId: `${m.reference} (${m.itemName} · ${m.type})`,
-                            bodyText:
-                              'Posted stock movements update chemical inventory asset balances and supplier payables in the General Ledger.',
-                            linkedInfo:
-                              'Cannot plain-delete posted stock movements. Post an opposite Stock Adjustment or reverse the ledger journal entry in Accounting.',
-                            accountingProtected: true,
-                            alternativeLabel: onGoToAccounting
-                              ? 'Reverse in Accounting'
-                              : undefined,
-                            onAlternative: onGoToAccounting,
-                          })
-                        }
-                        className="p-1 text-slate-400 hover:text-red-600"
-                        title="Audit-protected stock ledger entry"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                {filteredMovements.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={onRequestDelete ? 7 : 6}
+                      className="py-8 text-center text-xs text-slate-400 dark:text-slate-500"
+                    >
+                      No stock movements found in this date range.
                     </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </tr>
+                )}
+                {[...filteredMovements].reverse().map((m) => (
+                  <tr key={m.id}>
+                    <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      {new Date(m.date).toLocaleDateString()}
+                    </td>
+                    <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{m.itemName}</td>
+                    <td className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">{m.type}</td>
+                    <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
+                      {m.reference} — {m.reason}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">{m.qty}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      {formatMoney(m.qty * m.unitCost, sym)}
+                    </td>
+                    {onRequestDelete && (
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onRequestDelete({
+                              itemType: 'Stock Movement',
+                              itemNameOrId: `${m.reference} (${m.itemName} · ${m.type})`,
+                              bodyText:
+                                'Posted stock movements update chemical inventory asset balances and supplier payables in the General Ledger.',
+                              linkedInfo:
+                                'Cannot plain-delete posted stock movements. Post an opposite Stock Adjustment or reverse the ledger journal entry in Accounting.',
+                              accountingProtected: true,
+                              alternativeLabel: onGoToAccounting
+                                ? 'Reverse in Accounting'
+                                : undefined,
+                              onAlternative: onGoToAccounting,
+                            })
+                          }
+                          className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors"
+                          title="Audit-protected stock ledger entry"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

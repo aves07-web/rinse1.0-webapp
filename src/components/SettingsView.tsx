@@ -616,16 +616,16 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
           Settings, Branding, Appearance &amp; Access Control
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Company logo &amp; branding, UI appearance themes, Smart ID formats, staff accounts, and backups
         </p>
       </div>
 
       {statusMessage && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 flex items-center gap-2">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-xs font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           {statusMessage}
         </div>
@@ -633,20 +633,20 @@ export function SettingsView({
 
       {/* Company Branding Section (inside Company Details) */}
       <div className="liquid-glass rounded-2xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70 dark:border-white/10">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-[#0071E3]" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <ImageIcon className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
               Company Branding (Invoice Logo)
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Upload your vector SVG or transparent PNG/WebP logo for offline A4 invoices, printing, and PDF exports
             </p>
           </div>
           <button
             type="button"
             onClick={() => setSamplePreviewOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl btn-primary"
+            className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl btn-primary active:scale-[0.97]"
           >
             <Eye className="w-3.5 h-3.5" />
             Preview A4 Invoice
@@ -683,29 +683,29 @@ export function SettingsView({
               onClick={() => logoInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-colors ${
                 dragOver
-                  ? 'border-[#0071E3] bg-blue-50/70'
-                  : 'border-slate-300 bg-white/75 hover:border-[#0071E3] hover:bg-white'
+                  ? 'border-[#0071E3] dark:border-[#38BDF8] bg-blue-50/70 dark:bg-sky-500/15'
+                  : 'border-slate-300 dark:border-white/20 bg-white/75 dark:bg-white/5 hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:bg-white dark:hover:bg-white/10'
               }`}
             >
-              <Upload className="w-6 h-6 text-[#0071E3] mx-auto mb-2" />
-              <p className="text-xs font-semibold text-slate-800">
+              <Upload className="w-6 h-6 text-[#0071E3] dark:text-[#38BDF8] mx-auto mb-2" />
+              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Drag and drop your logo here, or click to browse
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                 Accepted: SVG (preferred), transparent PNG, transparent WebP · Max size 2 MB
               </p>
             </div>
 
             {logoError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-400/30 text-xs font-medium text-red-700 dark:text-red-300 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{logoError}</span>
               </div>
             )}
 
             {logoDiag && !logoDiag.isSvg && !logoDiag.hasTransparency && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-medium text-amber-900 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   This logo has a solid background and may look like a box on the invoice. A transparent logo is recommended.
                 </span>
@@ -713,15 +713,15 @@ export function SettingsView({
             )}
 
             {logoDiag && !logoDiag.isSvg && logoDiag.lowResolution && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-medium text-amber-900 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   Low-resolution logo detected ({logoDiag.width}×{logoDiag.height}px). Images narrower than 300 px may look blurry when printed.
                 </span>
               </div>
             )}
 
-            {/* Live Previews: White + Light-Grey Checkerboard */}
+            {/* Live Previews: White + Light-Grey Checkerboard (kept white for print paper fidelity) */}
             {state.settings.companyLogoDataUrl ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -758,7 +758,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => logoInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     Replace logo
@@ -766,7 +766,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={handleUseDefaultRinseLogo}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary"
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
                     Use Rinse App Logo
@@ -783,7 +783,7 @@ export function SettingsView({
                         onConfirmDelete: onRemoveLogo,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Remove logo
@@ -791,37 +791,37 @@ export function SettingsView({
                 </div>
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-white/75 border border-slate-200 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-3">
                 <span>
                   No invoice logo selected yet. Invoices display your business name cleanly, or apply the built-in Rinse logo.
                 </span>
                 <button
                   type="button"
                   onClick={handleUseDefaultRinseLogo}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl btn-secondary shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-xl btn-secondary shrink-0"
                 >
-                  <ImageIcon className="w-3.5 h-3.5 text-[#0071E3]" />
+                  <ImageIcon className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
                   Use Rinse App Logo
                 </button>
               </div>
             )}
 
             {/* Logo Size & Brand Name Toggle */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200/70">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                   Logo Size on Invoice
                 </label>
-                <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+                <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl">
                   {(['Small', 'Medium', 'Large'] as LogoSizePreset[]).map((sz) => (
                     <button
                       key={sz}
                       type="button"
                       onClick={() => onUpdateSettings({ companyLogoSize: sz })}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                      className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors ${
                         logoSize === sz
-                          ? 'bg-white text-[#0071E3] shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white dark:bg-white/15 text-[#0071E3] dark:text-[#38BDF8] shadow-xs font-semibold'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {sz}
@@ -831,12 +831,12 @@ export function SettingsView({
               </div>
 
               <div className="flex items-end pb-1">
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showBrandName}
                     onChange={(e) => onUpdateSettings({ showBrandNameWithLogo: e.target.checked })}
-                    className="rounded border-slate-300 text-[#0071E3]"
+                    className="rounded border-slate-300 dark:border-white/25 text-[#0071E3]"
                   />
                   Show brand name next to logo
                 </label>
@@ -845,8 +845,8 @@ export function SettingsView({
           </div>
 
           {/* Right 5 Cols: Always-Visible Logo Preparation Instructions */}
-          <div className="lg:col-span-5 rounded-2xl bg-blue-50/70 border border-blue-200 p-5 space-y-3 text-xs text-slate-700">
-            <h3 className="text-sm font-semibold text-slate-900">How to prepare your logo</h3>
+          <div className="lg:col-span-5 rounded-2xl bg-blue-50/70 dark:bg-sky-500/10 border border-blue-200 dark:border-sky-400/25 p-5 space-y-3 text-xs text-slate-700 dark:text-slate-300">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">How to prepare your logo</h3>
             <ul className="space-y-2 leading-relaxed list-disc pl-4">
               <li>
                 <strong>Best choice:</strong> an SVG file. It stays sharp at any size.
@@ -869,13 +869,13 @@ export function SettingsView({
 
       {/* Appearance & Color Theme Selector */}
       <div className="liquid-glass rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-              <Palette className="w-4 h-4 text-[#0071E3]" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
               Appearance Theme
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Applies instantly across sidebar, dashboard KPIs, order badges, and tables (invoices remain clean white for print)
             </p>
           </div>
@@ -894,23 +894,23 @@ export function SettingsView({
                 }}
                 className={`text-left p-4 rounded-2xl border transition-all ${
                   selected
-                    ? 'bg-white border-[#0071E3] ring-2 ring-[#0071E3]/20 shadow-sm'
-                    : 'bg-white/75 border-slate-200 hover:bg-white'
+                    ? 'bg-white/95 dark:bg-white/12 border-[#0071E3] dark:border-[#38BDF8] ring-2 ring-[#0071E3]/20 dark:ring-[#38BDF8]/25 shadow-sm'
+                    : 'bg-white/75 dark:bg-white/5 border-slate-200 dark:border-white/10 hover:bg-white dark:hover:bg-white/10'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900">{t.label}</span>
+                  <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t.label}</span>
                   <div className="flex items-center gap-1">
                     {t.swatches.map((hex) => (
                       <span
                         key={hex}
-                        className="w-3 h-3 rounded-sm inline-block border border-black/10"
+                        className="w-3 h-3 rounded-sm inline-block border border-black/10 dark:border-white/20"
                         style={{ backgroundColor: hex }}
                       />
                     ))}
                   </div>
                 </div>
-                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">{t.description}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">{t.description}</p>
               </button>
             );
           })}
@@ -922,26 +922,26 @@ export function SettingsView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Role Permissions Matrix */}
           <div className="lg:col-span-7 liquid-glass rounded-2xl p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70 dark:border-white/10">
               <div>
-                <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[#0071E3]" />
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
                   Role Permissions Manager (What Each Role Can See &amp; Do)
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Owner retains full access. Black Box is permanently hidden from all other roles.
                 </p>
               </div>
-              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl">
                 {(['Manager', 'Counter Staff', 'Floor Operator'] as const).map((r) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => setManagedRole(r)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                       managedRole === r
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {r}
@@ -953,7 +953,7 @@ export function SettingsView({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Visible Sections */}
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-slate-600">
+                <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Pages {managedRole} Can See
                 </h3>
                 <div className="space-y-1.5">
@@ -962,19 +962,19 @@ export function SettingsView({
                     return (
                       <label
                         key={sec.id}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-white/75 border border-slate-200/70 cursor-pointer hover:bg-white text-xs"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 cursor-pointer hover:bg-white dark:hover:bg-white/10 text-xs"
                       >
-                        <span className="font-medium text-slate-800">{sec.label}</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{sec.label}</span>
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => onToggleRoleSection(managedRole, sec.id)}
-                          className="rounded border-slate-300 text-[#0071E3]"
+                          className="rounded border-slate-300 dark:border-white/25 text-[#0071E3]"
                         />
                       </label>
                     );
                   })}
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100/80 border border-slate-200/70 text-xs text-slate-500">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <Lock className="w-3.5 h-3.5" />
                       Black Box Audit Trail
@@ -986,7 +986,7 @@ export function SettingsView({
 
               {/* Allowed Capabilities */}
               <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold text-slate-600">
+                <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Actions {managedRole} Can Do
                 </h3>
                 <div className="space-y-1.5">
@@ -995,14 +995,14 @@ export function SettingsView({
                     return (
                       <label
                         key={act.key}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-white/75 border border-slate-200/70 cursor-pointer hover:bg-white text-xs"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 cursor-pointer hover:bg-white dark:hover:bg-white/10 text-xs"
                       >
-                        <span className="font-medium text-slate-800 pr-2">{act.label}</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200 pr-2">{act.label}</span>
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => onToggleRoleAction(managedRole, act.key)}
-                          className="rounded border-slate-300 text-[#0071E3]"
+                          className="rounded border-slate-300 dark:border-white/25 text-[#0071E3]"
                         />
                       </label>
                     );
@@ -1016,24 +1016,24 @@ export function SettingsView({
           <div className="lg:col-span-5 space-y-6">
             <div className="liquid-glass rounded-2xl p-6 space-y-4">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Staff Login Credentials (ID, Password &amp; Role)
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Each User ID signs into its assigned role only
                 </p>
               </div>
 
-              <div className="divide-y divide-slate-200/60">
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10">
                 {state.users.map((u) => (
                   <div key={u.id} className="py-3 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">
                           {u.displayName}{' '}
-                          <span className="font-mono text-slate-500">({u.id})</span>
+                          <span className="font-mono text-slate-500 dark:text-slate-400">({u.id})</span>
                         </p>
-                        <p className="text-[11px] text-[#0071E3] font-medium">{u.role}</p>
+                        <p className="text-[11px] text-[#0071E3] dark:text-[#38BDF8] font-medium">{u.role}</p>
                       </div>
                       {u.id !== 'Ankonbabu' && u.id !== 'owner' && (
                         <button
@@ -1041,8 +1041,8 @@ export function SettingsView({
                           onClick={() => onUpdateUser(u.id, { active: !u.active })}
                           className={`px-2.5 py-1 rounded-lg font-medium ${
                             u.active
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-slate-200 text-slate-600'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30'
+                              : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {u.active ? 'Active' : 'Disabled'}
@@ -1058,7 +1058,7 @@ export function SettingsView({
                           setPasswordDrafts((prev) => ({ ...prev, [u.id]: e.target.value }))
                         }
                         placeholder={`Current pass: ${u.password}`}
-                        className="flex-1 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                        className="flex-1 px-2.5 py-1.5 min-h-[36px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                       />
                       <button
                         type="button"
@@ -1069,7 +1069,7 @@ export function SettingsView({
                           setPasswordDrafts((prev) => ({ ...prev, [u.id]: '' }));
                           setStatusMessage(`Updated password for User ID "${u.id}".`);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg btn-secondary"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg btn-secondary"
                       >
                         <KeyRound className="w-3 h-3" />
                         Update Pass
@@ -1099,23 +1099,23 @@ export function SettingsView({
                   setNewUserPass('');
                   setStatusMessage(`Created login "${cleanId}" for role ${newUserRole}.`);
                 }}
-                className="pt-4 border-t border-slate-200/70 space-y-2.5"
+                className="pt-4 border-t border-slate-200/70 dark:border-white/10 space-y-2.5"
               >
-                <p className="text-xs font-semibold text-slate-700">Create New Login Account</p>
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Create New Login Account</p>
                 <div className="grid grid-cols-2 gap-2">
                   <input
                     required
                     value={newUserId}
                     onChange={(e) => setNewUserId(e.target.value)}
                     placeholder="Login ID (e.g. rahim)"
-                    className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                   <input
                     required
                     value={newUserPass}
                     onChange={(e) => setNewUserPass(e.target.value)}
                     placeholder="Password"
-                    className="px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -1123,12 +1123,12 @@ export function SettingsView({
                     value={newUserName}
                     onChange={(e) => setNewUserName(e.target.value)}
                     placeholder="Display Name"
-                    className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                   <select
                     value={newUserRole}
                     onChange={(e) => setNewUserRole(e.target.value as UserRole)}
-                    className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     <option value="Manager">Manager</option>
                     <option value="Counter Staff">Counter Staff</option>
@@ -1138,7 +1138,7 @@ export function SettingsView({
                 </div>
                 <button
                   type="submit"
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl btn-primary"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[42px] active:scale-[0.97] text-xs font-semibold rounded-xl btn-primary"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   Add User Account
@@ -1167,34 +1167,34 @@ export function SettingsView({
             }}
             className="liquid-glass rounded-2xl p-6 space-y-4"
           >
-            <h2 className="text-base font-semibold text-slate-900">Company &amp; Currency Profile</h2>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Company &amp; Currency Profile</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Business Name</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Business Name</label>
                 <input
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Phone Number</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Phone Number</label>
                 <input
                   value={companyPhone}
                   onChange={(e) => setCompanyPhone(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] text-slate-500 mb-1">Business Address</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Business Address</label>
                 <input
                   value={companyAddress}
                   onChange={(e) => setCompanyAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Currency Preset</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Currency Preset</label>
                 <select
                   value={currencyCode}
                   onChange={(e) => {
@@ -1205,7 +1205,7 @@ export function SettingsView({
                     else if (code === 'EUR') setCurrencySymbol('€');
                     else if (code === 'GBP') setCurrencySymbol('£');
                   }}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   <option value="BDT">Bangladeshi Taka (BDT / Tk)</option>
                   <option value="USD">US Dollar (USD / $)</option>
@@ -1214,27 +1214,27 @@ export function SettingsView({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Symbol</label>
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Symbol</label>
                 <input
                   value={currencySymbol}
                   onChange={(e) => setCurrencySymbol(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] text-slate-500 mb-1">
+                <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                   Default Invoice Terms &amp; Conditions
                 </label>
                 <textarea
                   rows={2}
                   value={invoiceTerms}
                   onChange={(e) => setInvoiceTerms(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
             <div className="flex justify-end">
-              <button type="submit" className="px-4 py-2 text-xs font-semibold rounded-xl btn-primary">
+              <button type="submit" className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-semibold rounded-xl btn-primary">
                 Save Company Settings
               </button>
             </div>
@@ -1243,11 +1243,11 @@ export function SettingsView({
           {/* Smart ID Formats Configuration */}
           <div className="liquid-glass rounded-2xl p-6 space-y-4">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                <Hash className="w-4 h-4 text-[#0071E3]" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Hash className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
                 ID Formats (Smart ID System)
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Configure prefix, separator, optional year/month token, zero-padding, and starting numbers for retail and corporate records
               </p>
             </div>
@@ -1255,17 +1255,17 @@ export function SettingsView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
-                  <tr className="border-b border-slate-200/70">
-                    <th className="py-2 pr-2">ID Type</th>
-                    <th className="py-2 px-1.5">Prefix</th>
-                    <th className="py-2 px-1.5">Sep</th>
-                    <th className="py-2 px-1.5">Date Token</th>
-                    <th className="py-2 px-1.5">Digits</th>
-                    <th className="py-2 px-1.5">Next #</th>
-                    <th className="py-2 pl-2 text-right">Live Preview</th>
+                  <tr className="border-b border-slate-200/70 dark:border-white/10">
+                    <th className="py-2 pr-2 whitespace-nowrap">ID Type</th>
+                    <th className="py-2 px-1.5 whitespace-nowrap">Prefix</th>
+                    <th className="py-2 px-1.5 whitespace-nowrap">Sep</th>
+                    <th className="py-2 px-1.5 whitespace-nowrap">Date Token</th>
+                    <th className="py-2 px-1.5 whitespace-nowrap">Digits</th>
+                    <th className="py-2 px-1.5 whitespace-nowrap">Next #</th>
+                    <th className="py-2 pl-2 text-right whitespace-nowrap">Live Preview</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60">
+                <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
                   {(
                     [
                       'customer',
@@ -1279,7 +1279,7 @@ export function SettingsView({
                     const preview = formatSmartId(rule, rule.nextNumber);
                     return (
                       <tr key={k}>
-                        <td className="py-2.5 pr-2 font-semibold text-slate-800 whitespace-nowrap">
+                        <td className="py-2.5 pr-2 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                           {rule.label}
                         </td>
                         <td className="py-2.5 px-1.5">
@@ -1292,7 +1292,7 @@ export function SettingsView({
                                 prefix: e.target.value.replace(/[^A-Za-z0-9\-_]/g, '').toUpperCase(),
                               })
                             }
-                            className="w-20 px-2 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                            className="w-20 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2.5 px-1.5">
@@ -1301,7 +1301,7 @@ export function SettingsView({
                             onChange={(e) =>
                               onUpdateIdFormat(k, { separator: e.target.value as IdSeparator })
                             }
-                            className="px-2 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                            className="min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             <option value="-">-</option>
                             <option value="/">/</option>
@@ -1314,7 +1314,7 @@ export function SettingsView({
                             onChange={(e) =>
                               onUpdateIdFormat(k, { dateToken: e.target.value as IdDateToken })
                             }
-                            className="px-2 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                            className="min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           >
                             <option value="NONE">None</option>
                             <option value="YYYY">YYYY</option>
@@ -1333,7 +1333,7 @@ export function SettingsView({
                                 padding: Math.max(1, Math.min(8, Number(e.target.value) || 4)),
                               })
                             }
-                            className="w-12 px-2 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                            className="w-14 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2.5 px-1.5">
@@ -1346,10 +1346,10 @@ export function SettingsView({
                                 nextNumber: Math.max(1, Number(e.target.value) || 1),
                               })
                             }
-                            className="w-16 px-2 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                            className="w-16 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </td>
-                        <td className="py-2.5 pl-2 text-right font-mono font-semibold text-[#0071E3] whitespace-nowrap">
+                        <td className="py-2.5 pl-2 text-right font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] whitespace-nowrap">
                           {preview}
                         </td>
                       </tr>
@@ -1362,15 +1362,15 @@ export function SettingsView({
 
           {/* Delivery Options Config */}
           <div className="liquid-glass rounded-2xl p-6 space-y-3">
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Configurable Delivery Options (Retail)
             </h2>
-            <div className="divide-y divide-slate-200/60 text-xs">
+            <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
               {state.deliveryOptions.map((opt) => (
                 <div key={opt.id} className="py-3 grid grid-cols-12 gap-2 items-center">
-                  <span className="col-span-4 font-semibold text-slate-900">{opt.name}</span>
+                  <span className="col-span-4 font-semibold text-slate-900 dark:text-slate-100">{opt.name}</span>
                   <div className="col-span-4 flex items-center gap-1.5">
-                    <span className="text-slate-500">Target (h):</span>
+                    <span className="text-slate-500 dark:text-slate-400">Target (h):</span>
                     <input
                       type="number"
                       min={1}
@@ -1378,11 +1378,11 @@ export function SettingsView({
                       onChange={(e) =>
                         onUpdateDeliveryOption(opt.id, { targetHours: Number(e.target.value) })
                       }
-                      className="w-16 px-2 py-1 font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-16 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="col-span-4 flex items-center justify-end gap-1.5">
-                    <span className="text-slate-500">Multiplier:</span>
+                    <span className="text-slate-500 dark:text-slate-400">Multiplier:</span>
                     <input
                       type="number"
                       min={0.5}
@@ -1391,7 +1391,7 @@ export function SettingsView({
                       onChange={(e) =>
                         onUpdateDeliveryOption(opt.id, { multiplier: Number(e.target.value) })
                       }
-                      className="w-16 px-2 py-1 font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-16 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -1406,35 +1406,35 @@ export function SettingsView({
             <div className="liquid-glass rounded-2xl p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900 inline-flex items-center gap-2">
-                    <Cloud className="w-4 h-4 text-[#0071E3]" />
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
+                    <Cloud className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
                     Multi-User Web Sync &amp; GitHub Data Store
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Real-time WebSocket sync shares one live database across all online staff devices, backed up automatically to GitHub.
                   </p>
                 </div>
-                <span className="text-[11px] font-mono font-semibold text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200 shrink-0">
+                <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-white/8 px-2 py-1 rounded-lg border border-slate-200 dark:border-white/15 shrink-0">
                   Rev #{state.syncRevision ?? 1}
                 </span>
               </div>
 
               {/* Firebase Firestore Live Multi-User Sync & Offline Outbox */}
-              <div className="p-3.5 rounded-xl bg-white/90 border border-slate-200/80 space-y-2.5">
+              <div className="p-3.5 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5">
-                    <Cloud className="w-3.5 h-3.5 text-[#0071E3]" />
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
+                    <Cloud className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
                     Firebase Firestore Live Sync &amp; Local Outbox
                   </span>
                   <span
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                       cloudSyncUiState === 'synced'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30'
                         : cloudSyncUiState === 'pending'
-                          ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                          ? 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-400/30'
                           : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                            ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-400/30'
+                            : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/15'
                     }`}
                   >
                     {cloudSyncUiState === 'synced'
@@ -1451,23 +1451,23 @@ export function SettingsView({
 
                 {firebaseUser ? (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
                       <span className="truncate font-mono">{firebaseUser.email}</span>
                       {onGoogleSignOut && (
                         <button
                           type="button"
                           onClick={() => void onGoogleSignOut()}
-                          className="text-red-600 hover:underline shrink-0 font-medium"
+                          className="text-red-600 dark:text-red-400 hover:underline shrink-0 font-medium"
                         >
                           Sign Out
                         </button>
                       )}
                     </div>
                     {firestoreStatusMessage && (
-                      <p className="text-[11px] text-slate-600">{firestoreStatusMessage}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">{firestoreStatusMessage}</p>
                     )}
                     {cloudSyncUiState === 'paused' && syncNextRetryAt && (
-                      <p className="text-[11px] text-amber-700 font-mono">
+                      <p className="text-[11px] text-amber-700 dark:text-amber-400 font-mono">
                         Next automatic retry at {new Date(syncNextRetryAt).toLocaleTimeString()}
                       </p>
                     )}
@@ -1484,7 +1484,7 @@ export function SettingsView({
                               setFsBusy(false);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold rounded-lg btn-secondary disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-[11px] font-semibold rounded-lg btn-secondary disabled:opacity-50"
                         >
                           <RefreshCw className={`w-3 h-3 ${fsBusy ? 'animate-spin' : ''}`} />
                           Sync Now{pendingSyncQueue.length > 0 ? ` (${pendingSyncQueue.length})` : ''}
@@ -1493,34 +1493,34 @@ export function SettingsView({
                     )}
 
                     {pendingSyncQueue.length > 0 && (
-                      <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1.5">
+                      <div className="p-2.5 rounded-lg bg-white/60 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-slate-700">
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">
                             Pending Browser Outbox ({pendingSyncQueue.length})
                           </span>
-                          <span className="text-slate-500">Saved safely in browser</span>
+                          <span className="text-slate-500 dark:text-slate-400">Saved safely in browser</span>
                         </div>
-                        <div className="max-h-32 overflow-y-auto divide-y divide-slate-200/70">
+                        <div className="max-h-32 overflow-y-auto divide-y divide-slate-200/70 dark:divide-white/10">
                           {pendingSyncQueue.slice(-6).reverse().map((op) => (
                             <div
                               key={op.id}
                               className="py-1 flex items-center justify-between gap-2 text-[10px]"
                             >
                               <div className="min-w-0">
-                                <p className="font-medium text-slate-800 truncate">
+                                <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
                                   {op.actionLabel} ·{' '}
-                                  <span className="font-mono text-slate-500">
+                                  <span className="font-mono text-slate-500 dark:text-slate-400">
                                     {op.targetDocIds.join(', ')}
                                   </span>
                                 </p>
                                 {op.lastError && (
-                                  <p className="text-amber-700 truncate">{op.lastError}</p>
+                                  <p className="text-amber-700 dark:text-amber-400 truncate">{op.lastError}</p>
                                 )}
                               </div>
-                              <div className="text-right font-mono text-slate-500 shrink-0">
+                              <div className="text-right font-mono text-slate-500 dark:text-slate-400 shrink-0">
                                 <span>{new Date(op.timestamp).toLocaleTimeString()}</span>
                                 {op.retryCount > 0 && (
-                                  <span className="ml-1.5 text-amber-700">r{op.retryCount}</span>
+                                  <span className="ml-1.5 text-amber-700 dark:text-amber-400">r{op.retryCount}</span>
                                 )}
                               </div>
                             </div>
@@ -1530,8 +1530,8 @@ export function SettingsView({
                     )}
 
                     {isOwner && workspaceContext?.isAdmin && (
-                      <div className="pt-2 border-t border-slate-200/70 space-y-2">
-                        <p className="text-[11px] font-semibold text-slate-700">
+                      <div className="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-2">
+                        <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                           Cloud Team Access (Authorized Google Emails)
                         </p>
                         <div className="flex gap-1.5">
@@ -1540,14 +1540,14 @@ export function SettingsView({
                             value={inviteEmailInput}
                             onChange={(e) => setInviteEmailInput(e.target.value)}
                             placeholder="staff@gmail.com"
-                            className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                            className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <input
                             type="text"
                             value={inviteRoleInput}
                             onChange={(e) => setInviteRoleInput(e.target.value)}
                             placeholder="Role"
-                            className="w-20 px-2 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                            className="w-20 min-h-[36px] px-2 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                           />
                           <button
                             type="button"
@@ -1568,7 +1568,7 @@ export function SettingsView({
                                 setFsBusy(false);
                               }
                             }}
-                            className="px-2.5 py-1.5 text-[11px] font-semibold rounded-lg btn-primary shrink-0 disabled:opacity-50"
+                            className="min-h-[36px] px-2.5 py-1.5 text-[11px] font-semibold rounded-lg btn-primary shrink-0 disabled:opacity-50"
                           >
                             Authorize
                           </button>
@@ -1578,9 +1578,9 @@ export function SettingsView({
                             {teamInvites.map((inv) => (
                               <div
                                 key={inv.email}
-                                className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80"
+                                className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg bg-white/60 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
                               >
-                                <span className="truncate font-mono text-slate-700">
+                                <span className="truncate font-mono text-slate-700 dark:text-slate-200">
                                   {inv.email} ({inv.roleNote})
                                 </span>
                                 <button
@@ -1589,7 +1589,7 @@ export function SettingsView({
                                     await revokeTeamInvite(inv.email);
                                     await loadTeamInvites();
                                   }}
-                                  className="text-red-600 hover:underline shrink-0"
+                                  className="text-red-600 dark:text-red-400 hover:underline shrink-0"
                                 >
                                   Revoke
                                 </button>
@@ -1605,7 +1605,7 @@ export function SettingsView({
                     <button
                       type="button"
                       onClick={() => void onGoogleSignIn()}
-                      className="w-full py-2 px-3 text-xs font-semibold rounded-xl btn-primary inline-flex items-center justify-center gap-1.5"
+                      className="w-full min-h-[42px] py-2 px-3 text-xs font-semibold rounded-xl btn-primary inline-flex items-center justify-center gap-1.5"
                     >
                       <Cloud className="w-3.5 h-3.5" />
                       Connect Google Cloud Sync
@@ -1615,10 +1615,10 @@ export function SettingsView({
               </div>
 
               {/* Team Web Access URL */}
-              <div className="p-3 rounded-xl bg-white/80 border border-slate-200/80 space-y-2">
+              <div className="p-3 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#0071E3]" />
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
                     Team Multi-User URL ({onlineUsers.length} online)
                   </span>
                   <button
@@ -1627,13 +1627,13 @@ export function SettingsView({
                       navigator.clipboard?.writeText(window.location.origin);
                       setStatusMessage('Copied shared multi-user web app link.');
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-secondary"
+                    className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-secondary"
                   >
                     <Copy className="w-3 h-3" />
                     Copy Link
                   </button>
                 </div>
-                <p className="text-[11px] font-mono text-slate-600 truncate">
+                <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate">
                   {typeof window !== 'undefined' ? window.location.origin : ''}
                 </p>
                 {onlineUsers.length > 0 && (
@@ -1641,7 +1641,7 @@ export function SettingsView({
                     {onlineUsers.map((u) => (
                       <span
                         key={u.clientId}
-                        className="text-[11px] px-2 py-0.5 rounded-lg bg-blue-50 text-[#0071E3] border border-blue-200/70"
+                        className="text-[11px] px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-sky-500/15 text-[#0071E3] dark:text-[#38BDF8] border border-blue-200/70 dark:border-sky-400/30"
                       >
                         {u.displayName} ({u.role})
                       </span>
@@ -1652,21 +1652,21 @@ export function SettingsView({
 
               {/* GitHub Cloud Repository Connection */}
               {ghError && (
-                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-400/30 text-xs text-red-700 dark:text-red-300">
                   {ghError}
                 </div>
               )}
 
               {githubStatus?.connected ? (
                 <div className="space-y-3 pt-1">
-                  <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                  <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-emerald-900 inline-flex items-center gap-1.5">
+                      <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
                         <FolderGit2 className="w-3.5 h-3.5" />
                         GitHub Connected
                         {githubStatus.githubUser?.login ? ` (@${githubStatus.githubUser.login})` : ' (Server Env)'}
                       </p>
-                      <p className="text-[11px] text-emerald-700 mt-0.5">
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
                         {githubStatus.lastSyncedAt
                           ? `Last ${githubStatus.lastSyncDirection || 'sync'}: ${new Date(githubStatus.lastSyncedAt).toLocaleString()}`
                           : 'Ready — select or create a private repository below.'}
@@ -1677,7 +1677,7 @@ export function SettingsView({
                         type="button"
                         onClick={handleDisconnectGitHub}
                         disabled={ghBusy}
-                        className="text-[11px] font-medium text-red-600 hover:underline shrink-0"
+                        className="text-[11px] font-medium text-red-600 dark:text-red-400 hover:underline shrink-0"
                       >
                         Disconnect
                       </button>
@@ -1685,14 +1685,14 @@ export function SettingsView({
                   </div>
 
                   {githubStatus.repoPrivate === false && githubStatus.repoFullName && (
-                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                    <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-[11px] text-amber-800 dark:text-amber-300">
                       <strong>Privacy Notice:</strong> <span className="font-mono">{githubStatus.repoFullName}</span> is currently <strong>Public</strong>. Switch it to <strong>Private</strong> in your GitHub repository Settings so business accounts and customer data stay private.
                     </div>
                   )}
 
                   {ghRepos.length > 0 ? (
                     <div className="space-y-1.5">
-                      <label className="block text-[11px] font-semibold text-slate-600">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         Select Shared Data Repository
                       </label>
                       <select
@@ -1702,7 +1702,7 @@ export function SettingsView({
                           setGhRepoInput(e.target.value);
                           if (selected) setGhBranchInput(selected.defaultBranch || 'main');
                         }}
-                        className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                        className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       >
                         <option value="">-- Choose Repository --</option>
                         {ghRepoInput && !ghRepos.some((r) => r.fullName === ghRepoInput) && (
@@ -1719,7 +1719,7 @@ export function SettingsView({
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <label className="block text-[11px] font-semibold text-slate-600">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                         GitHub Repository (owner/repo)
                       </label>
                       <input
@@ -1727,14 +1727,14 @@ export function SettingsView({
                         value={ghRepoInput}
                         onChange={(e) => setGhRepoInput(e.target.value)}
                         placeholder="username/rinse-cloud-data"
-                        className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                        className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                       />
                     </div>
                   )}
 
                   {(!ghRepoInput || Boolean(githubStatus.lastError)) && (
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                      <p className="text-[11px] font-semibold text-slate-700">
+                    <div className="p-3 rounded-xl bg-white/60 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2">
+                      <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                         Create a new Private GitHub Data Repository:
                       </p>
                       <div className="flex gap-2">
@@ -1743,13 +1743,13 @@ export function SettingsView({
                           value={ghNewRepoName}
                           onChange={(e) => setGhNewRepoName(e.target.value)}
                           placeholder="rinse-cloud-data"
-                          className="flex-1 px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                          className="flex-1 min-h-[36px] px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                         />
                         <button
                           type="button"
                           onClick={handleCreatePrivateGitHubRepo}
                           disabled={ghBusy}
-                          className="px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary shrink-0"
+                          className="min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary shrink-0"
                         >
                           Create Private Repo
                         </button>
@@ -1759,7 +1759,7 @@ export function SettingsView({
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1 inline-flex items-center gap-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 inline-flex items-center gap-1">
                         <GitBranch className="w-3 h-3" />
                         Branch
                       </label>
@@ -1767,24 +1767,24 @@ export function SettingsView({
                         type="text"
                         value={ghBranchInput}
                         onChange={(e) => setGhBranchInput(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                         JSON Path
                       </label>
                       <input
                         type="text"
                         value={ghPathInput}
                         onChange={(e) => setGhPathInput(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
-                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={githubStatus.autoSync}
@@ -1796,14 +1796,14 @@ export function SettingsView({
                       type="button"
                       onClick={() => handleSaveGitHubConfig()}
                       disabled={ghBusy}
-                      className="px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
+                      className="min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
                     >
                       Save Repo
                     </button>
                   </div>
 
                   {githubStatus.lastError && (
-                    <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 rounded-lg px-2.5 py-1.5">
                       {githubStatus.lastError}
                     </p>
                   )}
@@ -1813,7 +1813,7 @@ export function SettingsView({
                       type="button"
                       onClick={handlePushToGitHub}
                       disabled={ghBusy || !ghRepoInput}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary disabled:opacity-50"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       Push to GitHub
@@ -1822,7 +1822,7 @@ export function SettingsView({
                       type="button"
                       onClick={handlePullFromGitHub}
                       disabled={ghBusy || !ghRepoInput}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${ghBusy ? 'animate-spin' : ''}`} />
                       Pull Latest
@@ -1836,21 +1836,21 @@ export function SettingsView({
                       type="button"
                       onClick={handleConnectGitHub}
                       disabled={ghBusy}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl btn-primary"
+                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl btn-primary"
                     >
                       <FolderGit2 className="w-4 h-4" />
                       Connect GitHub Account (OAuth)
                     </button>
                   ) : (
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
-                      <p className="font-semibold text-slate-800">
+                    <div className="p-3 rounded-xl bg-white/60 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">
                         Enable GitHub Cloud Sync
                       </p>
                       <p>
                         Multi-user real-time WebSocket sync across browsers is already active on this server. To also mirror shared data into a GitHub repository, set either <code className="font-mono text-[11px]">GITHUB_CLIENT_ID</code> + <code className="font-mono text-[11px]">GITHUB_CLIENT_SECRET</code> (for 1-click OAuth) or <code className="font-mono text-[11px]">GITHUB_TOKEN</code> + <code className="font-mono text-[11px]">GITHUB_REPO</code> in your server environment.
                       </p>
                       {githubStatus?.callbackUrl && (
-                        <p className="text-[11px] font-mono text-slate-500 break-all">
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
                           OAuth Callback: {githubStatus.callbackUrl}
                         </p>
                       )}
@@ -1865,17 +1865,17 @@ export function SettingsView({
             <div className="liquid-glass rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     Automatic &amp; Manual Backups
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Last backup:{' '}
                     {state.settings.lastBackupAt
                       ? new Date(state.settings.lastBackupAt).toLocaleString()
                       : 'Never'}
                   </p>
                 </div>
-                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={state.settings.autoBackupEnabled}
@@ -1892,19 +1892,19 @@ export function SettingsView({
                     await loadServerBackups();
                     setStatusMessage('Verified server snapshot backup saved.');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary"
                 >
                   <HardDriveUpload className="w-3.5 h-3.5" />
                   Backup Now
                 </button>
                 <button
                   onClick={handleDownloadJsonBackup}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export JSON
                 </button>
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary cursor-pointer">
                   <Undo2 className="w-3.5 h-3.5" />
                   Restore JSON
                   <input type="file" accept=".json" onChange={handleUploadRestore} className="hidden" />
@@ -1912,10 +1912,10 @@ export function SettingsView({
               </div>
 
               {serverBackups.length > 0 && (
-                <div className="pt-3 border-t border-slate-200/70 space-y-1.5 text-xs">
-                  <p className="font-semibold text-slate-500">Recent Server Snapshots</p>
+                <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-1.5 text-xs">
+                  <p className="font-semibold text-slate-500 dark:text-slate-400">Recent Server Snapshots</p>
                   {serverBackups.slice(0, 4).map((b) => (
-                    <div key={b.name} className="flex items-center justify-between text-slate-600">
+                    <div key={b.name} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                       <span className="font-mono truncate max-w-[190px]">{b.name}</span>
                       <button
                         onClick={async () => {
@@ -1930,7 +1930,7 @@ export function SettingsView({
                             setStatusMessage(`Restored snapshot ${b.name}`);
                           }
                         }}
-                        className="text-[#0071E3] hover:underline font-medium"
+                        className="text-[#0071E3] dark:text-[#38BDF8] hover:underline font-medium"
                       >
                         Restore
                       </button>
@@ -1942,22 +1942,22 @@ export function SettingsView({
           )}
 
           <div className="liquid-glass rounded-2xl p-6 text-xs space-y-2">
-            <h2 className="text-sm font-semibold text-slate-900">Keyboard Shortcuts</h2>
-            <div className="flex justify-between text-slate-600">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Keyboard Shortcuts</h2>
+            <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>New Retail Order</span>
-              <kbd className="font-mono bg-white px-2 py-0.5 rounded border border-slate-200">
+              <kbd className="font-mono bg-white/80 dark:bg-white/10 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-200 dark:border-white/15">
                 Alt + N
               </kbd>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>Quick Command / Search</span>
-              <kbd className="font-mono bg-white px-2 py-0.5 rounded border border-slate-200">
+              <kbd className="font-mono bg-white/80 dark:bg-white/10 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-200 dark:border-white/15">
                 Ctrl + K
               </kbd>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>Undo / Redo Catalogue Edit</span>
-              <kbd className="font-mono bg-white px-2 py-0.5 rounded border border-slate-200">
+              <kbd className="font-mono bg-white/80 dark:bg-white/10 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-200 dark:border-white/15">
                 Ctrl+Z / Ctrl+Shift+Z
               </kbd>
             </div>
@@ -1968,22 +1968,22 @@ export function SettingsView({
       {/* Sample A4 Invoice Preview Modal */}
       {samplePreviewOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-slate-900/45 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setSamplePreviewOpen(false)}
         >
           <div
-            className="w-full max-w-4xl bg-slate-100 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-4xl liquid-glass-elevated rounded-2xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-white px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-800">
+            <div className="px-5 py-3 border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 Sample A4 Invoice Preview — Logo &amp; Branding Check
               </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => exportInvoiceToA4Pdf(sampleInvoice, state.settings)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Export PDF
@@ -1991,7 +1991,7 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg btn-primary"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-lg btn-primary"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print A4
@@ -1999,13 +1999,13 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => setSamplePreviewOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                  className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <div className="p-4 sm:p-6 overflow-x-auto max-h-[82vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-900/60 overflow-x-auto max-h-[82vh] overflow-y-auto">
               <A4InvoiceDocument invoice={sampleInvoice} settings={state.settings} isPreviewFrame />
             </div>
           </div>

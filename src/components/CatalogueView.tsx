@@ -78,17 +78,17 @@ export function CatalogueView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Retail Product &amp; Service Catalogue
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Piece-based retail items and customizable services · Click any cell to edit on the spot (Enter to save, Esc to cancel)
           </p>
         </div>
 
         <button
           onClick={() => setShowInactive((v) => !v)}
-          className="px-3.5 py-2 text-xs font-medium rounded-xl bg-white/80 border border-slate-200 text-slate-700 hover:bg-white transition-colors self-start sm:self-auto"
+          className="btn-secondary px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl transition-colors self-start sm:self-auto"
         >
           {showInactive ? 'Hide Deactivated' : 'Show Deactivated'}
         </button>
@@ -106,28 +106,28 @@ export function CatalogueView({
           className="liquid-glass rounded-2xl p-4 flex flex-wrap items-end gap-3"
         >
           <div className="flex-1 min-w-[140px]">
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">New Retail Product</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">New Retail Product</label>
             <input
               type="text"
               value={newProdName}
               onChange={(e) => setNewProdName(e.target.value)}
               placeholder="e.g., Blazer, Duvet, Saree"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
             />
           </div>
           <div className="w-36">
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">Type / Category</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Type / Category</label>
             <input
               type="text"
               value={newProdType}
               onChange={(e) => setNewProdType(e.target.value)}
               placeholder="Apparel"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-4 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors whitespace-nowrap"
+            className="btn-primary inline-flex items-center gap-1 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-medium rounded-xl transition-colors whitespace-nowrap active:scale-[0.97]"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Product
@@ -144,7 +144,7 @@ export function CatalogueView({
           className="liquid-glass rounded-2xl p-4 flex flex-wrap items-end gap-3"
         >
           <div className="flex-1 min-w-[180px]">
-            <label className="block text-[11px] font-medium text-slate-500 mb-1">
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
               New Service (applies across matrix)
             </label>
             <input
@@ -152,12 +152,12 @@ export function CatalogueView({
               value={newServiceName}
               onChange={(e) => setNewServiceName(e.target.value)}
               placeholder="e.g., Steam Press, Starch Finish"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-4 py-2 text-xs font-medium rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-medium rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors whitespace-nowrap active:scale-[0.97]"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Service
@@ -167,14 +167,14 @@ export function CatalogueView({
 
       {/* On-the-spot Editable Product + Service Price Matrix */}
       <div className="liquid-glass rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200/70 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Product × Service Price Matrix</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Product × Service Price Matrix</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Every change logs before/after snapshots to Black Box and preserves historical invoices
             </p>
           </div>
-          <span className="text-xs text-slate-500 tabular-nums">
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             {visibleProducts.length} products · {visibleServices.length} services
           </span>
         </div>
@@ -182,7 +182,7 @@ export function CatalogueView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse erp-table">
             <thead>
-              <tr className="border-b border-slate-200/80 text-xs font-semibold">
+              <tr className="border-b border-slate-200/80 dark:border-white/10 text-xs font-semibold">
                 <th className="py-3 px-4 min-w-[160px]">Product</th>
                 <th className="py-3 px-4 min-w-[130px]">Type</th>
                 {visibleServices.map((srv) => {
@@ -200,15 +200,15 @@ export function CatalogueView({
                             onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                             onBlur={commitEdit}
                             onKeyDown={handleKeyDown}
-                            className="w-28 px-2 py-1 text-xs text-right rounded bg-white border border-[#0071E3] focus:outline-none text-slate-900"
+                            className="w-28 px-2 py-1 text-xs text-right rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                           />
                         ) : (
                           <button
                             onClick={() =>
                               setEditingCell({ kind: 'serviceName', id: srv.id, value: srv.name })
                             }
-                            className={`hover:text-[#0071E3] transition-colors ${
-                              !srv.active ? 'line-through text-slate-400' : ''
+                            className={`hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-colors ${
+                              !srv.active ? 'line-through text-slate-400 dark:text-slate-500' : ''
                             }`}
                             title="Click to rename service inline"
                           >
@@ -217,7 +217,7 @@ export function CatalogueView({
                         )}
                         <button
                           onClick={() => onUpdateService(srv.id, { active: !srv.active })}
-                          className="text-slate-400 hover:text-slate-700"
+                          className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
                           title={srv.active ? 'Deactivate service' : 'Reactivate service'}
                         >
                           {srv.active ? <Archive className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
@@ -245,7 +245,7 @@ export function CatalogueView({
                                   usedSrvOrders === 0 ? () => onDeleteService(srv.id) : undefined,
                               })
                             }
-                            className="text-slate-400 hover:text-red-600"
+                            className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                             title={`Delete ${srv.name}`}
                           >
                             <Trash2 className="w-3 h-3" />
@@ -258,7 +258,7 @@ export function CatalogueView({
                 <th className="py-3 px-4 text-right w-28">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/60 text-xs">
+            <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
               {visibleProducts.map((prod) => {
                 const editingProdName =
                   editingCell?.kind === 'productName' && editingCell.id === prod.id;
@@ -268,11 +268,11 @@ export function CatalogueView({
                 return (
                   <tr
                     key={prod.id}
-                    className={`hover:bg-white/60 transition-colors ${
+                    className={`hover:bg-white/60 dark:hover:bg-white/5 transition-colors ${
                       !prod.active ? 'opacity-60' : ''
                     }`}
                   >
-                    <td className="py-2.5 px-4 font-medium text-slate-900">
+                    <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
                       {editingProdName ? (
                         <input
                           autoFocus
@@ -280,14 +280,14 @@ export function CatalogueView({
                           onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                           onBlur={commitEdit}
                           onKeyDown={handleKeyDown}
-                          className="w-full px-2 py-1 text-xs rounded bg-white border border-[#0071E3] focus:outline-none"
+                          className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                         />
                       ) : (
                         <button
                           onClick={() =>
                             setEditingCell({ kind: 'productName', id: prod.id, value: prod.name })
                           }
-                          className="text-left hover:text-[#0071E3] transition-colors w-full"
+                          className="text-left hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-colors w-full"
                           title="Click to edit product name"
                         >
                           {prod.name}
@@ -295,7 +295,7 @@ export function CatalogueView({
                       )}
                     </td>
 
-                    <td className="py-2.5 px-4 text-slate-600">
+                    <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
                       {editingProdType ? (
                         <input
                           autoFocus
@@ -303,14 +303,14 @@ export function CatalogueView({
                           onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                           onBlur={commitEdit}
                           onKeyDown={handleKeyDown}
-                          className="w-full px-2 py-1 text-xs rounded bg-white border border-[#0071E3] focus:outline-none"
+                          className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                         />
                       ) : (
                         <button
                           onClick={() =>
                             setEditingCell({ kind: 'productType', id: prod.id, value: prod.type })
                           }
-                          className="text-left hover:text-[#0071E3] transition-colors w-full"
+                          className="text-left hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-colors w-full"
                           title="Click to edit product type"
                         >
                           {prod.type}
@@ -341,7 +341,7 @@ export function CatalogueView({
                               }
                               onBlur={commitEdit}
                               onKeyDown={handleKeyDown}
-                              className="w-24 px-2 py-1 text-xs text-right rounded bg-white border border-[#0071E3] focus:outline-none"
+                              className="w-24 px-2 py-1 text-xs text-right rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                             />
                           ) : (
                             <div className="inline-flex items-center justify-end gap-1 w-full">
@@ -354,8 +354,8 @@ export function CatalogueView({
                                     value: entry ? String(entry.price) : '',
                                   })
                                 }
-                                className={`text-right py-1 px-1.5 rounded hover:bg-[#0071E3]/10 transition-colors ${
-                                  entry ? 'text-slate-900 font-medium' : 'text-slate-400'
+                                className={`text-right py-1 px-1.5 rounded hover:bg-[#0071E3]/10 dark:hover:bg-[#38BDF8]/15 transition-colors ${
+                                  entry ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
                                 }`}
                                 title="Click to set or update price inline"
                               >
@@ -372,7 +372,7 @@ export function CatalogueView({
                                       onConfirmDelete: () => onDeletePrice(prod.id, srv.id),
                                     })
                                   }
-                                  className="p-0.5 text-slate-300 hover:text-red-600"
+                                  className="p-0.5 text-slate-300 dark:text-slate-600 hover:text-red-600 dark:hover:text-red-400"
                                   title="Clear price"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -388,7 +388,7 @@ export function CatalogueView({
                       <div className="inline-flex items-center justify-end gap-2">
                         <button
                           onClick={() => onUpdateProduct(prod.id, { active: !prod.active })}
-                          className="text-xs font-medium text-slate-500 hover:text-[#0071E3] whitespace-nowrap"
+                          className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap"
                         >
                           {prod.active ? 'Deactivate' : 'Restore'}
                         </button>
@@ -418,7 +418,7 @@ export function CatalogueView({
                                   usedProdOrders === 0 ? () => onDeleteProduct(prod.id) : undefined,
                               });
                             }}
-                            className="p-1 text-slate-400 hover:text-red-600"
+                            className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                             title={`Delete ${prod.name}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />

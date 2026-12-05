@@ -222,10 +222,10 @@ export function DocumentsPrintView({
     <div className="space-y-6">
       <div className="no-print flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Invoices, Work Slips &amp; Token Printer
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             A4 white-background printable invoices with company branding &amp; PDF export, plus customizable compact laundry tokens
           </p>
         </div>
@@ -235,17 +235,19 @@ export function DocumentsPrintView({
             <button
               type="button"
               onClick={onOpenQrScanner}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl btn-secondary whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-semibold rounded-xl btn-secondary whitespace-nowrap shrink-0"
             >
-              <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
+              <QrCode className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
               Scan QR
             </button>
           )}
-          <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl">
             <button
               onClick={() => setDocTab('invoice')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                docTab === 'invoice' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                docTab === 'invoice'
+                  ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -253,8 +255,10 @@ export function DocumentsPrintView({
             </button>
             <button
               onClick={() => setDocTab('token')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                docTab === 'token' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                docTab === 'token'
+                  ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <Tag className="w-3.5 h-3.5" />
@@ -268,11 +272,11 @@ export function DocumentsPrintView({
         <div className="space-y-4">
           <div className="no-print liquid-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-xs font-medium text-slate-600">Select Invoice:</label>
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Select Invoice:</label>
               <select
                 value={invoice?.id || ''}
                 onChange={(e) => setSelectedInvoiceId(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-xl bg-white border border-slate-200"
+                className="px-3 py-1.5 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               >
                 {state.invoices.map((inv) => (
                   <option key={inv.id} value={inv.id}>
@@ -281,8 +285,8 @@ export function DocumentsPrintView({
                 ))}
               </select>
               {invoice && (
-                <span className="text-xs text-slate-500">
-                  Reprints: <strong className="font-mono">{invoice.reprintCount}</strong>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Reprints: <strong className="font-mono text-slate-900 dark:text-slate-100">{invoice.reprintCount}</strong>
                 </span>
               )}
             </div>
@@ -317,7 +321,7 @@ export function DocumentsPrintView({
                       setNPayAcc(defaultMoneyCode);
                       setNewInvModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                    className="btn-primary inline-flex items-center gap-1 px-3 py-2 min-h-[38px] text-xs font-semibold rounded-xl active:scale-[0.97]"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     New Custom Invoice
@@ -343,7 +347,7 @@ export function DocumentsPrintView({
                       setCPayAcc(defaultMoneyCode);
                       setCustModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100"
+                    className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 transition-colors"
                     title="Owner Customize Invoice Date, Items, Amounts & Payment"
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -359,7 +363,7 @@ export function DocumentsPrintView({
                       setRenameInvInput(invoice.id);
                       setRenameInvErr('');
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl btn-secondary"
+                    className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary"
                     title="Authorized Invoice ID change (logged to Black Box)"
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -370,7 +374,7 @@ export function DocumentsPrintView({
                 <button
                   type="button"
                   onClick={() => setPreviewModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   Preview
@@ -380,7 +384,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={handleExportPdf}
                   disabled={exportingPdf}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {exportingPdf ? 'PDF...' : 'PDF'}
@@ -390,7 +394,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={() => handleExportImage('png')}
                   disabled={exportingImage !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                   title="Export lightweight PNG (< 1 MB)"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
@@ -401,7 +405,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={() => handleExportImage('jpg')}
                   disabled={exportingImage !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                   title="Export compressed JPG (< 1 MB)"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
@@ -412,7 +416,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={handleShareImage}
                   disabled={exportingImage !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                   title="Share compressed invoice image (< 1 MB)"
                 >
                   <Share2 className="w-3.5 h-3.5" />
@@ -422,7 +426,7 @@ export function DocumentsPrintView({
                 <button
                   type="button"
                   onClick={() => handlePrint('Invoice', invoice.id)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl btn-primary whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl btn-primary whitespace-nowrap shrink-0"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print
@@ -461,7 +465,7 @@ export function DocumentsPrintView({
                         onAlternative: onGoToAccounting,
                       });
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                    className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20 transition-colors"
                     title={isOwner ? 'Delete Invoice (Owner Override)' : 'Delete Invoice (Accounting Protected)'}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -480,7 +484,7 @@ export function DocumentsPrintView({
                   setNDueDate(toDateInputValue());
                   setNewInvModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="btn-primary inline-flex items-center gap-1 px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-xl active:scale-[0.97]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 New Custom Invoice
@@ -489,12 +493,12 @@ export function DocumentsPrintView({
           </div>
 
           {exportStatusMsg && (
-            <div className="no-print px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 flex items-center justify-between gap-2">
+            <div className="no-print px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-xs font-medium text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
               <span className="font-mono">{exportStatusMsg}</span>
               <button
                 type="button"
                 onClick={() => setExportStatusMsg('')}
-                className="text-emerald-700 hover:text-emerald-950"
+                className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -503,7 +507,7 @@ export function DocumentsPrintView({
 
           {editingInvId && invoice && (
             <div className="no-print liquid-glass rounded-2xl p-4 flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-slate-700">New Invoice ID:</span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">New Invoice ID:</span>
               <input
                 value={renameInvInput}
                 maxLength={30}
@@ -511,7 +515,7 @@ export function DocumentsPrintView({
                   setRenameInvInput(e.target.value);
                   setRenameInvErr('');
                 }}
-                className="px-3 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                className="px-3 py-1.5 min-h-[36px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
               <button
                 type="button"
@@ -534,18 +538,18 @@ export function DocumentsPrintView({
                     setEditingInvId(false);
                   }
                 }}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary"
+                className="px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg btn-primary"
               >
                 Save &amp; Log
               </button>
               <button
                 type="button"
                 onClick={() => setEditingInvId(false)}
-                className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800"
+                className="px-2.5 py-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
               >
                 Cancel
               </button>
-              {renameInvErr && <span className="text-xs text-red-600">{renameInvErr}</span>}
+              {renameInvErr && <span className="text-xs text-red-600 dark:text-red-400">{renameInvErr}</span>}
             </div>
           )}
 
@@ -554,7 +558,7 @@ export function DocumentsPrintView({
               <A4InvoiceDocument invoice={invoice} settings={state.settings} />
             </div>
           ) : (
-            <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No invoices available yet.
             </div>
           )}
@@ -591,18 +595,18 @@ export function DocumentsPrintView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="no-print lg:col-span-5 liquid-glass rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Thermal Token &amp; Mini-Invoice
                 </h2>
-                <span className="text-[11px] font-mono text-slate-500">{tokenWidthMm}mm</span>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{tokenWidthMm}mm</span>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Order</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Order</label>
                 <select
                   value={order?.id || ''}
                   onChange={(e) => setSelectedOrderId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {state.orders.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -613,17 +617,17 @@ export function DocumentsPrintView({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                   Thermal Paper Size
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setTokenWidthMm(58)}
-                    className={`px-2.5 py-2 text-xs font-medium rounded-xl border transition-colors ${
+                    className={`px-2.5 py-2 min-h-[38px] text-xs font-medium rounded-xl border transition-colors ${
                       tokenWidthMm === 58
                         ? 'bg-[#0071E3] text-white border-[#0071E3]'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-[#0071E3]'
+                        : 'bg-white/85 dark:bg-white/8 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/15 hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
                     }`}
                   >
                     58mm Roll
@@ -631,10 +635,10 @@ export function DocumentsPrintView({
                   <button
                     type="button"
                     onClick={() => setTokenWidthMm(80)}
-                    className={`px-2.5 py-2 text-xs font-medium rounded-xl border transition-colors ${
+                    className={`px-2.5 py-2 min-h-[38px] text-xs font-medium rounded-xl border transition-colors ${
                       tokenWidthMm === 80
                         ? 'bg-[#0071E3] text-white border-[#0071E3]'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-[#0071E3]'
+                        : 'bg-white/85 dark:bg-white/8 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/15 hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
                     }`}
                   >
                     80mm Roll
@@ -647,7 +651,7 @@ export function DocumentsPrintView({
                       value={tokenWidthMm}
                       onChange={(e) => setTokenWidthMm(Math.max(48, Math.min(110, Number(e.target.value) || 58)))}
                       title="Custom thermal width (mm)"
-                      className="w-full px-2.5 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                      className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -655,27 +659,27 @@ export function DocumentsPrintView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Min Height (mm)</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Min Height (mm)</label>
                   <input
                     type="number"
                     min={40}
                     max={220}
                     value={tokenHeightMm}
                     onChange={(e) => setTokenHeightMm(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Header Text</label>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Header Text</label>
                   <input
                     value={customHeader}
                     onChange={(e) => setCustomHeader(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs text-slate-700">
+              <div className="space-y-2 text-xs text-slate-700 dark:text-slate-200">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={showQr} onChange={(e) => setShowQr(e.target.checked)} />
                   Include Live Status QR Code
@@ -711,7 +715,7 @@ export function DocumentsPrintView({
                   <button
                     type="button"
                     onClick={() => handlePrint('Token', order.id)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl btn-primary"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl btn-primary"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     Print Thermal Token
@@ -720,9 +724,9 @@ export function DocumentsPrintView({
                     <button
                       type="button"
                       onClick={onOpenQrScanner}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-xl btn-secondary"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[38px] text-xs font-semibold rounded-xl btn-secondary"
                     >
-                      <QrCode className="w-3.5 h-3.5 text-[#0071E3]" />
+                      <QrCode className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
                       Test Scanner
                     </button>
                   )}
@@ -890,15 +894,15 @@ export function DocumentsPrintView({
       {/* Full A4 Preview Modal */}
       {previewModalOpen && invoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-slate-900/45 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setPreviewModalOpen(false)}
         >
           <div
-            className="w-full max-w-4xl bg-slate-100 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden my-auto"
+            className="w-full max-w-4xl bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl border border-slate-300 dark:border-white/15 shadow-2xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-white px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-800">
+            <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-5 py-3 border-b border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 A4 Print Preview (210 × 297 mm) — {invoice.id}
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -906,7 +910,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={handleExportPdf}
                   disabled={exportingPdf}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg btn-secondary whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {exportingPdf ? 'PDF...' : 'PDF'}
@@ -915,7 +919,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={() => handleExportImage('png')}
                   disabled={exportingImage !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                   {exportingImage === 'png' ? 'PNG...' : 'PNG'}
@@ -924,7 +928,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={() => handleExportImage('jpg')}
                   disabled={exportingImage !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                   {exportingImage === 'jpg' ? 'JPG...' : 'JPG'}
@@ -933,7 +937,7 @@ export function DocumentsPrintView({
                   type="button"
                   onClick={handleShareImage}
                   disabled={exportingImage !== null}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg btn-secondary disabled:opacity-50 whitespace-nowrap shrink-0"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   {exportingImage === 'share' ? 'Sharing...' : 'Share'}
@@ -941,7 +945,7 @@ export function DocumentsPrintView({
                 <button
                   type="button"
                   onClick={() => handlePrint('Invoice', invoice.id)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg btn-primary whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg btn-primary whitespace-nowrap shrink-0"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print
@@ -949,7 +953,7 @@ export function DocumentsPrintView({
                 <button
                   type="button"
                   onClick={() => setPreviewModalOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                  className="p-1.5 min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-white/10"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -964,7 +968,7 @@ export function DocumentsPrintView({
       {/* Owner Customize Invoice Modal */}
       {isOwner && custModalOpen && invoice && onOwnerCustomizeInvoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setCustModalOpen(false)}
         >
           <form
@@ -988,21 +992,21 @@ export function DocumentsPrintView({
               });
               setCustModalOpen(false);
             }}
-            className="w-full max-w-4xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-5 my-auto"
+            className="w-full max-w-4xl liquid-glass-elevated rounded-2xl p-6 space-y-5 my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Invoice · {invoice.id}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Owner override: Edit invoice date, due date, lines, discounts, charges &amp; paid amount
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCustModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1010,7 +1014,7 @@ export function DocumentsPrintView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Invoice Billing Date
                 </label>
                 <input
@@ -1018,62 +1022,62 @@ export function DocumentsPrintView({
                   required
                   value={cIssuedAt}
                   onChange={(e) => setCIssuedAt(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">Due Date</label>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Due Date</label>
                 <input
                   type="date"
                   required
                   value={cDueDate}
                   onChange={(e) => setCDueDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Period Covered (Optional)
                 </label>
                 <input
                   value={cPeriod}
                   onChange={(e) => setCPeriod(e.target.value)}
                   placeholder="e.g., Week 12 / Oct 2025"
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Customer Name
                 </label>
                 <input
                   required
                   value={cCustName}
                   onChange={(e) => setCCustName(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">Phone</label>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Phone</label>
                 <input
                   value={cCustPhone}
                   onChange={(e) => setCCustPhone(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">Address</label>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Address</label>
                 <input
                   value={cCustAddr}
                   onChange={(e) => setCCustAddr(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">Invoice Line Items</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Invoice Line Items</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -1089,7 +1093,7 @@ export function DocumentsPrintView({
                       },
                     ])
                   }
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Line
@@ -1100,10 +1104,10 @@ export function DocumentsPrintView({
                 return (
                 <div
                   key={i}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
                 >
                   <div className="md:col-span-3">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Item</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Item</label>
                     <input
                       value={line.productName}
                       onChange={(e) =>
@@ -1113,11 +1117,11 @@ export function DocumentsPrintView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Service</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Service</label>
                     <input
                       value={line.serviceName}
                       onChange={(e) =>
@@ -1127,11 +1131,11 @@ export function DocumentsPrintView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Qty</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Qty</label>
                     <input
                       type="number"
                       min={0}
@@ -1146,11 +1150,11 @@ export function DocumentsPrintView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Unit Price</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Unit Price</label>
                     <input
                       type="number"
                       min={0}
@@ -1166,11 +1170,11 @@ export function DocumentsPrintView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
                       Disc ({sym}){lineCalc.discountPct > 0 ? ` · ${lineCalc.discountPct}%` : ''}
                     </label>
                     <input
@@ -1189,18 +1193,18 @@ export function DocumentsPrintView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-1 flex items-center justify-end gap-1 pb-1">
-                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700">
+                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                       {formatMoney(lineCalc.net, sym)}
                     </span>
                     {cLines.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setCLines((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="p-1 text-red-500 hover:bg-red-50 rounded-lg"
+                        className="p-1 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1211,9 +1215,9 @@ export function DocumentsPrintView({
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Discount ({sym})
                 </label>
                 <input
@@ -1221,11 +1225,11 @@ export function DocumentsPrintView({
                   min={0}
                   value={cDiscount}
                   onChange={(e) => setCDiscount(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Extra Charges ({sym})
                 </label>
                 <input
@@ -1233,11 +1237,11 @@ export function DocumentsPrintView({
                   min={0}
                   value={cExtra}
                   onChange={(e) => setCExtra(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Paid Amount ({sym})
                 </label>
                 <input
@@ -1245,17 +1249,17 @@ export function DocumentsPrintView({
                   min={0}
                   value={cPaid}
                   onChange={(e) => setCPaid(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Payment Account
                 </label>
                 <select
                   value={cPayAcc}
                   onChange={(e) => setCPayAcc(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -1268,38 +1272,38 @@ export function DocumentsPrintView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Payment Terms
                 </label>
                 <input
                   value={cPayTerms}
                   onChange={(e) => setCPayTerms(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Terms &amp; Conditions
                 </label>
                 <input
                   value={cTermsCond}
                   onChange={(e) => setCTermsCond(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setCustModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="px-4 py-2 min-h-[40px] text-xs font-medium rounded-xl btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="px-5 py-2 min-h-[40px] text-xs font-semibold rounded-xl btn-primary active:scale-[0.97]"
               >
                 Save Invoice &amp; Sync Ledger
               </button>
@@ -1311,7 +1315,7 @@ export function DocumentsPrintView({
       {/* Owner New Custom Invoice Modal */}
       {isOwner && newInvModalOpen && onOwnerCreateCustomInvoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setNewInvModalOpen(false)}
         >
           <form
@@ -1337,21 +1341,21 @@ export function DocumentsPrintView({
               setSelectedInvoiceId(nCustomId);
               setNewInvModalOpen(false);
             }}
-            className="w-full max-w-4xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-5 my-auto"
+            className="w-full max-w-4xl liquid-glass-elevated rounded-2xl p-6 space-y-5 my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Create Custom / Backdated Invoice (Owner)
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Add a missed retail or corporate invoice with custom billing date and automatic ledger posting
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setNewInvModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1359,7 +1363,7 @@ export function DocumentsPrintView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Account Type
                 </label>
                 <select
@@ -1374,21 +1378,21 @@ export function DocumentsPrintView({
                       generateNextSmartId(state, corp ? 'corporateInvoice' : 'retailInvoice').id
                     );
                   }}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   <option value="retail">Retail Customer</option>
                   <option value="corp">Corporate Account</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Customer / Client
                 </label>
                 <select
                   required
                   value={nCustomerId}
                   onChange={(e) => setNCustomerId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {(nIsCorp ? state.corporateCustomers : state.customers).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1398,18 +1402,18 @@ export function DocumentsPrintView({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Invoice Number
                 </label>
                 <input
                   required
                   value={nCustomId}
                   onChange={(e) => setNCustomId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Billing Date
                 </label>
                 <input
@@ -1417,48 +1421,48 @@ export function DocumentsPrintView({
                   required
                   value={nIssuedAt}
                   onChange={(e) => setNIssuedAt(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">Due Date</label>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Due Date</label>
                 <input
                   type="date"
                   required
                   value={nDueDate}
                   onChange={(e) => setNDueDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Period Covered
                 </label>
                 <input
                   value={nPeriod}
                   onChange={(e) => setNPeriod(e.target.value)}
                   placeholder="Optional period label..."
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Payment Terms
                 </label>
                 <input
                   value={nPayTerms}
                   onChange={(e) => setNPayTerms(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700">Line Items</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Line Items</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -1474,7 +1478,7 @@ export function DocumentsPrintView({
                       },
                     ])
                   }
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Line
@@ -1485,10 +1489,10 @@ export function DocumentsPrintView({
                 return (
                 <div
                   key={i}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50 border border-slate-200"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
                 >
                   <div className="md:col-span-3">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Item</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Item</label>
                     <input
                       value={line.productName}
                       onChange={(e) =>
@@ -1498,11 +1502,11 @@ export function DocumentsPrintView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Service</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Service</label>
                     <input
                       value={line.serviceName}
                       onChange={(e) =>
@@ -1512,11 +1516,11 @@ export function DocumentsPrintView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 text-xs rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Qty</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Qty</label>
                     <input
                       type="number"
                       min={0}
@@ -1531,11 +1535,11 @@ export function DocumentsPrintView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">Unit Price</label>
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Unit Price</label>
                     <input
                       type="number"
                       min={0}
@@ -1551,11 +1555,11 @@ export function DocumentsPrintView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">
+                    <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
                       Disc ({sym}){lineCalc.discountPct > 0 ? ` · ${lineCalc.discountPct}%` : ''}
                     </label>
                     <input
@@ -1574,18 +1578,18 @@ export function DocumentsPrintView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                      className="w-full px-2 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-1 flex items-center justify-end gap-1 pb-1">
-                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700">
+                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                       {formatMoney(lineCalc.net, sym)}
                     </span>
                     {nLines.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setNLines((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="p-1 text-red-500 hover:bg-red-50 rounded-lg"
+                        className="p-1 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 rounded-lg"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1596,9 +1600,9 @@ export function DocumentsPrintView({
               })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Discount ({sym})
                 </label>
                 <input
@@ -1606,11 +1610,11 @@ export function DocumentsPrintView({
                   min={0}
                   value={nDiscount}
                   onChange={(e) => setNDiscount(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Extra Charges ({sym})
                 </label>
                 <input
@@ -1618,11 +1622,11 @@ export function DocumentsPrintView({
                   min={0}
                   value={nExtra}
                   onChange={(e) => setNExtra(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Paid Amount ({sym})
                 </label>
                 <input
@@ -1630,17 +1634,17 @@ export function DocumentsPrintView({
                   min={0}
                   value={nPaid}
                   onChange={(e) => setNPaid(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Payment Account
                 </label>
                 <select
                   value={nPayAcc}
                   onChange={(e) => setNPayAcc(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -1651,17 +1655,17 @@ export function DocumentsPrintView({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setNewInvModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="px-4 py-2 min-h-[40px] text-xs font-medium rounded-xl btn-secondary"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="px-5 py-2 min-h-[40px] text-xs font-semibold rounded-xl btn-primary active:scale-[0.97]"
               >
                 Create Invoice &amp; Post Sales
               </button>

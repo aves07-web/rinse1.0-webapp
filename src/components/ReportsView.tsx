@@ -10,6 +10,8 @@ import {
   isDateKeyInRange,
   toDateInputValue,
 } from '../utils/accounting';
+import { useScrollMetrics } from '../hooks/useScrollMetrics';
+import { SlidingTabs } from './SlidingTabs';
 
 interface ReportsViewProps {
   state: ErpState;
@@ -19,6 +21,7 @@ interface ReportsViewProps {
     section: NavSection,
     options?: { accountingTab?: 'statements' | 'journals' | 'drawCashIn' | 'coa' }
   ) => void;
+  onShowToast?: (msg: string, variant?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
 type ReportGroup =
@@ -35,9 +38,11 @@ export function ReportsView({
   canAccessBlackBox = false,
   canExportReports = true,
   onNavigate,
+  onShowToast,
 }: ReportsViewProps) {
   const sym = state.settings.currencySymbol;
   const [group, setGroup] = useState<ReportGroup>('Financial');
+  const { isScrolled } = useScrollMetrics(40, 300);
   const [rangePreset, setRangePreset] = useState<
     'Daily' | 'Weekly' | 'Monthly' | 'Yearly' | 'Custom' | 'All'
   >('Monthly');
@@ -338,13 +343,13 @@ export function ReportsView({
     rangePreset === 'All' ? 'All Time' : `${fromDate} to ${toDate}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Reports &amp; Business Analytics
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Date-based financial, customer, corporate, inventory, operations, and staff analytics ({rangeLabel})
           </p>
         </div>
@@ -518,8 +523,9 @@ export function ReportsView({
                   })
                 );
               }
+              onShowToast?.(`Exported ${group} CSV report`, 'success');
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3] self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] self-start sm:self-auto"
           >
             <Download className="w-3.5 h-3.5" />
             Export {group} CSV
@@ -527,31 +533,28 @@ export function ReportsView({
         )}
       </div>
 
-      {/* Controls: Report Group + Date Presets */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
-          {groups.map((g) => (
-            <button
-              key={g}
-              onClick={() => setGroup(g)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                group === g ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {g}
-            </button>
-          ))}
-        </div>
+      {/* Scroll-Aware Sticky Controls: Report Group + Date Presets */}
+      <div
+        className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl ${
+          isScrolled ? 'py-2 px-3.5 liquid-glass-elevated' : 'p-3 liquid-glass'
+        }`}
+      >
+        <SlidingTabs
+          options={groups.map((g) => ({ id: g, label: g }))}
+          value={group}
+          onChange={setGroup}
+          ariaLabel="Report category tabs"
+        />
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {(['Daily', 'Weekly', 'Monthly', 'Yearly', 'All'] as const).map((p) => (
             <button
               key={p}
               onClick={() => applyPreset(p)}
-              className={`px-2.5 py-1.5 rounded-lg border transition-colors ${
+              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border transition-all active:scale-[0.97] ${
                 rangePreset === p
                   ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                  : 'bg-white border-slate-200 text-slate-600'
+                  : 'bg-white/85 dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200'
               }`}
             >
               {p}
@@ -565,7 +568,7 @@ export function ReportsView({
               setRangePreset('Custom');
               setFromDate(e.target.value);
             }}
-            className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-mono"
+            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
           />
           <span className="text-slate-400">to</span>
           <input
@@ -576,7 +579,7 @@ export function ReportsView({
               setRangePreset('Custom');
               setToDate(e.target.value);
             }}
-            className="px-2 py-1 rounded-lg bg-white border border-slate-200 font-mono"
+            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
           />
         </div>
       </div>
@@ -584,16 +587,16 @@ export function ReportsView({
       {/* Cross-Module Money Management Navigation Bar */}
       {onNavigate && (
         <div className="liquid-glass rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <Wallet className="w-4 h-4 text-[#0071E3]" />
-            <span className="font-medium text-slate-800">Money Management Hub:</span>
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <Wallet className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
+            <span className="font-medium text-slate-800 dark:text-slate-100">Money Management Hub:</span>
             <span>Synced live with Accounting, Charts &amp; Opening Balances</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'statements' })}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3]"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Accounting Ledger
@@ -601,7 +604,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-50 border border-blue-200 text-[#0071E3] hover:bg-blue-100"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200 dark:border-sky-400/30 text-[#0071E3] dark:text-[#38BDF8] hover:bg-blue-100 dark:hover:bg-sky-500/25"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -609,7 +612,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('analytics')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3]"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               Analytics Charts
@@ -617,7 +620,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('opening-balance')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-white border border-slate-200 text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3]"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
             >
               <Scale className="w-3.5 h-3.5" />
               Opening Balance
@@ -631,34 +634,34 @@ export function ReportsView({
           {/* Period Accrual P&L KPI Strip (Discounts Excluded from Net Revenue) */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 tabular-nums">
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] text-slate-500">Gross Billed ({rangeLabel})</p>
-              <p className="text-base font-mono font-semibold text-slate-900 mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Gross Billed ({rangeLabel})</p>
+              <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1">
                 {formatMoney(periodPnl.grossBilled, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] text-amber-700">Discounts Allowed</p>
-              <p className="text-base font-mono font-semibold text-amber-700 mt-1">
+              <p className="text-[11px] text-amber-700 dark:text-amber-400">Discounts Allowed</p>
+              <p className="text-base font-mono font-semibold text-amber-700 dark:text-amber-400 mt-1">
                 -{formatMoney(periodPnl.totalDiscountsAllowed, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] text-[#0071E3]">Net Operating Revenue</p>
-              <p className="text-base font-mono font-semibold text-[#0071E3] mt-1">
+              <p className="text-[11px] text-[#0071E3] dark:text-[#38BDF8]">Net Operating Revenue</p>
+              <p className="text-base font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-1">
                 {formatMoney(periodPnl.totalRevenue, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] text-slate-500">Operating Expenses</p>
-              <p className="text-base font-mono font-semibold text-slate-900 mt-1">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Operating Expenses</p>
+              <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1">
                 {formatMoney(periodPnl.totalExpense, sym)}
               </p>
             </div>
             <div className="liquid-glass rounded-2xl p-4">
-              <p className="text-[11px] text-slate-500">Net Operating Profit</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Net Operating Profit</p>
               <p
                 className={`text-base font-mono font-semibold mt-1 ${
-                  periodPnl.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'
+                  periodPnl.netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                 }`}
               >
                 {formatMoney(periodPnl.netProfit, sym)}
@@ -667,13 +670,13 @@ export function ReportsView({
           </div>
 
           {/* Money Sources & Payment Channels Ledger Summary */}
-          <div className="liquid-glass rounded-2xl p-6 space-y-4">
+          <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Money Sources &amp; Payment Channels (Cash, Bank, E-Wallets)
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Period inflows &amp; outflows ({rangeLabel}) across all Cash, Bank, Wallet &amp; custom accounts
                 </p>
               </div>
@@ -681,7 +684,7 @@ export function ReportsView({
                 <button
                   type="button"
                   onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-                  className="text-xs font-medium text-[#0071E3] hover:underline"
+                  className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline min-h-[38px] inline-flex items-center"
                 >
                   Adjust / Transfer Money →
                 </button>
@@ -689,61 +692,61 @@ export function ReportsView({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse erp-table">
+              <table className="w-full text-left text-xs border-collapse erp-table whitespace-nowrap">
                 <thead>
-                  <tr className="border-b border-slate-200/80 text-slate-500">
-                    <th className="py-2">Code</th>
-                    <th className="py-2">Money Source</th>
-                    <th className="py-2">Channel</th>
-                    <th className="py-2 text-right">Period Inflow (+)</th>
-                    <th className="py-2 text-right">Period Outflow (-)</th>
-                    <th className="py-2 text-right">Period Net</th>
-                    <th className="py-2 text-right">Current Balance</th>
+                  <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                    <th className="py-2 pr-3">Code</th>
+                    <th className="py-2 pr-3">Money Source</th>
+                    <th className="py-2 pr-3">Channel</th>
+                    <th className="py-2 px-3 text-right">Period Inflow (+)</th>
+                    <th className="py-2 px-3 text-right">Period Outflow (-)</th>
+                    <th className="py-2 px-3 text-right">Period Net</th>
+                    <th className="py-2 pl-3 text-right">Current Balance</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                   {moneySourceReport.map((m) => (
                     <tr key={m.code}>
-                      <td className="py-2.5 font-mono text-slate-500">{m.code}</td>
-                      <td className="py-2.5 font-medium text-slate-900">{m.name}</td>
-                      <td className="py-2.5">
-                        <span className="px-2 py-0.5 text-[10px] rounded bg-blue-50 text-[#0071E3] font-medium">
+                      <td className="py-2.5 pr-3 font-mono text-slate-500 dark:text-slate-400">{m.code}</td>
+                      <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100">{m.name}</td>
+                      <td className="py-2.5 pr-3">
+                        <span className="px-2 py-0.5 text-[10px] rounded bg-blue-50 dark:bg-[#38BDF8]/15 text-[#0071E3] dark:text-[#38BDF8] font-medium">
                           {m.channel || 'Asset'}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right font-mono text-emerald-700">
+                      <td className="py-2.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                         +{formatMoney(m.inflow, sym)}
                       </td>
-                      <td className="py-2.5 text-right font-mono text-red-600">
+                      <td className="py-2.5 px-3 text-right font-mono text-red-600 dark:text-red-400">
                         -{formatMoney(m.outflow, sym)}
                       </td>
                       <td
-                        className={`py-2.5 text-right font-mono font-semibold ${
-                          m.netFlow >= 0 ? 'text-emerald-700' : 'text-red-600'
+                        className={`py-2.5 px-3 text-right font-mono font-semibold ${
+                          m.netFlow >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                         }`}
                       >
                         {m.netFlow >= 0 ? '+' : ''}
                         {formatMoney(m.netFlow, sym)}
                       </td>
-                      <td className="py-2.5 text-right font-mono font-semibold text-slate-900">
+                      <td className="py-2.5 pl-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(m.balance, sym)}
                       </td>
                     </tr>
                   ))}
-                  <tr className="border-t-2 border-slate-300 font-semibold text-slate-900">
-                    <td colSpan={3} className="py-2.5">
+                  <tr className="border-t-2 border-slate-300 dark:border-white/20 font-semibold text-slate-900 dark:text-slate-100">
+                    <td colSpan={3} className="py-2.5 pr-3">
                       Total Across All Money Sources ({moneySourceReport.length})
                     </td>
-                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                       +{formatMoney(moneySourceReport.reduce((s, m) => s + m.inflow, 0), sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-red-600">
+                    <td className="py-2.5 px-3 text-right font-mono text-red-600 dark:text-red-400">
                       -{formatMoney(moneySourceReport.reduce((s, m) => s + m.outflow, 0), sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono">
+                    <td className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(moneySourceReport.reduce((s, m) => s + m.netFlow, 0), sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-[#0071E3]">
+                    <td className="py-2.5 pl-3 text-right font-mono text-[#0071E3] dark:text-[#38BDF8]">
                       {formatMoney(moneySourceReport.reduce((s, m) => s + m.balance, 0), sym)}
                     </td>
                   </tr>
@@ -753,22 +756,22 @@ export function ReportsView({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <h2 className="text-base font-semibold text-slate-900">
+            <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Net Revenue Mix ({rangeLabel})
               </h2>
               <div className="space-y-3">
                 {revenueBreakdown.map((item) => (
                   <div key={item.code} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-slate-700 font-medium">
+                      <span className="text-slate-700 dark:text-slate-200 font-medium">
                         {item.code} · {item.label}
                       </span>
-                      <span className="font-mono tabular-nums font-semibold text-slate-900">
+                      <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(item.value, sym)}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-slate-200/70 overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#0071E3]"
                         style={{ width: `${item.pct}%` }}
@@ -779,24 +782,24 @@ export function ReportsView({
               </div>
             </div>
 
-            <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <h2 className="text-base font-semibold text-slate-900">
+            <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Operating Expense Breakdown ({rangeLabel})
               </h2>
               <div className="space-y-3">
                 {expenseBreakdown.map((item) => (
                   <div key={item.code} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="text-slate-700 font-medium">
+                      <span className="text-slate-700 dark:text-slate-200 font-medium">
                         {item.code} · {item.label}
                       </span>
-                      <span className="font-mono tabular-nums font-semibold text-slate-900">
+                      <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(item.value, sym)}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-slate-200/70 overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-slate-700"
+                        className="h-full rounded-full bg-slate-700 dark:bg-slate-400"
                         style={{ width: `${item.pct}%` }}
                       />
                     </div>
@@ -807,40 +810,40 @@ export function ReportsView({
           </div>
 
           {/* Sudden Money Adjustments in Selected Range */}
-          <div className="liquid-glass rounded-2xl p-6 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900">
+          <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Sudden Money Additions &amp; Deductions ({suddenAdjustmentsInRange.length})
               </h2>
               {onNavigate && (
                 <button
                   type="button"
                   onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-                  className="text-xs font-medium text-[#0071E3] hover:underline"
+                  className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline min-h-[38px] inline-flex items-center"
                 >
                   Post New Sudden Adjustment →
                 </button>
               )}
             </div>
             {suddenAdjustmentsInRange.length === 0 ? (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 No sudden money adjustments recorded in this date range.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200/60 text-xs">
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {suddenAdjustmentsInRange.map((j) => {
                   const amt = j.lines.reduce((s, l) => s + l.debit, 0);
                   return (
-                    <div key={j.id} className="py-2 flex items-center justify-between gap-4">
+                    <div key={j.id} className="py-2.5 flex items-center justify-between gap-4">
                       <div>
-                        <span className="font-mono font-semibold text-slate-900 mr-2">{j.id}</span>
-                        <span className="text-slate-700">{j.description}</span>
+                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 mr-2">{j.id}</span>
+                        <span className="text-slate-700 dark:text-slate-300">{j.description}</span>
                       </div>
                       <div className="flex items-center gap-3 font-mono tabular-nums shrink-0">
-                        <span className="text-slate-500">
+                        <span className="text-slate-500 dark:text-slate-400">
                           {new Date(j.date).toLocaleDateString()}
                         </span>
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(amt, sym)}
                         </span>
                       </div>
@@ -854,45 +857,45 @@ export function ReportsView({
       )}
 
       {group === 'Customer' && (
-        <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
+        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Customer Statement &amp; Dues ({rangeLabel})
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 text-slate-500">
-                  <th className="py-2">Customer</th>
-                  <th className="py-2">Orders in Range</th>
-                  <th className="py-2 text-right">Gross (Range)</th>
-                  <th className="py-2 text-right">Discounts</th>
-                  <th className="py-2 text-right">Net Billed (Range)</th>
-                  <th className="py-2 text-right">Paid (Range)</th>
-                  <th className="py-2 text-right">Current Due</th>
-                  <th className="py-2 text-right">Advance Held</th>
+                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                  <th className="py-2 pr-3">Customer</th>
+                  <th className="py-2 px-3">Orders in Range</th>
+                  <th className="py-2 px-3 text-right">Gross (Range)</th>
+                  <th className="py-2 px-3 text-right">Discounts</th>
+                  <th className="py-2 px-3 text-right">Net Billed (Range)</th>
+                  <th className="py-2 px-3 text-right">Paid (Range)</th>
+                  <th className="py-2 px-3 text-right">Current Due</th>
+                  <th className="py-2 pl-3 text-right">Advance Held</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                 {customerReportRows.map((row) => (
                   <tr key={row.customer.id}>
-                    <td className="py-2.5 font-medium text-slate-900">
+                    <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100">
                       {row.customer.id} · {row.customer.name}
                     </td>
-                    <td className="py-2.5 font-mono">{row.ordersCount}</td>
-                    <td className="py-2.5 text-right font-mono">{formatMoney(row.gross, sym)}</td>
-                    <td className="py-2.5 text-right font-mono text-amber-700">
+                    <td className="py-2.5 px-3 font-mono text-slate-700 dark:text-slate-300">{row.ordersCount}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">{formatMoney(row.gross, sym)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                       {row.discounts > 0 ? `-${formatMoney(row.discounts, sym)}` : '—'}
                     </td>
-                    <td className="py-2.5 text-right font-mono font-semibold text-slate-900">
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(row.netBilled, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                       {formatMoney(row.paid, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-amber-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                       {formatMoney(row.customer.outstandingBalance, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-[#0071E3]">
+                    <td className="py-2.5 pl-3 text-right font-mono text-[#0071E3] dark:text-[#38BDF8]">
                       {formatMoney(row.customer.advanceBalance, sym)}
                     </td>
                   </tr>
@@ -904,43 +907,43 @@ export function ReportsView({
       )}
 
       {group === 'Corporate' && (
-        <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
+        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Corporate Movement &amp; Billing Summary ({rangeLabel})
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 text-slate-500">
-                  <th className="py-2">Corporate Client</th>
-                  <th className="py-2">Billing Basis</th>
-                  <th className="py-2 text-right">Received Pcs</th>
-                  <th className="py-2 text-right">Delivered Pcs</th>
-                  <th className="py-2 text-right">Net Pending</th>
-                  <th className="py-2 text-right">Discounts (Range)</th>
-                  <th className="py-2 text-right">Net Billed (Range)</th>
-                  <th className="py-2 text-right">Collected (Range)</th>
-                  <th className="py-2 text-right">Current Due</th>
+                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                  <th className="py-2 pr-3">Corporate Client</th>
+                  <th className="py-2 px-3">Billing Basis</th>
+                  <th className="py-2 px-3 text-right">Received Pcs</th>
+                  <th className="py-2 px-3 text-right">Delivered Pcs</th>
+                  <th className="py-2 px-3 text-right">Net Pending</th>
+                  <th className="py-2 px-3 text-right">Discounts (Range)</th>
+                  <th className="py-2 px-3 text-right">Net Billed (Range)</th>
+                  <th className="py-2 px-3 text-right">Collected (Range)</th>
+                  <th className="py-2 pl-3 text-right">Current Due</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                 {corporateReportRows.map((row) => (
                   <tr key={row.corp.id}>
-                    <td className="py-2.5 font-medium text-slate-900">{row.corp.name}</td>
-                    <td className="py-2.5 text-[#0071E3] font-medium">{row.corp.billingBasis}</td>
-                    <td className="py-2.5 text-right font-mono">{row.recv}</td>
-                    <td className="py-2.5 text-right font-mono">{row.deliv}</td>
-                    <td className="py-2.5 text-right font-mono font-semibold">{row.pending}</td>
-                    <td className="py-2.5 text-right font-mono text-amber-700">
+                    <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100">{row.corp.name}</td>
+                    <td className="py-2.5 px-3 text-[#0071E3] dark:text-[#38BDF8] font-medium">{row.corp.billingBasis}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">{row.recv}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">{row.deliv}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">{row.pending}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                       {row.periodDiscounts > 0 ? `-${formatMoney(row.periodDiscounts, sym)}` : '—'}
                     </td>
-                    <td className="py-2.5 text-right font-mono font-semibold">
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(row.netBilled, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                       {formatMoney(row.collected, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono">
+                    <td className="py-2.5 pl-3 text-right font-mono text-slate-800 dark:text-slate-200">
                       {formatMoney(row.corp.outstandingBalance, sym)}
                     </td>
                   </tr>
@@ -952,43 +955,43 @@ export function ReportsView({
       )}
 
       {group === 'Inventory' && (
-        <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
+        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Chemical Activity ({rangeLabel}) &amp; Current Valuation
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 text-slate-500">
-                  <th className="py-2">Item</th>
-                  <th className="py-2">Category · Batch</th>
-                  <th className="py-2 text-right">Purchased (Range)</th>
-                  <th className="py-2 text-right">Consumed (Range)</th>
-                  <th className="py-2 text-right">Consumption Cost</th>
-                  <th className="py-2 text-right">On Hand</th>
-                  <th className="py-2 text-right">Valuation</th>
+                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                  <th className="py-2 pr-3">Item</th>
+                  <th className="py-2 px-3">Category · Batch</th>
+                  <th className="py-2 px-3 text-right">Purchased (Range)</th>
+                  <th className="py-2 px-3 text-right">Consumed (Range)</th>
+                  <th className="py-2 px-3 text-right">Consumption Cost</th>
+                  <th className="py-2 px-3 text-right">On Hand</th>
+                  <th className="py-2 pl-3 text-right">Valuation</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                 {inventoryReportRows.map(({ chem: c, purchasedQty, consumedQty, consumedCost }) => (
                   <tr key={c.id}>
-                    <td className="py-2.5 font-medium text-slate-900">{c.name}</td>
-                    <td className="py-2.5 font-mono text-slate-500">
+                    <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100">{c.name}</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400">
                       {c.category} · {c.batchNumber}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-emerald-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
                       {purchasedQty} {c.unit}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-amber-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                       {consumedQty} {c.unit}
                     </td>
-                    <td className="py-2.5 text-right font-mono">
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
                       {formatMoney(consumedCost, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono">
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
                       {c.currentQty} {c.unit}
                     </td>
-                    <td className="py-2.5 text-right font-mono font-semibold">
+                    <td className="py-2.5 pl-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(c.currentQty * c.purchaseCost, sym)}
                     </td>
                   </tr>
@@ -1000,41 +1003,41 @@ export function ReportsView({
       )}
 
       {group === 'Operations' && (
-        <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
+        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Orders by Stage &amp; Exception Performance ({filteredOrders.length} in {rangeLabel})
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 text-slate-500">
-                  <th className="py-2">Order</th>
-                  <th className="py-2">Date</th>
-                  <th className="py-2">Customer</th>
-                  <th className="py-2">Stage</th>
-                  <th className="py-2">Exceptions</th>
-                  <th className="py-2 text-right">Gross</th>
-                  <th className="py-2 text-right">Discount</th>
-                  <th className="py-2 text-right">Net Total</th>
+                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                  <th className="py-2 pr-3">Order</th>
+                  <th className="py-2 px-3">Date</th>
+                  <th className="py-2 px-3">Customer</th>
+                  <th className="py-2 px-3">Stage</th>
+                  <th className="py-2 px-3">Exceptions</th>
+                  <th className="py-2 px-3 text-right">Gross</th>
+                  <th className="py-2 px-3 text-right">Discount</th>
+                  <th className="py-2 pl-3 text-right">Net Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                 {filteredOrders.map((o) => {
                   const m = computeOrderMetrics(o);
                   return (
                     <tr key={o.id}>
-                      <td className="py-2.5 font-mono font-semibold text-slate-900">{o.id}</td>
-                      <td className="py-2.5 font-mono text-slate-500">
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-slate-900 dark:text-slate-100">{o.id}</td>
+                      <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400">
                         {new Date(o.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="py-2.5">{o.customerName}</td>
-                      <td className="py-2.5 font-medium text-[#0071E3]">{o.stage}</td>
-                      <td className="py-2.5 text-slate-600">{o.exceptions.length}</td>
-                      <td className="py-2.5 text-right font-mono">{formatMoney(m.gross, sym)}</td>
-                      <td className="py-2.5 text-right font-mono text-amber-700">
+                      <td className="py-2.5 px-3 text-slate-800 dark:text-slate-200">{o.customerName}</td>
+                      <td className="py-2.5 px-3 font-medium text-[#0071E3] dark:text-[#38BDF8]">{o.stage}</td>
+                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{o.exceptions.length}</td>
+                      <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">{formatMoney(m.gross, sym)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                         {m.totalDiscount > 0 ? `-${formatMoney(m.totalDiscount, sym)}` : '—'}
                       </td>
-                      <td className="py-2.5 text-right font-mono font-semibold">
+                      <td className="py-2.5 pl-3 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(m.netSales, sym)}
                       </td>
                     </tr>
@@ -1047,41 +1050,41 @@ export function ReportsView({
       )}
 
       {group === 'Staff' && (
-        <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
+        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Staff Payroll, Fines &amp; Advances ({rangeLabel})
           </h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 text-slate-500">
-                  <th className="py-2">Employee</th>
-                  <th className="py-2">Pay Structure</th>
-                  <th className="py-2 text-right">Base Rate</th>
-                  <th className="py-2 text-right">Period Gross</th>
-                  <th className="py-2 text-right">Period Net Paid</th>
-                  <th className="py-2 text-right">Fines (Range)</th>
-                  <th className="py-2 text-right">Advance Balance</th>
-                  <th className="py-2 text-right">Salary Due</th>
+                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                  <th className="py-2 pr-3">Employee</th>
+                  <th className="py-2 px-3">Pay Structure</th>
+                  <th className="py-2 px-3 text-right">Base Rate</th>
+                  <th className="py-2 px-3 text-right">Period Gross</th>
+                  <th className="py-2 px-3 text-right">Period Net Paid</th>
+                  <th className="py-2 px-3 text-right">Fines (Range)</th>
+                  <th className="py-2 px-3 text-right">Advance Balance</th>
+                  <th className="py-2 pl-3 text-right">Salary Due</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/60 tabular-nums">
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                 {staffReportRows.map(({ employee: e, periodGross, periodNetPaid, periodFines }) => (
                   <tr key={e.id}>
-                    <td className="py-2.5 font-medium text-slate-900">{e.name}</td>
-                    <td className="py-2.5 text-slate-600">{e.payType}</td>
-                    <td className="py-2.5 text-right font-mono">{formatMoney(e.baseRate, sym)}</td>
-                    <td className="py-2.5 text-right font-mono">{formatMoney(periodGross, sym)}</td>
-                    <td className="py-2.5 text-right font-mono text-emerald-700 font-semibold">
+                    <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100">{e.name}</td>
+                    <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{e.payType}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">{formatMoney(e.baseRate, sym)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">{formatMoney(periodGross, sym)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
                       {formatMoney(periodNetPaid, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-rose-600">
+                    <td className="py-2.5 px-3 text-right font-mono text-rose-600 dark:text-rose-400">
                       {periodFines > 0 ? formatMoney(periodFines, sym) : '—'}
                     </td>
-                    <td className="py-2.5 text-right font-mono text-amber-700">
+                    <td className="py-2.5 px-3 text-right font-mono text-amber-700 dark:text-amber-400">
                       {formatMoney(e.advanceBalance, sym)}
                     </td>
-                    <td className="py-2.5 text-right font-mono">{formatMoney(e.salaryDue, sym)}</td>
+                    <td className="py-2.5 pl-3 text-right font-mono text-slate-800 dark:text-slate-200">{formatMoney(e.salaryDue, sym)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1091,17 +1094,17 @@ export function ReportsView({
       )}
 
       {group === 'Audit' && canAccessBlackBox && (
-        <div className="liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 mb-4">
+        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Audit Exception Summary ({filteredAudit.length} events in {rangeLabel})
           </h2>
-          <div className="divide-y divide-slate-200/60 text-xs">
+          <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
             {filteredAudit.map((ev) => (
               <div key={ev.id} className="py-2.5 flex justify-between gap-4">
-                <span>
-                  <strong className="font-mono">{ev.id}</strong> · {ev.action} — {ev.summary}
+                <span className="text-slate-700 dark:text-slate-300">
+                  <strong className="font-mono text-slate-900 dark:text-slate-100">{ev.id}</strong> · {ev.action} — {ev.summary}
                 </span>
-                <span className="font-mono text-slate-500 whitespace-nowrap">
+                <span className="font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   {new Date(ev.timestamp).toLocaleDateString()}
                 </span>
               </div>

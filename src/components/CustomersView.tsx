@@ -208,17 +208,17 @@ export function CustomersView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Retail Customer Management
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Profiles, configurable color categories, customer-specific prices, and due/advance balances
           </p>
         </div>
 
         <button
           onClick={() => setShowNewForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors self-start sm:self-auto whitespace-nowrap"
+          className="btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-medium rounded-xl self-start sm:self-auto whitespace-nowrap active:scale-[0.97]"
         >
           <UserPlus className="w-3.5 h-3.5" />
           {showNewForm ? 'Close Form' : 'New Customer'}
@@ -231,7 +231,7 @@ export function CustomersView({
           className="liquid-glass rounded-2xl p-6 grid grid-cols-1 md:grid-cols-3 gap-4"
         >
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Customer ID (Auto-filled, editable)
             </label>
             <input
@@ -243,17 +243,17 @@ export function CustomersView({
                 setIdError('');
               }}
               placeholder="CUS-0001"
-              className={`w-full px-3 py-2 text-xs font-mono rounded-xl bg-white border focus:outline-none ${
+              className={`w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border focus:outline-none ${
                 !idCheck.valid || idError
-                  ? 'border-red-400 focus:border-red-500'
-                  : 'border-slate-200 focus:border-[#0071E3]'
+                  ? 'border-red-400 dark:border-red-400/70 focus:border-red-500'
+                  : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
               }`}
             />
             {(!idCheck.valid || idError) && (
-              <p className="text-[11px] text-red-600 mt-1">{idError || idCheck.error}</p>
+              <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">{idError || idCheck.error}</p>
             )}
             {idCheck.valid && idCheck.matchedHigherNumber && (
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#0071E3] mt-1 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#0071E3] dark:text-[#38BDF8] mt-1 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={continueNumbering}
@@ -264,31 +264,31 @@ export function CustomersView({
             )}
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Customer Name</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Customer Name</label>
             <input
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Full name"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Primary Phone</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Primary Phone</label>
             <input
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+880 17XX-XXXXXX"
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Category</label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             >
               {state.categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -298,34 +298,34 @@ export function CustomersView({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Alt Phone (Optional)</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Alt Phone (Optional)</label>
             <input
               value={altPhone}
               onChange={(e) => setAltPhone(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Address</label>
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div className="flex items-end gap-2">
             <div className="flex-1">
-              <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Notes</label>
               <input
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Garment preferences..."
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] whitespace-nowrap"
+              className="btn-primary px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-xl whitespace-nowrap active:scale-[0.97]"
             >
               Save Profile
             </button>
@@ -336,23 +336,23 @@ export function CustomersView({
       {/* Search & Category Filter */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by Customer ID, name, or phone..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-white/85 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+            className="w-full pl-9 pr-4 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl">
           <button
             onClick={() => setSelectedCategoryFilter('ALL')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
               selectedCategoryFilter === 'ALL'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             All
@@ -361,10 +361,10 @@ export function CustomersView({
             <button
               key={cat.id}
               onClick={() => setSelectedCategoryFilter(cat.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
                 selectedCategoryFilter === cat.id
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {cat.name}
@@ -376,9 +376,9 @@ export function CustomersView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Customer Directory */}
         <div className="lg:col-span-5 liquid-glass rounded-2xl overflow-hidden">
-          <div className="divide-y divide-slate-200/60">
+          <div className="divide-y divide-slate-200/60 dark:divide-white/10">
             {filteredCustomers.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                 No matching retail customers found.
               </div>
             ) : (
@@ -390,28 +390,28 @@ export function CustomersView({
                     key={c.id}
                     onClick={() => setSelectedCustomerId(c.id)}
                     className={`w-full text-left p-4 transition-colors ${
-                      isSelected ? 'bg-white/95' : 'hover:bg-white/60'
+                      isSelected ? 'bg-white/90 dark:bg-white/12' : 'hover:bg-white/60 dark:hover:bg-white/6'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-slate-500">{c.id}</span>
+                      <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">{c.id}</span>
                       <span className="text-xs font-semibold" style={{ color: cat?.color || '#475569' }}>
                         {cat?.name || 'Standard'}
                       </span>
                     </div>
-                    <p className="text-sm font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
-                      <span className={c.active === false ? 'line-through text-slate-400' : ''}>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
+                      <span className={c.active === false ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
                         {c.name}
                       </span>
                       {c.active === false && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
                           Inactive
                         </span>
                       )}
                     </p>
-                    <div className="flex items-center justify-between text-xs text-slate-500 mt-1 tabular-nums">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
                       <span>{c.phone}</span>
-                      <span className={c.outstandingBalance > 0 ? 'text-amber-700 font-medium' : ''}>
+                      <span className={c.outstandingBalance > 0 ? 'text-amber-700 dark:text-amber-400 font-medium' : ''}>
                         Due {formatMoney(c.outstandingBalance, sym)}
                       </span>
                     </div>
@@ -422,7 +422,7 @@ export function CustomersView({
           </div>
 
           {/* Quick Category Creator + Removable Categories */}
-          <div className="p-4 border-t border-slate-200/70 bg-white/40 space-y-3">
+          <div className="p-4 border-t border-slate-200/70 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] space-y-3">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -440,7 +440,7 @@ export function CustomersView({
                 type="color"
                 value={newCatColor}
                 onChange={(e) => setNewCatColor(e.target.value)}
-                className="w-7 h-7 rounded border-0 bg-transparent cursor-pointer"
+                className="w-8 h-8 rounded border-0 bg-transparent cursor-pointer shrink-0"
                 title="Category label color"
               />
               <input
@@ -448,11 +448,11 @@ export function CustomersView({
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder="New category name..."
-                className="flex-1 px-2.5 py-1.5 text-xs rounded-lg bg-white border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                className="flex-1 min-w-0 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap transition-colors"
               >
                 Add Category
               </button>
@@ -465,13 +465,13 @@ export function CustomersView({
                   return (
                     <div
                       key={cat.id}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/80 border border-slate-200 text-[11px]"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-[11px]"
                     >
                       <span
                         className="w-2 h-2 rounded-full"
                         style={{ backgroundColor: cat.color }}
                       />
-                      <span className="font-medium text-slate-700">{cat.name}</span>
+                      <span className="font-medium text-slate-700 dark:text-slate-200">{cat.name}</span>
                       {cat.id !== 'cat-std' && (
                         <button
                           type="button"
@@ -490,7 +490,7 @@ export function CustomersView({
                               onConfirmDelete: () => onDeleteCategory(cat.id),
                             })
                           }
-                          className="text-slate-400 hover:text-red-600"
+                          className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
                           title={`Delete category ${cat.name}`}
                         >
                           <Trash2 className="w-3 h-3" />
@@ -509,10 +509,10 @@ export function CustomersView({
           {activeCustomer ? (
             <>
               <div className="liquid-glass rounded-2xl p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200/70">
+                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-mono font-semibold text-slate-700">{activeCustomer.id}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{activeCustomer.id}</span>
                       {canEditIssuedIds && onRenameCustomerId && !editingIdMode && (
                         <button
                           type="button"
@@ -521,7 +521,7 @@ export function CustomersView({
                             setRenameIdInput(activeCustomer.id);
                             setRenameIdError('');
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] text-[#0071E3] hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                           title="Authorized ID change (logged to Black Box)"
                         >
                           <Pencil className="w-3 h-3" />
@@ -536,7 +536,7 @@ export function CustomersView({
                       <span>Since {new Date(activeCustomer.registeredAt).toLocaleDateString()}</span>
                     </div>
                     {editingIdMode && (
-                      <div className="mt-2 p-2.5 rounded-xl bg-white/90 border border-slate-200 flex flex-wrap items-center gap-2">
+                      <div className="mt-2 p-2.5 rounded-xl bg-white/90 dark:bg-white/8 border border-slate-200 dark:border-white/15 flex flex-wrap items-center gap-2">
                         <input
                           value={renameIdInput}
                           maxLength={30}
@@ -544,7 +544,7 @@ export function CustomersView({
                             setRenameIdInput(e.target.value);
                             setRenameIdError('');
                           }}
-                          className="px-2.5 py-1 text-xs font-mono rounded-lg bg-white border border-slate-200"
+                          className="px-2.5 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -567,24 +567,24 @@ export function CustomersView({
                               setEditingIdMode(false);
                             }
                           }}
-                          className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#0071E3] text-white"
+                          className="btn-primary px-3 py-1.5 text-xs font-semibold rounded-lg"
                         >
                           Save ID
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingIdMode(false)}
-                          className="px-2 py-1 text-xs text-slate-500 hover:text-slate-800"
+                          className="px-2.5 py-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                         >
                           Cancel
                         </button>
                         {renameIdError && (
-                          <span className="text-[11px] text-red-600 w-full">{renameIdError}</span>
+                          <span className="text-[11px] text-red-600 dark:text-red-400 w-full">{renameIdError}</span>
                         )}
                       </div>
                     )}
-                    <h2 className="text-xl font-semibold text-slate-900 mt-1">{activeCustomer.name}</h2>
-                    <p className="text-xs text-slate-600 mt-1">
+                    <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mt-1">{activeCustomer.name}</h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                       {activeCustomer.phone}
                       {activeCustomer.altPhone ? ` / ${activeCustomer.altPhone}` : ''} ·{' '}
                       {activeCustomer.address || 'No address recorded'}
@@ -593,11 +593,11 @@ export function CustomersView({
 
                   <div className="flex items-start gap-3">
                     <div className="text-right tabular-nums">
-                      <p className="text-xs text-slate-500">Outstanding Due</p>
-                      <p className="text-lg font-mono font-semibold text-slate-900">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Outstanding Due</p>
+                      <p className="text-lg font-mono font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(activeCustomer.outstandingBalance, sym)}
                       </p>
-                      <p className="text-xs text-[#0071E3] font-mono mt-0.5">
+                      <p className="text-xs text-[#0071E3] dark:text-[#38BDF8] font-mono mt-0.5">
                         Advance Held: {formatMoney(activeCustomer.advanceBalance, sym)}
                       </p>
                     </div>
@@ -618,7 +618,7 @@ export function CustomersView({
                           setEAdjReason('Owner customer balance adjustment');
                           setCustModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100"
+                        className="inline-flex items-center gap-1 px-3 py-2 min-h-[38px] text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/35 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 transition-colors"
                         title="Owner Customize Customer Profile & Balances"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -658,7 +658,7 @@ export function CustomersView({
                                 : undefined,
                           });
                         }}
-                        className="p-2 rounded-xl border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                        className="p-2.5 min-h-[38px] rounded-xl border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20 transition-colors"
                         title="Delete or Deactivate customer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -694,13 +694,13 @@ export function CustomersView({
                   className="mt-4 flex flex-wrap items-end gap-3"
                 >
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Transaction Type</label>
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Transaction Type</label>
                     <select
                       value={payMode}
                       onChange={(e) =>
                         setPayMode(e.target.value as 'Due Collection' | 'Customer Advance')
                       }
-                      className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                      className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     >
                       <option value="Due Collection">Collect Outstanding Due</option>
                       <option value="Customer Advance">Receive Advance Deposit</option>
@@ -718,7 +718,7 @@ export function CustomersView({
                   </div>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-slate-900 text-white hover:bg-slate-800 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-medium rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 whitespace-nowrap transition-colors active:scale-[0.97]"
                   >
                     <Wallet className="w-3.5 h-3.5" />
                     Post to Ledger
@@ -729,72 +729,74 @@ export function CustomersView({
               {/* Customer-Specific Retail Prices */}
               <div className="liquid-glass rounded-2xl p-6 space-y-4">
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     Customer-Specific Retail Prices
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Overrides default retail rates automatically when creating orders for {activeCustomer.name}
                   </p>
                 </div>
 
                 {customerCustomPrices.length === 0 ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     No custom price overrides saved yet. Default retail matrix prices apply.
                   </p>
                 ) : (
-                  <table className="w-full text-left text-xs border-collapse erp-table">
-                    <thead>
-                      <tr className="border-b border-slate-200/70">
-                        <th className="py-2 px-2">Product</th>
-                        <th className="py-2 px-2">Service</th>
-                        <th className="py-2 px-2 text-right">Default</th>
-                        <th className="py-2 px-2 text-right">Customer Rate</th>
-                        {onRequestDelete && onDeleteCustomerCustomPrice && (
-                          <th className="py-2 px-2 text-right">Action</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/60">
-                      {customerCustomPrices.map((cp) => {
-                        const prod = state.products.find((p) => p.id === cp.productId);
-                        const srv = state.services.find((s) => s.id === cp.serviceId);
-                        const def = state.prices.find(
-                          (p) => p.productId === cp.productId && p.serviceId === cp.serviceId
-                        );
-                        return (
-                          <tr key={cp.id}>
-                            <td className="py-2.5 px-2 font-medium text-slate-900">{prod?.name}</td>
-                            <td className="py-2.5 px-2 text-slate-600">{srv?.name}</td>
-                            <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-400">
-                              {def ? formatMoney(def.price, sym) : '—'}
-                            </td>
-                            <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-[#0071E3]">
-                              {formatMoney(cp.price, sym)}
-                            </td>
-                            {onRequestDelete && onDeleteCustomerCustomPrice && (
-                              <td className="py-2.5 px-2 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onRequestDelete({
-                                      itemType: 'Custom Customer Price',
-                                      itemNameOrId: `${prod?.name || 'Item'} · ${srv?.name || 'Service'} (${formatMoney(cp.price, sym)})`,
-                                      bodyText: `Remove the custom rate override for "${prod?.name || 'Item'} · ${srv?.name || 'Service'}" on ${activeCustomer.name}? Future orders will use the default retail price.`,
-                                      onConfirmDelete: () => onDeleteCustomerCustomPrice(cp.id),
-                                    })
-                                  }
-                                  className="p-1 text-slate-400 hover:text-red-600"
-                                  title="Delete custom price override"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse erp-table">
+                      <thead>
+                        <tr className="border-b border-slate-200/70 dark:border-white/10 whitespace-nowrap">
+                          <th className="py-2 px-2">Product</th>
+                          <th className="py-2 px-2">Service</th>
+                          <th className="py-2 px-2 text-right">Default</th>
+                          <th className="py-2 px-2 text-right">Customer Rate</th>
+                          {onRequestDelete && onDeleteCustomerCustomPrice && (
+                            <th className="py-2 px-2 text-right">Action</th>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                        {customerCustomPrices.map((cp) => {
+                          const prod = state.products.find((p) => p.id === cp.productId);
+                          const srv = state.services.find((s) => s.id === cp.serviceId);
+                          const def = state.prices.find(
+                            (p) => p.productId === cp.productId && p.serviceId === cp.serviceId
+                          );
+                          return (
+                            <tr key={cp.id}>
+                              <td className="py-2.5 px-2 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{prod?.name}</td>
+                              <td className="py-2.5 px-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">{srv?.name}</td>
+                              <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                                {def ? formatMoney(def.price, sym) : '—'}
                               </td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                              <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-[#0071E3] dark:text-[#38BDF8] whitespace-nowrap">
+                                {formatMoney(cp.price, sym)}
+                              </td>
+                              {onRequestDelete && onDeleteCustomerCustomPrice && (
+                                <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onRequestDelete({
+                                        itemType: 'Custom Customer Price',
+                                        itemNameOrId: `${prod?.name || 'Item'} · ${srv?.name || 'Service'} (${formatMoney(cp.price, sym)})`,
+                                        bodyText: `Remove the custom rate override for "${prod?.name || 'Item'} · ${srv?.name || 'Service'}" on ${activeCustomer.name}? Future orders will use the default retail price.`,
+                                        onConfirmDelete: () => onDeleteCustomerCustomPrice(cp.id),
+                                      })
+                                    }
+                                    className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors"
+                                    title="Delete custom price override"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 <form
@@ -805,12 +807,12 @@ export function CustomersView({
                     onUpsertCustomPrice(activeCustomer.id, cpProdId, cpSrvId, p);
                     setCpPrice('');
                   }}
-                  className="pt-3 border-t border-slate-200/70 flex flex-wrap items-end gap-2.5"
+                  className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex flex-wrap items-end gap-2.5"
                 >
                   <select
                     value={cpProdId}
                     onChange={(e) => setCpProdId(e.target.value)}
-                    className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     {state.products.filter((p) => p.active).length === 0 && (
                       <option value="">No products yet</option>
@@ -826,7 +828,7 @@ export function CustomersView({
                   <select
                     value={cpSrvId}
                     onChange={(e) => setCpSrvId(e.target.value)}
-                    className="px-3 py-2 text-xs rounded-xl bg-white border border-slate-200"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     {state.services.filter((s) => s.active).length === 0 && (
                       <option value="">No services yet</option>
@@ -846,11 +848,11 @@ export function CustomersView({
                     value={cpPrice}
                     onChange={(e) => setCpPrice(e.target.value)}
                     placeholder={`Custom (${sym})`}
-                    className="w-28 px-3 py-2 text-xs font-mono rounded-xl bg-white border border-slate-200"
+                    className="w-28 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                    className="btn-primary inline-flex items-center gap-1 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl active:scale-[0.97]"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Save Rate
@@ -860,26 +862,26 @@ export function CustomersView({
 
               {/* Customer Order History */}
               <div className="liquid-glass rounded-2xl p-6">
-                <h3 className="text-base font-semibold text-slate-900 pb-3 border-b border-slate-200/70">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 pb-3 border-b border-slate-200/70 dark:border-white/10">
                   Order &amp; Service History ({customerOrders.length})
                 </h3>
                 {customerOrders.length === 0 ? (
-                  <p className="text-xs text-slate-500 mt-3">No retail orders recorded for this customer yet.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">No retail orders recorded for this customer yet.</p>
                 ) : (
-                  <div className="divide-y divide-slate-200/60 mt-2">
+                  <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
                     {customerOrders.map((o) => (
-                      <div key={o.id} className="py-3 flex items-center justify-between text-xs">
-                        <div>
-                          <p className="font-mono font-semibold text-slate-900">
-                            {o.id} · <span className="font-sans text-[#0071E3]">{o.stage}</span>
+                      <div key={o.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                            {o.id} · <span className="font-sans text-[#0071E3] dark:text-[#38BDF8]">{o.stage}</span>
                           </p>
-                          <p className="text-slate-500 mt-0.5">
+                          <p className="text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                             {o.lines.map((l) => `${l.quantityOrdered}x ${l.productName} (${l.serviceName})`).join(', ')}
                           </p>
                         </div>
-                        <div className="text-right font-mono tabular-nums">
-                          <p className="font-semibold text-slate-900">{formatMoney(o.totalAmount, sym)}</p>
-                          <p className="text-slate-500">Paid {formatMoney(o.paidAmount, sym)}</p>
+                        <div className="text-right font-mono tabular-nums shrink-0">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">{formatMoney(o.totalAmount, sym)}</p>
+                          <p className="text-slate-500 dark:text-slate-400">Paid {formatMoney(o.paidAmount, sym)}</p>
                         </div>
                       </div>
                     ))}
@@ -888,7 +890,7 @@ export function CustomersView({
               </div>
             </>
           ) : (
-            <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               Select a customer to view profile details and custom pricing.
             </div>
           )}
@@ -898,7 +900,7 @@ export function CustomersView({
       {/* Owner Customize Customer & Balance Modal */}
       {isOwner && custModalOpen && activeCustomer && onOwnerUpdateCustomer && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setCustModalOpen(false)}
         >
           <form
@@ -920,21 +922,22 @@ export function CustomersView({
               });
               setCustModalOpen(false);
             }}
-            className="w-full max-w-xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 text-xs"
+            className="w-full max-w-xl liquid-glass-elevated rounded-2xl p-6 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
               <div>
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Customer · {activeCustomer.id}
                 </h3>
-                <p className="text-slate-500">
+                <p className="text-slate-500 dark:text-slate-400">
                   Edit profile or adjust Outstanding Due &amp; Advance Held anytime (Owner)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCustModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -942,37 +945,37 @@ export function CustomersView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Name</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Name</label>
                 <input
                   required
                   value={eName}
                   onChange={(e) => setEName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Phone</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Phone</label>
                 <input
                   required
                   value={ePhone}
                   onChange={(e) => setEPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Alt Phone</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Alt Phone</label>
                 <input
                   value={eAltPhone}
                   onChange={(e) => setEAltPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block font-medium text-slate-600 mb-1">Category</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Category</label>
                 <select
                   value={eCatId}
                   onChange={(e) => setECatId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 >
                   {state.categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
@@ -982,30 +985,30 @@ export function CustomersView({
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-medium text-slate-600 mb-1">Address</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Address</label>
                 <input
                   value={eAddress}
                   onChange={(e) => setEAddress(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block font-medium text-slate-600 mb-1">Notes</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Notes</label>
                 <input
                   value={eNotes}
                   onChange={(e) => setENotes(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-3">
-              <p className="font-semibold text-amber-900">
+            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 space-y-3">
+              <p className="font-semibold text-amber-900 dark:text-amber-200">
                 Adjust Balances (Posts balanced ledger adjustment automatically)
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Outstanding Due ({sym})
                   </label>
                   <input
@@ -1014,11 +1017,11 @@ export function CustomersView({
                     step="0.01"
                     value={eOutBal}
                     onChange={(e) => setEOutBal(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Advance Held ({sym})
                   </label>
                   <input
@@ -1027,30 +1030,30 @@ export function CustomersView({
                     step="0.01"
                     value={eAdvBal}
                     onChange={(e) => setEAdvBal(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Adjustment Date
                   </label>
                   <input
                     type="date"
                     value={eAdjDate}
                     onChange={(e) => setEAdjDate(e.target.value)}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Offset Account
                   </label>
                   <select
                     value={eAdjOffset}
                     onChange={(e) => setEAdjOffset(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200"
+                    className="w-full px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   >
                     {state.accounts
                       .filter((a) => a.code !== '1100' && a.code !== '2100')
@@ -1062,27 +1065,27 @@ export function CustomersView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Reason</label>
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Reason</label>
                   <input
                     value={eAdjReason}
                     onChange={(e) => setEAdjReason(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200"
+                    className="w-full px-3 py-1.5 min-h-[36px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
               <button
                 type="button"
                 onClick={() => setCustModalOpen(false)}
-                className="px-4 py-2 font-medium rounded-xl border border-slate-200 text-slate-600"
+                className="btn-secondary px-4 py-2 min-h-[38px] font-medium rounded-xl"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED]"
+                className="btn-primary px-5 py-2 min-h-[44px] sm:min-h-[38px] font-semibold rounded-xl active:scale-[0.97]"
               >
                 Save Customer Changes
               </button>

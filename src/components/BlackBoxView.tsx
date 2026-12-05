@@ -56,22 +56,22 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Black Box: Tamper-Evident Activity History
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Append-only audit trail recording every order, price edit, stock change, accounting posting, and document print
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-4 h-4" />
             Append-Only Chain Verified ({state.blackBox.length} events)
           </span>
           <button
             onClick={exportCsv}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl bg-white border border-slate-200 text-slate-700 hover:border-[#0071E3] hover:text-[#0071E3]"
+            className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] text-xs font-medium rounded-xl"
           >
             <Download className="w-3.5 h-3.5" />
             Export CSV
@@ -81,25 +81,25 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Event ID, user, record ID, or summary..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl bg-white/85 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+            className="w-full min-h-[40px] pl-9 pr-4 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl">
           {modules.map((mod) => (
             <button
               key={mod}
               onClick={() => setModuleFilter(mod)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                 moduleFilter === mod
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {mod}
@@ -109,23 +109,23 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
       </div>
 
       <div className="liquid-glass rounded-2xl overflow-hidden">
-        <div className="divide-y divide-slate-200/60">
+        <div className="divide-y divide-slate-200/60 dark:divide-white/10">
           {filtered.map((ev: BlackBoxEvent) => {
             const isExpanded = expandedId === ev.id;
             const hasDiff = ev.beforeValue !== undefined || ev.afterValue !== undefined;
             return (
-              <div key={ev.id} className="p-4 hover:bg-white/50 transition-colors text-xs">
+              <div key={ev.id} className="p-4 hover:bg-white/50 dark:hover:bg-white/5 transition-colors text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-slate-500">
-                    <span className="font-mono font-semibold text-slate-900">{ev.id}</span>
+                  <div className="flex flex-wrap items-center gap-2 text-slate-500 dark:text-slate-400">
+                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{ev.id}</span>
                     <span>·</span>
-                    <span className="font-semibold text-[#0071E3]">{ev.module}</span>
+                    <span className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">{ev.module}</span>
                     <span>·</span>
-                    <span className="font-mono text-slate-700">{ev.action}</span>
+                    <span className="font-mono text-slate-700 dark:text-slate-200">{ev.action}</span>
                     <span>·</span>
-                    <span className="font-mono text-slate-600">Ref: {ev.recordId}</span>
+                    <span className="font-mono text-slate-600 dark:text-slate-300">Ref: {ev.recordId}</span>
                   </div>
-                  <div className="flex items-center gap-3 font-mono text-[11px] text-slate-500 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                     <span>
                       {ev.user} ({ev.role})
                     </span>
@@ -137,11 +137,11 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
                 </div>
 
                 <div className="flex items-center justify-between gap-4 mt-1.5">
-                  <p className="text-sm text-slate-900">{ev.summary}</p>
+                  <p className="text-sm text-slate-900 dark:text-slate-100">{ev.summary}</p>
                   {hasDiff && (
                     <button
                       onClick={() => setExpandedId(isExpanded ? null : ev.id)}
-                      className="text-xs font-medium text-[#0071E3] hover:underline whitespace-nowrap shrink-0"
+                      className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0"
                     >
                       {isExpanded ? 'Hide Before/After' : 'Inspect Before/After'}
                     </button>
@@ -149,16 +149,16 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
                 </div>
 
                 {isExpanded && hasDiff && (
-                  <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-200/60 font-mono text-[11px]">
-                    <div className="p-3 rounded-xl bg-white/80 border border-slate-200/80 overflow-x-auto">
-                      <p className="font-semibold text-slate-500 mb-1">Before Value</p>
-                      <pre className="text-slate-700 whitespace-pre-wrap">
+                  <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-200/60 dark:border-white/10 font-mono text-[11px]">
+                    <div className="p-3 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 overflow-x-auto">
+                      <p className="font-semibold text-slate-500 dark:text-slate-400 mb-1">Before Value</p>
+                      <pre className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
                         {ev.beforeValue !== undefined ? JSON.stringify(ev.beforeValue, null, 2) : '—'}
                       </pre>
                     </div>
-                    <div className="p-3 rounded-xl bg-white/80 border border-slate-200/80 overflow-x-auto">
-                      <p className="font-semibold text-slate-500 mb-1">After Value</p>
-                      <pre className="text-slate-700 whitespace-pre-wrap">
+                    <div className="p-3 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 overflow-x-auto">
+                      <p className="font-semibold text-slate-500 dark:text-slate-400 mb-1">After Value</p>
+                      <pre className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
                         {ev.afterValue !== undefined ? JSON.stringify(ev.afterValue, null, 2) : '—'}
                       </pre>
                     </div>

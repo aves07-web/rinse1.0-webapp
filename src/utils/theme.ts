@@ -42,54 +42,54 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
   if (theme === 'classic-blue') {
     switch (stage) {
       case 'New order':
-        return 'bg-slate-100 text-slate-700 border-slate-300';
+        return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-200 dark:border-white/15';
       case 'Not yet received':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
+        return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30';
       case 'Received':
-        return 'bg-blue-50 text-[#0071E3] border-blue-200';
+        return 'bg-blue-50 text-[#0071E3] border-blue-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30';
       case 'Processing':
-        return 'bg-sky-50 text-sky-800 border-sky-200';
+        return 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30';
       case 'Ready to deliver':
-        return 'bg-cyan-50 text-cyan-800 border-cyan-200';
+        return 'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-400/30';
       case 'Delivered':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30';
     }
   }
   if (theme === 'calm') {
     switch (stage) {
       case 'New order':
-        return 'bg-slate-100/80 text-slate-700 border-slate-200';
+        return 'bg-slate-100/80 text-slate-700 border-slate-200 dark:bg-white/10 dark:text-slate-200 dark:border-white/15';
       case 'Not yet received':
-        return 'bg-amber-50/70 text-amber-800 border-amber-200/80';
+        return 'bg-amber-50/70 text-amber-800 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30';
       case 'Received':
-        return 'bg-blue-50/70 text-blue-800 border-blue-200/80';
+        return 'bg-blue-50/70 text-blue-800 border-blue-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30';
       case 'Processing':
-        return 'bg-purple-50/70 text-purple-800 border-purple-200/80';
+        return 'bg-purple-50/70 text-purple-800 border-purple-200/80 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-400/30';
       case 'Ready to deliver':
-        return 'bg-teal-50/70 text-teal-800 border-teal-200/80';
+        return 'bg-teal-50/70 text-teal-800 border-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-400/30';
       case 'Delivered':
-        return 'bg-emerald-50/70 text-emerald-800 border-emerald-200/80';
+        return 'bg-emerald-50/70 text-emerald-800 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30';
     }
   }
   // 'colorful' default
   switch (stage) {
     case 'New order':
-      return 'bg-slate-100 text-slate-700 border-slate-300';
+      return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-200 dark:border-white/15';
     case 'Not yet received':
-      return 'bg-amber-50 text-amber-800 border-amber-300';
+      return 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30';
     case 'Received':
-      return 'bg-blue-50 text-blue-700 border-blue-300';
+      return 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30';
     case 'Processing':
-      return 'bg-purple-50 text-purple-700 border-purple-300';
+      return 'bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-400/30';
     case 'Ready to deliver':
-      return 'bg-teal-50 text-teal-800 border-teal-300';
+      return 'bg-teal-50 text-teal-800 border-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-400/30';
     case 'Delivered':
-      return 'bg-emerald-50 text-emerald-800 border-emerald-300';
+      return 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30';
   }
 }
 
 export function getOrderStageBadgeStyle(stage: OrderStage, theme: AppearanceTheme = 'colorful'): string {
-  return `inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap ${getOrderStageBadgeClass(
+  return `inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border whitespace-nowrap transition-colors duration-200 ${getOrderStageBadgeClass(
     stage,
     theme
   )}`;

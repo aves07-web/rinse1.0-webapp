@@ -3,6 +3,12 @@ import type { User } from 'firebase/auth';
 import { Cloud, CloudOff, Eye, EyeOff, Lock, Shield, UserCheck } from 'lucide-react';
 import rinseLogo from '../assets/images/rinse_logo_1795028808300.jpg';
 import { UserAccount, UserRole } from '../types/erp';
+import {
+  applyColorScheme,
+  ColorScheme,
+  getInitialColorScheme,
+  ThemeToggleSwitch,
+} from './ThemeToggleSwitch';
 
 interface LoginViewProps {
   companyName: string;
@@ -31,6 +37,7 @@ export function LoginView({
   onGoogleSignIn,
   onGoogleSignOut,
 }: LoginViewProps) {
+  const [scheme, setScheme] = useState<ColorScheme>(() => getInitialColorScheme());
   const [selectedRole, setSelectedRole] = useState<UserRole>('Owner');
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +45,14 @@ export function LoginView({
   const [error, setError] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState('');
+
+  const handleToggleScheme = () => {
+    setScheme((prev) => {
+      const next: ColorScheme = prev === 'dark' ? 'light' : 'dark';
+      applyColorScheme(next);
+      return next;
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,10 +96,14 @@ export function LoginView({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-8">
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-8 relative">
+      <div className="fixed top-4 right-4 z-20">
+        <ThemeToggleSwitch scheme={scheme} onToggle={handleToggleScheme} />
+      </div>
+
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2.5">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 shadow-md border border-slate-200/80 overflow-hidden">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 shadow-md border border-slate-200/80 dark:border-white/20 overflow-hidden">
             <img
               src={rinseLogo}
               alt="Rinse logo"
@@ -93,33 +112,35 @@ export function LoginView({
             />
           </div>
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
               Rinse
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               {companyName && companyName !== 'Rinse' ? `${companyName} · ` : ''}
               {companyTagline}
             </p>
           </div>
         </div>
 
-        <div className="liquid-glass rounded-3xl p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70">
+        <div className="liquid-glass-elevated rounded-3xl p-6 sm:p-8 space-y-6">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 dark:border-white/10">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Workstation Sign In</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Workstation Sign In
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Enter your User ID, password, and assigned role
               </p>
             </div>
-            <Shield className="w-5 h-5 text-[#0071E3]" />
+            <Shield className="w-5 h-5 text-[#0071E3] dark:text-sky-400" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Select Role
               </label>
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-200/70 rounded-xl">
+              <div className="grid grid-cols-2 gap-1.5 p-1 liquid-glass-subtle rounded-2xl">
                 {ROLES.map((role) => (
                   <button
                     key={role}
@@ -128,10 +149,10 @@ export function LoginView({
                       setSelectedRole(role);
                       setError('');
                     }}
-                    className={`px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    className={`min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap active:scale-[0.98] ${
                       selectedRole === role
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs border border-white/70 dark:border-white/20'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {role}
@@ -141,7 +162,10 @@ export function LoginView({
             </div>
 
             <div>
-              <label htmlFor="login-user-id" className="block text-xs font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="login-user-id"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 User ID
               </label>
               <div className="relative">
@@ -154,13 +178,16 @@ export function LoginView({
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
                   placeholder="Enter your User ID"
-                  className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-white/6 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-xs font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
                 Password
               </label>
               <div className="relative">
@@ -173,12 +200,12 @@ export function LoginView({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl bg-white/90 border border-slate-200 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[46px] pl-10 pr-11 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-white/6 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -189,7 +216,7 @@ export function LoginView({
             {error && (
               <div
                 role="alert"
-                className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700"
+                className="p-3 rounded-xl bg-rose-500/12 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-300"
               >
                 {error}
               </div>
@@ -197,18 +224,18 @@ export function LoginView({
 
             <button
               type="submit"
-              className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-colors"
+              className="w-full min-h-[48px] py-2.5 px-4 text-sm font-semibold rounded-2xl btn-primary"
             >
               Sign In as {selectedRole}
             </button>
           </form>
 
           {onGoogleSignIn && (
-            <div className="pt-4 border-t border-slate-200/70 space-y-2.5">
+            <div className="pt-4 border-t border-slate-200/70 dark:border-white/10 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
                   {firebaseUser && firestoreStatus === 'synced' ? (
-                    <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
                     <CloudOff className="w-3.5 h-3.5 text-slate-400" />
                   )}
@@ -218,7 +245,7 @@ export function LoginView({
                   <button
                     type="button"
                     onClick={() => void onGoogleSignOut()}
-                    className="text-[11px] font-medium text-slate-500 hover:text-red-600"
+                    className="text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
                   >
                     Disconnect
                   </button>
@@ -226,15 +253,17 @@ export function LoginView({
               </div>
 
               {!firebaseAuthReady ? (
-                <p className="text-[11px] text-slate-500">Checking cloud session...</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Checking cloud session...
+                </p>
               ) : firebaseUser ? (
                 <div
                   className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
                     firestoreStatus === 'synced'
-                      ? 'bg-emerald-50/80 border-emerald-200 text-emerald-800'
+                      ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
                       : firestoreStatus === 'unauthorized' || firestoreStatus === 'error'
-                        ? 'bg-amber-50 border-amber-200 text-amber-800'
-                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                        ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                        : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   <p className="font-medium truncate">
@@ -252,15 +281,17 @@ export function LoginView({
                   type="button"
                   onClick={() => void handleGoogleConnect()}
                   disabled={googleBusy}
-                  className="w-full py-2 px-3.5 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="w-full min-h-[44px] py-2 px-3.5 text-xs font-semibold rounded-xl btn-secondary inline-flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  <Cloud className="w-3.5 h-3.5 text-[#0071E3]" />
+                  <Cloud className="w-3.5 h-3.5 text-[#0071E3] dark:text-sky-400" />
                   {googleBusy ? 'Connecting Google Sync...' : 'Connect Cloud Sync with Google'}
                 </button>
               )}
 
               {googleError && (
-                <p className="text-[11px] text-red-600 font-medium">{googleError}</p>
+                <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                  {googleError}
+                </p>
               )}
             </div>
           )}
