@@ -507,24 +507,41 @@ export function OrdersView({
     'Delivered',
   ];
 
+  const activeQueueCount = useMemo(
+    () => state.orders.filter((o) => !o.isOpening && o.stage !== 'Delivered').length,
+    [state.orders]
+  );
+  const readyQueueCount = useMemo(
+    () => state.orders.filter((o) => !o.isOpening && o.stage === 'Ready to deliver').length,
+    [state.orders]
+  );
+  const filteredTotalNet = useMemo(
+    () => filteredOrders.reduce((s, o) => s + o.totalAmount, 0),
+    [filteredOrders]
+  );
+  const filteredTotalDue = useMemo(
+    () => filteredOrders.reduce((s, o) => s + Math.max(0, o.totalAmount - o.paidAmount), 0),
+    [filteredOrders]
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Retail Order Management &amp; Tracking
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            Retail Orders &amp; Tracking
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Distinct receipt confirmation, washing stages, partial delivery, rewash exceptions, and invoicing
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            Receipt confirmation, wash stages, partial delivery &amp; invoicing
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {onOpenQrScanner && (
             <button
               type="button"
               onClick={onOpenQrScanner}
-              className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-secondary transition-all active:scale-[0.97] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-xl btn-secondary transition-all active:scale-[0.97] whitespace-nowrap"
             >
               <QrCode className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
               Scan QR
@@ -532,18 +549,48 @@ export function OrdersView({
           )}
           <button
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-all active:scale-[0.97] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-all active:scale-[0.97] whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            {showCreate ? 'Close Intake Form' : 'New Order'}
+            {showCreate ? 'Close Intake' : 'New Order'}
           </button>
+        </div>
+      </div>
+
+      {/* Compact 2x2 Summary KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3 min-w-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">Active Queue</span>
+          <p className="text-base sm:text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5 truncate">
+            {activeQueueCount} <span className="text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400">orders</span>
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3 min-w-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">Ready to Deliver</span>
+          <p className="text-base sm:text-lg font-mono font-semibold text-teal-700 dark:text-teal-300 tabular-nums mt-0.5 truncate">
+            {readyQueueCount} <span className="text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400">ready</span>
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3 min-w-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">Filtered Sales</span>
+          <p className="text-base sm:text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] tabular-nums mt-0.5 truncate">
+            {formatMoney(filteredTotalNet, sym)}
+          </p>
+        </div>
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3 min-w-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">Balance Due</span>
+          <p className={`text-base sm:text-lg font-mono font-semibold tabular-nums mt-0.5 truncate ${
+            filteredTotalDue > 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+          }`}>
+            {formatMoney(filteredTotalDue, sym)}
+          </p>
         </div>
       </div>
 
       {/* New Order Intake Form */}
       {showCreate && (
-        <form onSubmit={handleSubmitOrder} className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
+        <form onSubmit={handleSubmitOrder} className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/12">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">New Retail Order Intake</h2>
             <div className="flex items-center gap-3">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer min-h-[38px]">
@@ -558,7 +605,7 @@ export function OrdersView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Order Number (Auto-filled, editable)
@@ -572,7 +619,7 @@ export function OrdersView({
                   setIdFormError('');
                 }}
                 placeholder="ORD-0001"
-                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border focus:outline-none ${
+                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
                   !orderIdCheck.valid ? 'border-red-400 dark:border-red-400/70' : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3]'
                 }`}
               />
@@ -604,7 +651,7 @@ export function OrdersView({
                   setIdFormError('');
                 }}
                 placeholder="INV-0001"
-                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border focus:outline-none ${
+                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
                   !invoiceIdCheck.valid ? 'border-red-400 dark:border-red-400/70' : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3]'
                 }`}
               />
@@ -690,7 +737,7 @@ export function OrdersView({
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Physical Receipt Status
               </label>
-              <div className="px-3 py-2 min-h-[40px] flex items-center text-xs rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 font-medium">
+              <div className="px-3 py-2 min-h-[40px] flex items-center text-xs rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200 dark:border-white/12 font-medium">
                 {physicallyReceived ? (
                   <span className="text-emerald-700 dark:text-emerald-400">Confirmed: Received at Counter</span>
                 ) : (
@@ -705,7 +752,7 @@ export function OrdersView({
                 type="date"
                 value={orderDate}
                 onChange={(e) => setOrderDate(e.target.value)}
-                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -717,7 +764,7 @@ export function OrdersView({
                 type="date"
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
-                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
@@ -744,7 +791,7 @@ export function OrdersView({
                       );
                       setShowRulesModal(true);
                     }}
-                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap shrink-0"
                   >
                     <SlidersHorizontal className="w-3 h-3" />
                     Bulk Rules ({(state.settings.quantityDiscountRules || []).filter((r) => r.active).length})
@@ -789,7 +836,7 @@ export function OrdersView({
                 className={`p-3 rounded-xl border grid grid-cols-1 md:grid-cols-12 gap-3 items-end transition-colors ${
                   isHighlighted
                     ? 'bg-red-50/90 dark:bg-red-500/15 border-red-500 dark:border-red-400/60 ring-2 ring-red-200 dark:ring-red-500/20'
-                    : 'bg-white/80 dark:bg-white/5 border-slate-200/80 dark:border-white/10'
+                    : 'bg-white/80 dark:bg-[#111621] border-slate-200/80 dark:border-white/12'
                 }`}
               >
                 <div className="md:col-span-3">
@@ -887,7 +934,7 @@ export function OrdersView({
                         return next;
                       });
                     }}
-                    className={`w-full px-2 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border ${
+                    className={`w-full px-2 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
                       isHighlighted && line.quantity <= 0 ? 'border-red-500 text-red-700 dark:text-red-400' : 'border-slate-200 dark:border-white/15'
                     }`}
                   />
@@ -919,7 +966,7 @@ export function OrdersView({
                         return next;
                       });
                     }}
-                    className={`w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border ${
+                    className={`w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
                       isHighlighted ? 'border-red-500 text-red-700 dark:text-red-400 font-semibold' : 'border-slate-200 dark:border-white/15'
                     }`}
                   />
@@ -945,7 +992,7 @@ export function OrdersView({
                         prev.map((item, i) => (i === idx ? { ...item, discount: clamped } : item))
                       );
                     }}
-                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15"
+                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15"
                   />
                 </div>
 
@@ -986,7 +1033,7 @@ export function OrdersView({
                           removeLine();
                         }
                       }}
-                      className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 shrink-0"
+                      className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 shrink-0"
                       title="Delete order line"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -999,7 +1046,7 @@ export function OrdersView({
           </div>
 
           {/* Discounts, Add-to-Order Extra Charge & Payment */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-slate-200/70 dark:border-white/10 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-slate-200/70 dark:border-white/12 items-start">
             <div className="md:col-span-2">
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Order Discount ({sym})
@@ -1009,11 +1056,11 @@ export function OrdersView({
                 min={0}
                 value={orderDiscount}
                 onChange={(e) => setOrderDiscount(Number(e.target.value))}
-                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
             </div>
 
-            <div className="md:col-span-4 p-3 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-2">
+            <div className="md:col-span-4 p-3 rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1028,7 +1075,7 @@ export function OrdersView({
                   disabled={!addAdditionalToOrder}
                   value={additionalChargeLabel}
                   onChange={(e) => setAdditionalChargeLabel(e.target.value)}
-                  className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                  className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
                 />
                 <input
                   type="number"
@@ -1037,12 +1084,12 @@ export function OrdersView({
                   value={additionalCharge}
                   onChange={(e) => setAdditionalCharge(Number(e.target.value))}
                   placeholder={`Amount (${sym})`}
-                  className="px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:opacity-50"
+                  className="px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 disabled:opacity-50"
                 />
               </div>
             </div>
 
-            <div className="md:col-span-6 p-3 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+            <div className="md:col-span-6 p-3 rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
               <SplitPaymentInput
                 accounts={state.accounts}
                 currencySymbol={sym}
@@ -1062,7 +1109,7 @@ export function OrdersView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Order notes or special garment care instructions..."
-              className="flex-1 min-w-[240px] px-3 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              className="flex-1 min-w-[240px] px-3 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
             />
             <div className="flex items-center gap-4">
               <div className="text-right">
@@ -1089,25 +1136,25 @@ export function OrdersView({
 
       {/* Scroll-Aware Sticky Search & Stage Filter */}
       <div
-        className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl ${
-          isScrolled ? 'py-2 px-3.5 liquid-glass-elevated' : 'p-3 liquid-glass'
+        className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 flex flex-col md:flex-row md:items-center justify-between gap-2 rounded-2xl ${
+          isScrolled ? 'py-1.5 px-3 liquid-glass-elevated' : 'p-2.5 liquid-glass'
         }`}
       >
         <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search order ID or customer..."
-            className="w-full pl-9 pr-4 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
+            className="w-full pl-9 pr-3 py-1.5 min-h-[36px] text-xs rounded-xl bg-white/85 dark:bg-[#161B26]/85 border border-slate-200 dark:border-white/14 text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#0071E3]"
           />
         </div>
 
         <SlidingTabs
           options={stages.map((st) => ({
             id: st,
-            label: st === 'ALL' ? 'All Stages' : st,
+            label: st === 'ALL' ? 'All' : st,
           }))}
           value={stageFilter as 'ALL' | OrderStage}
           onChange={(next) => setStageFilter(next)}
@@ -1116,10 +1163,10 @@ export function OrdersView({
       </div>
 
       {/* Order Queue + Detail Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
         <div className="lg:col-span-5 liquid-glass rounded-2xl overflow-hidden divide-y divide-slate-200/60 dark:divide-white/10">
           {filteredOrders.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
               No orders match the current filter.
             </div>
           ) : (
@@ -1130,6 +1177,42 @@ export function OrdersView({
               const lineDiscountSum = o.lines.reduce((s, l) => s + (l.discount || 0), 0);
               const totalDiscountSum = Number((lineDiscountSum + (o.orderDiscount || 0)).toFixed(2));
               const totalRewashQty = o.lines.reduce((s, l) => s + (l.quantityRewash || 0), 0);
+              const remainingPieces = o.lines.reduce(
+                (s, l) => s + Math.max(0, l.quantityReceived - l.quantityDelivered),
+                0
+              );
+
+              const quickAdvance = !o.physicallyReceived || o.stage === 'Not yet received'
+                ? {
+                    label: 'Confirm Recv',
+                    onRun: () =>
+                      onAdvanceStage(o.id, 'Received', 'Physical garment count verified via 1-tap'),
+                  }
+                : o.stage === 'Received'
+                  ? {
+                      label: 'Start Wash',
+                      onRun: () =>
+                        onAdvanceStage(o.id, 'Processing', 'Loaded into wash batch via 1-tap'),
+                    }
+                  : o.stage === 'Processing'
+                    ? {
+                        label: 'Mark Ready',
+                        onRun: () =>
+                          onAdvanceStage(o.id, 'Ready to deliver', 'QC & pressing done via 1-tap'),
+                      }
+                    : o.stage === 'Ready to deliver' && remainingPieces > 0
+                      ? {
+                          label: 'Deliver All',
+                          onRun: () => {
+                            const map: Record<string, number> = {};
+                            o.lines.forEach((ln) => {
+                              const rem = Math.max(0, ln.quantityReceived - ln.quantityDelivered);
+                              if (rem > 0) map[ln.id] = rem;
+                            });
+                            onPartialDeliver(o.id, map);
+                          },
+                        }
+                      : null;
 
               return (
                 <div
@@ -1138,48 +1221,93 @@ export function OrdersView({
                     isExpanded
                       ? 'border-l-[#0071E3] bg-blue-50/45 dark:bg-[#38BDF8]/10'
                       : isSelected
-                      ? 'border-l-[#0071E3]/70 bg-white/95 dark:bg-white/10'
-                      : 'border-l-transparent hover:bg-white/60 dark:hover:bg-white/5'
+                      ? 'border-l-[#0071E3]/70 bg-white/95 dark:bg-[#182032]'
+                      : 'border-l-transparent hover:bg-white/60 dark:hover:bg-[#1a2234]'
                   }`}
                 >
-                  <button
-                    type="button"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => {
                       setSelectedOrderId(o.id);
                       setDeliverQtyMap({});
                       setExcLineId(o.lines[0]?.id || '');
                       setExpandedOrderId((prev) => (prev === o.id ? null : o.id));
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedOrderId(o.id);
+                        setDeliverQtyMap({});
+                        setExcLineId(o.lines[0]?.id || '');
+                        setExpandedOrderId((prev) => (prev === o.id ? null : o.id));
+                      }
+                    }}
                     aria-expanded={isExpanded}
-                    className="w-full text-left p-4"
+                    className="w-full text-left p-2.5 sm:p-3 space-y-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5">
+                    {/* Compact Row 1: Order ID + Customer + Stage */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <ChevronDown
-                          className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
+                          className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-400 shrink-0 transition-transform duration-200 ${
                             isExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
                           }`}
                         />
-                        {o.id}
-                      </span>
-                      <span className={getOrderStageBadgeStyle(o.stage, theme)}>{o.stage}</span>
-                    </div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1">{o.customerName}</p>
-                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                      <span>
-                        {o.deliveryOptionName} · Due{' '}
-                        {new Date(o.expectedDeliveryAt).toLocaleDateString()}
-                      </span>
-                      <span className="font-mono text-slate-800 dark:text-slate-200">
-                        {due > 0 ? `Bal ${formatMoney(due, sym)}` : 'Paid'}
+                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 shrink-0">
+                          {o.id}
+                        </span>
+                        <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
+                          · {o.customerName}
+                        </span>
+                      </div>
+                      <span className={`${getOrderStageBadgeStyle(o.stage, theme)} shrink-0`}>
+                        {o.stage}
                       </span>
                     </div>
-                  </button>
+
+                    {/* Compact Row 2: Total / Due + Date + 1-Tap Stage Advance */}
+                    <div className="flex items-center justify-between gap-2 pl-5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <div className="flex items-center gap-2 min-w-0 truncate">
+                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          {formatMoney(o.totalAmount, sym)}
+                        </span>
+                        <span
+                          className={`font-mono ${
+                            due > 0.01
+                              ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                              : 'text-emerald-700 dark:text-emerald-400'
+                          }`}
+                        >
+                          {due > 0.01 ? `Due ${formatMoney(due, sym)}` : 'Paid'}
+                        </span>
+                        <span className="hidden sm:inline truncate">
+                          · {o.deliveryOptionName}
+                        </span>
+                      </div>
+                      {quickAdvance && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedOrderId(o.id);
+                            quickAdvance.onRun();
+                          }}
+                          className="shrink-0 min-h-[28px] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-[#0071E3]/12 dark:bg-sky-500/20 text-[#0071E3] dark:text-sky-300 border border-[#0071E3]/30 dark:border-sky-400/35 hover:bg-[#0071E3] hover:text-white dark:hover:bg-sky-500 dark:hover:text-white transition-colors whitespace-nowrap"
+                        >
+                          {quickAdvance.label} →
+                        </button>
+                      )}
+                    </div>
+                  </div>
 
                   <SqueezeExpandDrawer open={isExpanded}>
-                    <div className="px-4 pb-4 pt-2 border-t border-slate-200/60 dark:border-white/10 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="px-3.5 pb-3 pt-2 border-t border-slate-200/60 dark:border-white/12 space-y-2 text-[11px] text-slate-600 dark:text-slate-300">
                       <div className="flex items-center justify-between font-medium text-slate-700 dark:text-slate-200">
-                        <span>Items ({o.lines.length})</span>
+                        <span>
+                          Items ({o.lines.length}) · Due{' '}
+                          {new Date(o.expectedDeliveryAt).toLocaleDateString()}
+                        </span>
                         <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
                           Net {formatMoney(o.totalAmount, sym)}
                         </span>
@@ -1208,8 +1336,13 @@ export function OrdersView({
                           </li>
                         ))}
                       </ul>
+                      {o.notes && (
+                        <p className="text-[11px] italic text-slate-500 dark:text-slate-400 truncate">
+                          Note: {o.notes}
+                        </p>
+                      )}
                       {(totalDiscountSum > 0 || totalRewashQty > 0 || o.exceptions.length > 0) && (
-                        <div className="pt-1.5 border-t border-slate-200/50 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <div className="pt-1.5 border-t border-slate-200/50 dark:border-white/12 flex flex-wrap items-center justify-between gap-2">
                           {totalDiscountSum > 0 && (
                             <span className="text-emerald-700 dark:text-emerald-400 font-medium font-mono tabular-nums">
                               Discounts: -{formatMoney(totalDiscountSum, sym)}
@@ -1230,11 +1363,11 @@ export function OrdersView({
           )}
         </div>
 
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4">
           {activeOrder ? (
             <>
-              <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/10">
+              <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200/70 dark:border-white/12">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{activeOrder.id}</span>
@@ -1267,7 +1400,7 @@ export function OrdersView({
                       </span>
                     </div>
                     {editingOrderId && (
-                      <div className="mt-2 p-2.5 rounded-xl bg-white/90 dark:bg-white/5 border border-slate-200 dark:border-white/15 flex flex-wrap items-center gap-2">
+                      <div className="mt-2 p-2.5 rounded-xl bg-white/90 dark:bg-[#111621] border border-slate-200 dark:border-white/15 flex flex-wrap items-center gap-2">
                         <input
                           value={renameOrderInput}
                           maxLength={30}
@@ -1275,7 +1408,7 @@ export function OrdersView({
                             setRenameOrderInput(e.target.value);
                             setRenameOrderErr('');
                           }}
-                          className="px-2.5 py-1 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="px-2.5 py-1 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -1485,7 +1618,7 @@ export function OrdersView({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse erp-table whitespace-nowrap">
                     <thead>
-                      <tr className="border-b border-slate-200/70 dark:border-white/10">
+                      <tr className="border-b border-slate-200/70 dark:border-white/12">
                         <th className="py-2 pr-2">Item &amp; Service</th>
                         <th className="py-2 px-2 text-right">Recv</th>
                         <th className="py-2 px-2 text-right">Deliv</th>
@@ -1538,10 +1671,10 @@ export function OrdersView({
                                       ),
                                     }))
                                   }
-                                  className="w-16 px-2 py-1 min-h-[34px] text-right font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                                  className="w-16 px-2 py-1 min-h-[34px] text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                                 />
                               ) : (
-                                <span className="text-slate-400 dark:text-slate-500">—</span>
+                                <span className="text-slate-400 dark:text-slate-400">—</span>
                               )}
                             </td>
                           </tr>
@@ -1567,7 +1700,7 @@ export function OrdersView({
                   )}
 
                 {/* Order Financial Summary & Payment */}
-                <div className="pt-4 border-t border-slate-200/70 dark:border-white/10 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                <div className="pt-4 border-t border-slate-200/70 dark:border-white/12 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                   <div className="text-xs space-y-1 tabular-nums">
                     <p className="text-slate-600 dark:text-slate-300">
                       Total: <strong className="font-mono text-slate-900 dark:text-slate-100">{formatMoney(activeOrder.totalAmount, sym)}</strong>
@@ -1647,7 +1780,7 @@ export function OrdersView({
               </div>
 
               {/* Rewash & Exception Log + Stage History */}
-              <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+              <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Rewash, Damage &amp; Exception Log
                 </h3>
@@ -1657,7 +1790,7 @@ export function OrdersView({
                     {activeOrder.exceptions.map((exc) => (
                       <div
                         key={exc.id}
-                        className="p-3 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3 text-xs"
+                        className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-3 text-xs"
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -1665,7 +1798,7 @@ export function OrdersView({
                             <span className="font-semibold text-slate-900 dark:text-slate-100">
                               {exc.type} ({exc.qty}x {exc.productName})
                             </span>
-                            <span className="text-slate-400 dark:text-slate-500">·</span>
+                            <span className="text-slate-400 dark:text-slate-400">·</span>
                             <span className="text-slate-500 dark:text-slate-400 font-mono">
                               {new Date(exc.date).toLocaleDateString()}
                             </span>
@@ -1675,7 +1808,7 @@ export function OrdersView({
                         {!exc.resolved ? (
                           <button
                             onClick={() => onResolveException(activeOrder.id, exc.id)}
-                            className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400 whitespace-nowrap"
+                            className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400 whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Resolve
@@ -1704,7 +1837,7 @@ export function OrdersView({
                     });
                     setExcReason('');
                   }}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/70 dark:border-white/10"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/70 dark:border-white/12"
                 >
                   <select
                     value={excLineId || activeOrder.lines[0]?.id || ''}
@@ -1733,7 +1866,7 @@ export function OrdersView({
                     min={1}
                     value={excQty}
                     onChange={(e) => setExcQty(Math.max(1, Number(e.target.value)))}
-                    className="md:col-span-1 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="md:col-span-1 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                   <input
                     type="text"
@@ -1741,7 +1874,7 @@ export function OrdersView({
                     value={excReason}
                     onChange={(e) => setExcReason(e.target.value)}
                     placeholder="Reason for exception..."
-                    className="md:col-span-4 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="md:col-span-4 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="submit"
@@ -1752,7 +1885,7 @@ export function OrdersView({
                 </form>
 
                 {/* Stage History */}
-                <div className="pt-3 border-t border-slate-200/70 dark:border-white/10">
+                <div className="pt-3 border-t border-slate-200/70 dark:border-white/12">
                   <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">Stage Timeline</h4>
                   <div className="space-y-1.5 text-xs">
                     {activeOrder.stageHistory.map((ev, idx) => (
@@ -1761,7 +1894,7 @@ export function OrdersView({
                           <strong className="text-slate-800 dark:text-slate-100">{ev.stage}</strong>
                           {ev.note ? ` — ${ev.note}` : ''} · {ev.user}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+                        <span className="font-mono text-[11px] text-slate-400 dark:text-slate-400 tabular-nums">
                           {new Date(ev.timestamp).toLocaleString([], {
                             month: 'short',
                             day: 'numeric',
@@ -1805,7 +1938,7 @@ export function OrdersView({
       {/* Owner-Only Customize Order Modal */}
       {isOwner && customizeOrderOpen && activeOrder && onOwnerCustomizeOrder && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-2.5 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setCustomizeOrderOpen(false)}
         >
           <form
@@ -1838,9 +1971,9 @@ export function OrdersView({
               });
               setCustomizeOrderOpen(false);
             }}
-            className="w-full max-w-4xl liquid-glass-elevated rounded-2xl p-6 space-y-5 my-auto"
+            className="w-full max-w-4xl liquid-glass-elevated rounded-2xl p-4 sm:p-6 space-y-4 my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Order · {activeOrder.id}
@@ -1852,7 +1985,7 @@ export function OrdersView({
               <button
                 type="button"
                 onClick={() => setCustomizeOrderOpen(false)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1879,7 +2012,7 @@ export function OrdersView({
                   type="date"
                   value={custOrderDate}
                   onChange={(e) => setCustOrderDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -1890,7 +2023,7 @@ export function OrdersView({
                   type="date"
                   value={custInvoiceDate}
                   onChange={(e) => setCustInvoiceDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -1901,7 +2034,7 @@ export function OrdersView({
                   type="date"
                   value={custExpectedDate}
                   onChange={(e) => setCustExpectedDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -1994,7 +2127,7 @@ export function OrdersView({
                 return (
                 <div
                   key={line.id}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
                 >
                   <div className="md:col-span-3">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Product</label>
@@ -2067,7 +2200,7 @@ export function OrdersView({
                           })
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -2091,7 +2224,7 @@ export function OrdersView({
                           })
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -2116,7 +2249,7 @@ export function OrdersView({
                           )
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-1 flex items-center justify-end gap-1 pb-1">
@@ -2148,7 +2281,7 @@ export function OrdersView({
                 Number((lineSub - custDiscount + (custAddExtra ? custExtraCharge : 0)).toFixed(2))
               );
               return (
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-200/70 dark:border-white/10 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-200/70 dark:border-white/12 items-start">
                   <div className="md:col-span-2">
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                       Order Discount ({sym})
@@ -2158,7 +2291,7 @@ export function OrdersView({
                       min={0}
                       value={custDiscount}
                       onChange={(e) => setCustDiscount(Math.max(0, Number(e.target.value)))}
-                      className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-4 space-y-1.5">
@@ -2175,7 +2308,7 @@ export function OrdersView({
                         disabled={!custAddExtra}
                         value={custExtraLabel}
                         onChange={(e) => setCustExtraLabel(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
                       />
                       <input
                         type="number"
@@ -2183,7 +2316,7 @@ export function OrdersView({
                         disabled={!custAddExtra}
                         value={custExtraCharge}
                         onChange={(e) => setCustExtraCharge(Math.max(0, Number(e.target.value)))}
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
                       />
                     </div>
                   </div>
@@ -2208,11 +2341,11 @@ export function OrdersView({
               <input
                 value={custNotes}
                 onChange={(e) => setCustNotes(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70 dark:border-white/12">
               {onRequestDelete ? (
                 <button
                   type="button"
@@ -2264,7 +2397,7 @@ export function OrdersView({
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-2xl liquid-glass-elevated rounded-2xl p-6 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Quantity &amp; Category Discount Rules
@@ -2276,7 +2409,7 @@ export function OrdersView({
               <button
                 type="button"
                 onClick={() => setShowRulesModal(false)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234] transition-colors"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
@@ -2292,7 +2425,7 @@ export function OrdersView({
               {rulesDraft.map((rule, idx) => (
                 <div
                   key={rule.id}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-3 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-3 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
                 >
                   <div className="sm:col-span-3">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Rule Name</label>
@@ -2303,7 +2436,7 @@ export function OrdersView({
                           prev.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r))
                         )
                       }
-                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -2318,7 +2451,7 @@ export function OrdersView({
                         )
                       }
                       placeholder="ALL or Bedding"
-                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -2336,7 +2469,7 @@ export function OrdersView({
                           )
                         )
                       }
-                      className="w-full px-2.5 py-1.5 min-h-[38px] font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 min-h-[38px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -2372,7 +2505,7 @@ export function OrdersView({
                             )
                           )
                         }
-                        className="w-full px-2 py-1.5 min-h-[38px] font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="w-full px-2 py-1.5 min-h-[38px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -2406,7 +2539,7 @@ export function OrdersView({
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/70 dark:border-white/12">
               <button
                 type="button"
                 onClick={() =>

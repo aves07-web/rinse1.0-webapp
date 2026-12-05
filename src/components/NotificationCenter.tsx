@@ -43,7 +43,7 @@ export function NotificationCenter({
         aria-label="Automated Notifications Center"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/70 dark:border-white/10">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/70 dark:border-white/12">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Automated Notifications
@@ -54,14 +54,14 @@ export function NotificationCenter({
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10 transition-colors"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-[#1a2234] transition-colors"
             aria-label="Close notifications"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-6 py-3 border-b border-slate-200/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 liquid-glass-subtle">
+        <div className="px-6 py-3 border-b border-slate-200/60 dark:border-white/12 flex flex-wrap items-center justify-between gap-2 liquid-glass-subtle">
           <div className="flex items-center gap-2">
             <button
               onClick={onRunScan}
@@ -89,13 +89,13 @@ export function NotificationCenter({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
           <div className="space-y-3">
             <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
               Recent Alerts
             </h3>
             {notifications.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl liquid-glass-subtle">
+              <div className="p-5 text-center rounded-2xl liquid-glass-subtle">
                 <Bell className="w-6 h-6 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
                   All operational alerts clear
@@ -180,12 +180,12 @@ export function NotificationCenter({
             )}
           </div>
 
-          <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
+          <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-white/12">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Automation Rules
               </h3>
-              <span className="text-xs text-slate-400 dark:text-slate-500">
+              <span className="text-xs text-slate-400 dark:text-slate-400">
                 Desktop API: {browserPermission === 'granted' ? 'Active' : browserPermission}
               </span>
             </div>
@@ -210,7 +210,7 @@ export function NotificationCenter({
                     className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       rule.enabled
                         ? 'bg-[#0071E3] text-white'
-                        : 'bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-white/15'
+                        : 'bg-slate-200/80 dark:bg-[#182032] text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-[#1e293b]'
                     }`}
                   >
                     {rule.enabled ? 'Enabled' : 'Paused'}

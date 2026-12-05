@@ -7630,8 +7630,8 @@ export default function App() {
       className="min-h-screen flex flex-col text-slate-900 dark:text-slate-100"
     >
       {/* Slim Single-Row Liquid Glass Top Header */}
-      <header className="no-print sticky top-0 z-30 px-3.5 sm:px-6 pt-3">
-        <div className="liquid-glass rounded-[20px] px-3 sm:px-4 h-[52px] sm:h-14 max-w-[1380px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
+      <header className="no-print sticky top-0 z-30 px-2.5 sm:px-6 pt-2">
+        <div className="liquid-glass rounded-[18px] px-2.5 sm:px-4 h-12 sm:h-14 max-w-[1380px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Brand + Active Module */}
           <button
             type="button"
@@ -7676,7 +7676,7 @@ export default function App() {
               <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               Search orders, clients, tasks...
             </span>
-            <kbd className="font-mono text-[10px] text-slate-400 dark:text-slate-500 shrink-0">
+            <kbd className="font-mono text-[10px] text-slate-400 dark:text-slate-400 shrink-0">
               Ctrl K
             </kbd>
           </button>
@@ -7791,10 +7791,10 @@ export default function App() {
 
       {/* Permission Restriction Banner */}
       {permissionError && (
-        <div className="no-print px-3.5 sm:px-6 pt-3 max-w-[1380px] w-full mx-auto">
+        <div className="no-print px-2.5 sm:px-6 pt-2 max-w-[1380px] w-full mx-auto">
           <div
             role="alert"
-            className="p-3 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3"
+            className="p-2.5 sm:p-3 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3"
           >
             <span className="inline-flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 shrink-0" />
@@ -7812,7 +7812,7 @@ export default function App() {
       )}
 
       {/* Main Content Shell with Safe Bottom Dock Clearance */}
-      <main className="flex-1 px-3.5 sm:px-6 lg:px-8 pt-4 pb-32 max-w-[1380px] w-full mx-auto">
+      <main className="flex-1 px-2.5 sm:px-6 pt-2 sm:pt-5 pb-24 max-w-[1380px] w-full mx-auto">
         {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
           <DashboardView
             state={state}
@@ -8347,7 +8347,7 @@ export default function App() {
             className="w-full max-w-lg liquid-glass-elevated rounded-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200/70 dark:border-white/10">
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200/70 dark:border-white/12">
               <Search className="w-4 h-4 text-slate-400" />
               <input
                 autoFocus
@@ -8379,7 +8379,7 @@ export default function App() {
                       setQuickSearchOpen(false);
                       setQuickSearchQuery('');
                     }}
-                    className="w-full min-h-[44px] text-left px-4 py-3 hover:bg-white/70 dark:hover:bg-white/8 flex items-center justify-between text-xs"
+                    className="w-full min-h-[44px] text-left px-4 py-3 hover:bg-white/70 dark:hover:bg-[#1a2234] flex items-center justify-between text-xs"
                   >
                     <span className="font-medium text-slate-900 dark:text-slate-100">{res.label}</span>
                     <span className="text-slate-500 dark:text-slate-400">{res.sub}</span>
@@ -8399,8 +8399,8 @@ export default function App() {
         state.orders.length === 0 &&
         state.journalEntries.length === 0 &&
         activeSection !== 'opening-balance' && (
-          <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs">
-            <div className="w-full max-w-md liquid-glass-elevated rounded-2xl p-6 space-y-4">
+          <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs">
+            <div className="w-full max-w-md liquid-glass-elevated rounded-2xl p-4 sm:p-6 space-y-3.5">
               <div className="flex items-center gap-2.5">
                 <Scale className="w-5 h-5 text-[#0071E3] dark:text-sky-400" />
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">

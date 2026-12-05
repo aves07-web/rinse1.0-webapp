@@ -75,27 +75,27 @@ export function CatalogueView({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Retail Product &amp; Service Catalogue
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Piece-based retail items and customizable services · Click any cell to edit on the spot (Enter to save, Esc to cancel)
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            Piece-based retail items &amp; services · Tap any cell to edit
           </p>
         </div>
 
         <button
           onClick={() => setShowInactive((v) => !v)}
-          className="btn-secondary px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl transition-colors self-start sm:self-auto"
+          className="btn-secondary px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-xl transition-colors self-start sm:self-auto shrink-0"
         >
           {showInactive ? 'Hide Deactivated' : 'Show Deactivated'}
         </button>
       </div>
 
       {/* Quick Add Bar */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -103,7 +103,7 @@ export function CatalogueView({
             onAddProduct(newProdName.trim(), newProdType.trim() || 'Apparel');
             setNewProdName('');
           }}
-          className="liquid-glass rounded-2xl p-4 flex flex-wrap items-end gap-3"
+          className="liquid-glass rounded-2xl p-3.5 flex flex-wrap items-end gap-2.5"
         >
           <div className="flex-1 min-w-[140px]">
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">New Retail Product</label>
@@ -112,22 +112,22 @@ export function CatalogueView({
               value={newProdName}
               onChange={(e) => setNewProdName(e.target.value)}
               placeholder="e.g., Blazer, Duvet, Saree"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
             />
           </div>
-          <div className="w-36">
+          <div className="w-32 sm:w-36">
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Type / Category</label>
             <input
               type="text"
               value={newProdType}
               onChange={(e) => setNewProdType(e.target.value)}
               placeholder="Apparel"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
             />
           </div>
           <button
             type="submit"
-            className="btn-primary inline-flex items-center gap-1 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-medium rounded-xl transition-colors whitespace-nowrap active:scale-[0.97]"
+            className="btn-primary inline-flex items-center gap-1 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl transition-colors whitespace-nowrap active:scale-[0.97]"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Product
@@ -141,7 +141,7 @@ export function CatalogueView({
             onAddService(newServiceName.trim());
             setNewServiceName('');
           }}
-          className="liquid-glass rounded-2xl p-4 flex flex-wrap items-end gap-3"
+          className="liquid-glass rounded-2xl p-3.5 flex flex-wrap items-end gap-2.5"
         >
           <div className="flex-1 min-w-[180px]">
             <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -152,12 +152,12 @@ export function CatalogueView({
               value={newServiceName}
               onChange={(e) => setNewServiceName(e.target.value)}
               placeholder="e.g., Steam Press, Starch Finish"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-4 py-2 min-h-[44px] sm:min-h-[38px] text-xs font-medium rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 transition-colors whitespace-nowrap active:scale-[0.97]"
+            className="inline-flex items-center gap-1 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] transition-colors whitespace-nowrap active:scale-[0.97]"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Service
@@ -167,7 +167,7 @@ export function CatalogueView({
 
       {/* On-the-spot Editable Product + Service Price Matrix */}
       <div className="liquid-glass rounded-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/70 dark:border-white/12 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Product × Service Price Matrix</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -182,7 +182,7 @@ export function CatalogueView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse erp-table">
             <thead>
-              <tr className="border-b border-slate-200/80 dark:border-white/10 text-xs font-semibold">
+              <tr className="border-b border-slate-200/80 dark:border-white/12 text-xs font-semibold">
                 <th className="py-3 px-4 min-w-[160px]">Product</th>
                 <th className="py-3 px-4 min-w-[130px]">Type</th>
                 {visibleServices.map((srv) => {
@@ -208,7 +208,7 @@ export function CatalogueView({
                               setEditingCell({ kind: 'serviceName', id: srv.id, value: srv.name })
                             }
                             className={`hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-colors ${
-                              !srv.active ? 'line-through text-slate-400 dark:text-slate-500' : ''
+                              !srv.active ? 'line-through text-slate-400 dark:text-slate-400' : ''
                             }`}
                             title="Click to rename service inline"
                           >
@@ -217,7 +217,7 @@ export function CatalogueView({
                         )}
                         <button
                           onClick={() => onUpdateService(srv.id, { active: !srv.active })}
-                          className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+                          className="text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                           title={srv.active ? 'Deactivate service' : 'Reactivate service'}
                         >
                           {srv.active ? <Archive className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
@@ -245,7 +245,7 @@ export function CatalogueView({
                                   usedSrvOrders === 0 ? () => onDeleteService(srv.id) : undefined,
                               })
                             }
-                            className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                            className="text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                             title={`Delete ${srv.name}`}
                           >
                             <Trash2 className="w-3 h-3" />
@@ -268,7 +268,7 @@ export function CatalogueView({
                 return (
                   <tr
                     key={prod.id}
-                    className={`hover:bg-white/60 dark:hover:bg-white/5 transition-colors ${
+                    className={`hover:bg-white/60 dark:hover:bg-[#1a2234] transition-colors ${
                       !prod.active ? 'opacity-60' : ''
                     }`}
                   >
@@ -355,7 +355,7 @@ export function CatalogueView({
                                   })
                                 }
                                 className={`text-right py-1 px-1.5 rounded hover:bg-[#0071E3]/10 dark:hover:bg-[#38BDF8]/15 transition-colors ${
-                                  entry ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-500'
+                                  entry ? 'text-slate-900 dark:text-slate-100 font-medium' : 'text-slate-400 dark:text-slate-400'
                                 }`}
                                 title="Click to set or update price inline"
                               >
@@ -418,7 +418,7 @@ export function CatalogueView({
                                   usedProdOrders === 0 ? () => onDeleteProduct(prod.id) : undefined,
                               });
                             }}
-                            className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                            className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                             title={`Delete ${prod.name}`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />

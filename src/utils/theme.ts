@@ -42,7 +42,7 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
   if (theme === 'classic-blue') {
     switch (stage) {
       case 'New order':
-        return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-200 dark:border-white/15';
+        return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-[#182032] dark:text-slate-200 dark:border-white/15';
       case 'Not yet received':
         return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30';
       case 'Received':
@@ -58,7 +58,7 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
   if (theme === 'calm') {
     switch (stage) {
       case 'New order':
-        return 'bg-slate-100/80 text-slate-700 border-slate-200 dark:bg-white/10 dark:text-slate-200 dark:border-white/15';
+        return 'bg-slate-100/80 text-slate-700 border-slate-200 dark:bg-[#182032] dark:text-slate-200 dark:border-white/15';
       case 'Not yet received':
         return 'bg-amber-50/70 text-amber-800 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30';
       case 'Received':
@@ -74,7 +74,7 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
   // 'colorful' default
   switch (stage) {
     case 'New order':
-      return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-white/10 dark:text-slate-200 dark:border-white/15';
+      return 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-[#182032] dark:text-slate-200 dark:border-white/15';
     case 'Not yet received':
       return 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30';
     case 'Received':

@@ -56,14 +56,14 @@ export function ZeroPriceWarningModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
       onClick={onGoBackAndFix}
       role="dialog"
       aria-modal="true"
       aria-labelledby="zero-price-title"
     >
       <div
-        className="w-full max-w-lg liquid-glass-elevated rounded-3xl border border-amber-400/50 p-6 space-y-4 text-slate-900 dark:text-slate-100"
+        className="w-full max-w-lg liquid-glass-elevated rounded-3xl border border-amber-400/50 p-4 sm:p-5 space-y-3.5 text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -86,7 +86,7 @@ export function ZeroPriceWarningModal({
             type="button"
             onClick={onGoBackAndFix}
             aria-label="Go Back"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-[#1a2234]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -101,7 +101,7 @@ export function ZeroPriceWarningModal({
         <div className="overflow-x-auto border border-slate-200/80 dark:border-white/12 rounded-xl">
           <table className="w-full text-left text-xs border-collapse erp-table">
             <thead>
-              <tr className="border-b border-slate-200/80 dark:border-white/10">
+              <tr className="border-b border-slate-200/80 dark:border-white/12">
                 <th className="py-2 px-3">Product</th>
                 <th className="py-2 px-3">Service</th>
                 <th className="py-2 px-3 text-right">Quantity</th>
@@ -129,7 +129,7 @@ export function ZeroPriceWarningModal({
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
           <button
             ref={goBackRef}
             type="button"

@@ -59,14 +59,14 @@ export function ConfirmDeleteModal({ request, onCancel }: ConfirmDeleteModalProp
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
       onClick={onCancel}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-delete-title"
     >
       <div
-        className="w-full max-w-md liquid-glass-elevated rounded-3xl p-6 space-y-4 text-slate-900 dark:text-slate-100"
+        className="w-full max-w-md liquid-glass-elevated rounded-3xl p-4 sm:p-5 space-y-3.5 text-slate-900 dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -107,7 +107,7 @@ export function ConfirmDeleteModal({ request, onCancel }: ConfirmDeleteModalProp
             type="button"
             onClick={onCancel}
             aria-label="Close"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-[#1a2234]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -122,7 +122,7 @@ export function ConfirmDeleteModal({ request, onCancel }: ConfirmDeleteModalProp
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
           <button
             ref={cancelBtnRef}
             type="button"

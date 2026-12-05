@@ -314,7 +314,7 @@ export function QrScannerModal({
         className="floating-window-panel liquid-glass-elevated fixed left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-h-[82vh] overflow-y-auto rounded-[26px]"
       >
         {/* Header */}
-        <div className="sticky top-0 z-10 liquid-glass-subtle border-b border-slate-200/70 dark:border-white/10 px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <div className="sticky top-0 z-10 liquid-glass-subtle border-b border-slate-200/70 dark:border-white/12 px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-blue-500/12 dark:bg-sky-500/20 text-[#0071E3] dark:text-sky-300 flex items-center justify-center shrink-0">
               <QrCode className="w-4.5 h-4.5" />
@@ -454,7 +454,7 @@ export function QrScannerModal({
                       value={manualInput}
                       onChange={(e) => setManualInput(e.target.value)}
                       placeholder="Order ID, Invoice ID, or QR link"
-                      className="w-full min-h-[44px] pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-slate-200/90 dark:border-white/15 bg-white/80 dark:bg-white/6 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                      className="w-full min-h-[44px] pl-9 pr-3 py-2 text-xs font-mono rounded-xl border border-slate-200/90 dark:border-white/15 bg-white/80 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
                     />
                   </div>
                   <button
@@ -602,7 +602,7 @@ export function QrScannerModal({
 
               {/* 5-Stage Live Progress Bar */}
               {liveResult.order && (
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3">
                   <div className="grid grid-cols-5 gap-1.5">
                     {LIVE_ORDER_STAGES.map((stage, idx) => {
                       const reached = activeStageIndex >= idx;
@@ -615,7 +615,7 @@ export function QrScannerModal({
                                 ? current
                                   ? 'bg-[#0071E3]'
                                   : 'bg-emerald-500'
-                                : 'bg-slate-200 dark:bg-white/15'
+                                : 'bg-slate-200 dark:bg-[#1c263b]'
                             }`}
                           />
                           <p
@@ -624,7 +624,7 @@ export function QrScannerModal({
                                 ? 'font-bold text-[#0071E3] dark:text-sky-300'
                                 : reached
                                 ? 'font-medium text-emerald-700 dark:text-emerald-400'
-                                : 'text-slate-400 dark:text-slate-500'
+                                : 'text-slate-400 dark:text-slate-400'
                             }`}
                           >
                             {stage}
@@ -638,7 +638,7 @@ export function QrScannerModal({
 
               {/* Metrics Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Garments</p>
                   <p className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                     {liveResult.totalOrderedPieces} pcs
@@ -647,19 +647,19 @@ export function QrScannerModal({
                       : ''}
                   </p>
                 </div>
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Order Total</p>
                   <p className="font-semibold font-mono text-slate-900 dark:text-slate-100 mt-0.5">
                     {formatMoney(liveResult.grandTotal, sym)}
                   </p>
                 </div>
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Received</p>
                   <p className="font-semibold font-mono text-emerald-700 dark:text-emerald-400 mt-0.5">
                     {formatMoney(liveResult.paidAmount, sym)}
                   </p>
                 </div>
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Balance Due</p>
                   <p
                     className={`font-semibold font-mono mt-0.5 ${
@@ -675,7 +675,7 @@ export function QrScannerModal({
 
               {/* Exceptions & Stage Timeline */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3 space-y-1.5">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5">
                   <p className="font-semibold text-slate-700 dark:text-slate-200">
                     Items &amp; Exceptions
                   </p>
@@ -705,7 +705,7 @@ export function QrScannerModal({
                       ))}
                   </div>
                   {liveResult.order && liveResult.order.exceptions.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-1">
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-white/12 space-y-1">
                       {liveResult.order.exceptions.map((ex) => (
                         <div
                           key={ex.id}
@@ -723,7 +723,7 @@ export function QrScannerModal({
                   )}
                 </div>
 
-                <div className="bg-white/75 dark:bg-white/5 rounded-xl border border-slate-200/80 dark:border-white/10 p-3 space-y-1.5">
+                <div className="bg-white/75 dark:bg-[#111621] rounded-xl border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5">
                   <p className="font-semibold text-slate-700 dark:text-slate-200">
                     Live Stage History
                   </p>

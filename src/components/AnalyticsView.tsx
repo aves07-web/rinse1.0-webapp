@@ -1138,14 +1138,14 @@ export function AnalyticsView({
   );
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-3.5 sm:space-y-4">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Analytics &amp; Financial Charts
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Interactive sales share, expense breakdown, cash &amp; receivables candlesticks, and distribution histograms
           </p>
         </div>
@@ -1155,7 +1155,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('reports')}
-              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] active:scale-[0.97] transition-all"
             >
               <BarChart2 className="w-3.5 h-3.5" />
               Financial Reports
@@ -1163,7 +1163,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'statements' })}
-              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] active:scale-[0.97] transition-all"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Accounting Ledger
@@ -1171,7 +1171,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200 dark:border-sky-400/30 text-[#0071E3] dark:text-[#38BDF8] hover:bg-blue-100 dark:hover:bg-sky-500/25 active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200 dark:border-sky-400/30 text-[#0071E3] dark:text-[#38BDF8] hover:bg-blue-100 dark:hover:bg-sky-500/25 active:scale-[0.97] transition-all"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -1181,7 +1181,7 @@ export function AnalyticsView({
       </div>
 
       {/* Live Liquid Money Sources Breakdown */}
-      <div className="liquid-glass rounded-2xl p-4 space-y-3">
+      <div className="liquid-glass rounded-2xl p-3.5 sm:p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
             <Wallet className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
@@ -1191,11 +1191,11 @@ export function AnalyticsView({
             Total Liquidity: {formatMoney(totalLiquidity, sym)}
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {moneySources.map((acc) => (
             <div
               key={acc.code}
-              className="px-3 py-2.5 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2"
+              className="px-2.5 py-2 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
                 <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{acc.name}</p>
@@ -1213,8 +1213,8 @@ export function AnalyticsView({
 
       {/* Scroll-Aware Sticky Shared Top Global Filter Bar */}
       <div
-        className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 rounded-2xl flex flex-col xl:flex-row xl:items-center justify-between gap-3 ${
-          isScrolled ? 'py-2.5 px-4 liquid-glass-elevated' : 'p-4 liquid-glass'
+        className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 rounded-2xl flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 ${
+          isScrolled ? 'py-2 px-3.5 liquid-glass-elevated' : 'p-3.5 liquid-glass'
         }`}
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -1230,7 +1230,7 @@ export function AnalyticsView({
               className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap ${
                 preset === p
                   ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                  : 'bg-white/85 dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]'
+                  : 'bg-white/85 dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]'
               }`}
             >
               {p}
@@ -1243,7 +1243,7 @@ export function AnalyticsView({
               setPreset('Custom');
               setFromDate(e.target.value);
             }}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+            className="min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
           />
           <span className="text-xs text-slate-400">to</span>
           <input
@@ -1253,7 +1253,7 @@ export function AnalyticsView({
               setPreset('Custom');
               setToDate(e.target.value);
             }}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+            className="min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
           />
         </div>
 
@@ -1288,31 +1288,31 @@ export function AnalyticsView({
       </div>
 
       {/* Period Net Sales vs Discounts Strip (Accrual) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
-        <div className="liquid-glass rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Charges (Before Discount)</p>
-          <p className="text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 tabular-nums">
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Gross Charges (Before Disc.)</p>
+          <p className="text-base sm:text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
             {formatMoney(periodPnlSummary.grossBilled, sym)}
           </p>
         </div>
-        <div className="liquid-glass rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
-            Discounts Allowed (Tracked Separately)
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
+          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 truncate">
+            Discounts Allowed
           </p>
-          <p className="text-lg font-mono font-semibold text-amber-700 dark:text-amber-300 mt-1">
+          <p className="text-base sm:text-lg font-mono font-semibold text-amber-700 dark:text-amber-300 mt-0.5">
             -{formatMoney(periodPnlSummary.totalDiscountsAllowed, sym)}
           </p>
         </div>
-        <div className="liquid-glass rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-[#0071E3] dark:text-[#38BDF8]">Net Sales Revenue (Period)</p>
-          <p className="text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-1">
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
+          <p className="text-[11px] font-medium text-[#0071E3] dark:text-[#38BDF8] truncate">Net Sales Revenue</p>
+          <p className="text-base sm:text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-0.5">
             {formatMoney(periodPnlSummary.totalRevenue || periodPnlSummary.netSalesBilled, sym)}
           </p>
         </div>
-        <div className="liquid-glass rounded-2xl p-4">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Operating Profit (Period)</p>
+        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Net Operating Profit</p>
           <p
-            className={`text-lg font-mono font-semibold mt-1 ${
+            className={`text-base sm:text-lg font-mono font-semibold mt-0.5 ${
               periodPnlSummary.netProfit >= 0
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : 'text-red-600 dark:text-red-400'
@@ -1324,8 +1324,8 @@ export function AnalyticsView({
       </div>
 
       {/* Row 1: Chart 1 (Sales Share Pie) + Chart 2 (Expense Category Pie) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 items-start">
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5 items-start">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1340,7 +1340,7 @@ export function AnalyticsView({
               <button
                 type="button"
                 onClick={() => exportPng(salesPieRef.current, 'sales-share.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1359,7 +1359,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1395,7 +1395,7 @@ export function AnalyticsView({
           )}
 
           {drillSlice && (
-            <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-2">
+            <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   Drill-down: {drillSlice.label} ({drillRecords.length} entries)
@@ -1427,7 +1427,7 @@ export function AnalyticsView({
         </div>
 
         {/* Chart 2: Expense Category Pie */}
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1442,7 +1442,7 @@ export function AnalyticsView({
               <button
                 type="button"
                 onClick={() => exportPng(expensePieRef.current, 'expense-breakdown.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1461,7 +1461,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1487,9 +1487,9 @@ export function AnalyticsView({
       </div>
 
       {/* Row 2: Chart 3 (Cash Flow Candlestick) + Chart 4 (Receivables / Dues Candlestick) */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 sm:gap-5 items-start">
         {/* Chart 3: Cash Flow Candlestick */}
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1512,7 +1512,7 @@ export function AnalyticsView({
               <button
                 type="button"
                 onClick={() => exportPng(cashCandleRef.current, 'cash-flow-candlestick.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1536,7 +1536,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1561,7 +1561,7 @@ export function AnalyticsView({
         </div>
 
         {/* Chart 4: Sales Credit/Debit Candlestick */}
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1576,7 +1576,7 @@ export function AnalyticsView({
               <button
                 type="button"
                 onClick={() => exportPng(arCandleRef.current, 'receivables-candlestick.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1600,7 +1600,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1626,7 +1626,7 @@ export function AnalyticsView({
       </div>
 
       {/* Row 3: Chart 5 (Tabbed Sales Histograms) */}
-      <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+      <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1651,7 +1651,7 @@ export function AnalyticsView({
                     setHistBinStep('');
                     setHistBinCount(Math.max(3, Math.min(16, Number(e.target.value) || 6)));
                   }}
-                  className="w-14 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-14 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <label className="text-slate-500 dark:text-slate-400">or Step:</label>
                 <input
@@ -1660,7 +1660,7 @@ export function AnalyticsView({
                   placeholder="Auto"
                   value={histBinStep}
                   onChange={(e) => setHistBinStep(e.target.value)}
-                  className="w-20 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-20 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             )}
@@ -1668,7 +1668,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => exportPng(histChartRef.current, `sales-histogram-${histTab}.png`)}
-              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
             >
               <Download className="w-3 h-3" />
               PNG
@@ -1683,7 +1683,7 @@ export function AnalyticsView({
                     histogramData.bins.map((b) => [b.label, b.count])
                   )
                 }
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
               >
                 <FileSpreadsheet className="w-3 h-3" />
                 CSV
@@ -1722,9 +1722,9 @@ export function AnalyticsView({
         )}
 
         {/* Mean & Median Stats */}
-        <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-xs">
-          <div className="p-3 rounded-xl liquid-glass-subtle">
-            <span className="text-slate-500 dark:text-slate-400">Samples Analyzed</span>
+        <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 grid grid-cols-3 gap-2 sm:gap-3 text-xs">
+          <div className="p-2.5 sm:p-3 rounded-xl liquid-glass-subtle">
+            <span className="text-slate-500 dark:text-slate-400">Samples</span>
             <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
               {histogramData.sampleCount}
             </p>

@@ -356,23 +356,23 @@ export function AccountingView({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Accrual Double-Entry Accounting
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Balanced debits &amp; credits, Owner Draw equity separation, Cash In classification, Financial Statements &amp; Reversals
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-[#111621] rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setSubTab('statements')}
-            className={`px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'statements'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -380,9 +380,9 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('journals')}
-            className={`px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'journals'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -390,9 +390,9 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('drawCashIn')}
-            className={`px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'drawCashIn'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -400,9 +400,9 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('coa')}
-            className={`px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'coa'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -412,11 +412,11 @@ export function AccountingView({
       </div>
 
       {subTab === 'statements' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-3.5 sm:space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5">
             {/* Profit & Loss Statement */}
-            <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <div className="pb-3 border-b border-slate-200/70 dark:border-white/10 space-y-3">
+            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+              <div className="pb-3 border-b border-slate-200/70 dark:border-white/12 space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -426,7 +426,7 @@ export function AccountingView({
                       Discounts, Owner Draw &amp; Loans are strictly excluded from Net Revenue
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/8 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#111621] text-[11px]">
                     {(['Weekly', 'Monthly', 'Custom', 'All'] as const).map((preset) => (
                       <button
                         key={preset}
@@ -454,7 +454,7 @@ export function AccountingView({
                         setPnlPreset('Custom');
                         setPnlFromDate(e.target.value);
                       }}
-                      className="px-2.5 py-1 min-h-[36px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs"
+                      className="px-2.5 py-1 min-h-[36px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs"
                     />
                     <span className="text-slate-500 dark:text-slate-400">To</span>
                     <input
@@ -464,14 +464,14 @@ export function AccountingView({
                         setPnlPreset('Custom');
                         setPnlToDate(e.target.value);
                       }}
-                      className="px-2.5 py-1 min-h-[36px] rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs"
+                      className="px-2.5 py-1 min-h-[36px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs"
                     />
                   </div>
                 )}
               </div>
 
               {/* Gross -> Discount -> Net Sales Transparency Box */}
-              <div className="rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 p-3 space-y-1.5 text-xs tabular-nums">
+              <div className="rounded-xl bg-slate-50/90 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5 text-xs tabular-nums">
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>Gross Billed Charges (Before Discounts)</span>
                   <span className="font-mono">{formatMoney(periodPnl.grossBilled, sym)}</span>
@@ -480,7 +480,7 @@ export function AccountingView({
                   <span>Less: Discounts Allowed (Excluded from Revenue)</span>
                   <span className="font-mono">-{formatMoney(periodPnl.totalDiscountsAllowed, sym)}</span>
                 </div>
-                <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-white/10 font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
                   <span>Net Billable Sales (Gross − Discounts)</span>
                   <span className="font-mono text-[#0071E3] dark:text-[#38BDF8]">
                     {formatMoney(periodPnl.netSalesBilled, sym)}
@@ -500,7 +500,7 @@ export function AccountingView({
                     </span>
                   </div>
                 ))}
-                <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/10 font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
                   <span>Total Net Operating Revenue</span>
                   <span className="font-mono tabular-nums">
                     {formatMoney(periodPnl.totalRevenue, sym)}
@@ -520,7 +520,7 @@ export function AccountingView({
                     </span>
                   </div>
                 ))}
-                <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/10 font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
                   <span>Total Operating Expenses</span>
                   <span className="font-mono tabular-nums">
                     {formatMoney(periodPnl.totalExpense, sym)}
@@ -544,8 +544,8 @@ export function AccountingView({
             </div>
 
             {/* Balance Sheet */}
-            <div className="liquid-glass rounded-2xl p-6 space-y-4">
-              <div className="pb-3 border-b border-slate-200/70 dark:border-white/10 flex items-center justify-between">
+            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+              <div className="pb-3 border-b border-slate-200/70 dark:border-white/12 flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Balance Sheet</h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">Assets = Liabilities + Equity</p>
@@ -565,7 +565,7 @@ export function AccountingView({
                     <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
                   </div>
                 ))}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/10 font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
                   <span>Total Assets</span>
                   <span className="font-mono tabular-nums">{formatMoney(statements.totalAssets, sym)}</span>
                 </div>
@@ -581,7 +581,7 @@ export function AccountingView({
                     <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
                   </div>
                 ))}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/10 font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
                   <span>Total Liabilities</span>
                   <span className="font-mono tabular-nums">
                     {formatMoney(statements.totalLiabilities, sym)}
@@ -603,7 +603,7 @@ export function AccountingView({
                   <span>Current Period Net Profit</span>
                   <span className="font-mono tabular-nums">{formatMoney(statements.netProfit, sym)}</span>
                 </div>
-                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/10 font-semibold text-slate-900 dark:text-slate-100">
+                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
                   <span>Total Liabilities + Equity</span>
                   <span className="font-mono tabular-nums">
                     {formatMoney(statements.totalLiabilities + statements.totalEquityWithProfit, sym)}
@@ -614,12 +614,12 @@ export function AccountingView({
           </div>
 
           {/* Trial Balance */}
-          <div className="liquid-glass rounded-2xl p-6">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">Trial Balance</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
-                  <tr className="border-b border-slate-200/80 dark:border-white/10 whitespace-nowrap">
+                  <tr className="border-b border-slate-200/80 dark:border-white/12 whitespace-nowrap">
                     <th className="py-2 px-2">Code</th>
                     <th className="py-2 px-2">Account</th>
                     <th className="py-2 px-2">Type</th>
@@ -660,7 +660,7 @@ export function AccountingView({
       )}
 
       {subTab === 'journals' && (
-        <div className="space-y-6">
+        <div className="space-y-3.5 sm:space-y-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -679,7 +679,7 @@ export function AccountingView({
               setJeRef('');
               setJeAmount('');
             }}
-            className="liquid-glass rounded-2xl p-6 space-y-3"
+            className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3"
           >
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
               <div className="md:col-span-2">
@@ -688,7 +688,7 @@ export function AccountingView({
                   type="date"
                   value={jeDate}
                   onChange={(e) => setJeDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="md:col-span-2">
@@ -742,7 +742,7 @@ export function AccountingView({
                   required
                   value={jeAmount}
                   onChange={(e) => setJeAmount(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -752,7 +752,7 @@ export function AccountingView({
                   value={jeRef}
                   onChange={(e) => setJeRef(e.target.value)}
                   placeholder="Reference (optional)"
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <div className="md:col-span-9 flex gap-2">
@@ -761,7 +761,7 @@ export function AccountingView({
                   value={jeDesc}
                   onChange={(e) => setJeDesc(e.target.value)}
                   placeholder="Journal narration / adjusting entry description..."
-                  className="flex-1 min-w-0 px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="flex-1 min-w-0 px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <button
                   type="submit"
@@ -773,14 +773,14 @@ export function AccountingView({
             </div>
           </form>
 
-          <div className="liquid-glass rounded-2xl p-6 space-y-4">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               General Journal (Posted Entries Are Corrected by Auditable Reversal Only)
             </h2>
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {state.journalEntries.map((je) => (
-                <div key={je.id} className="p-4 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/10 text-xs">
+                <div key={je.id} className="p-3 sm:p-3.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
                     <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
                       <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{je.id}</span>
                       <span>·</span>
@@ -796,7 +796,7 @@ export function AccountingView({
                       {!je.reversedByEntryId && je.category !== 'Reversal' ? (
                         <button
                           onClick={() => onReverseJournal(je.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Reverse Entry
@@ -848,7 +848,7 @@ export function AccountingView({
                                       : undefined,
                                 })
                           }
-                          className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                          className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                           title={
                             isOwner && onOwnerDeleteJournal
                               ? `Delete journal ${je.id} (Owner)`
@@ -901,7 +901,7 @@ export function AccountingView({
               {cashBankAccounts.map((acc) => (
                 <div
                   key={acc.code}
-                  className="p-3 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-2"
+                  className="p-3 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{acc.name}</p>
@@ -962,7 +962,7 @@ export function AccountingView({
                 setSuddenAmount('');
                 setSuddenReason('');
               }}
-              className="liquid-glass rounded-2xl p-6 space-y-4 border border-blue-200/70 dark:border-sky-400/25"
+              className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5 border border-blue-200/70 dark:border-sky-400/25"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -973,7 +973,7 @@ export function AccountingView({
                     Immediately add or deduct funds from any Cash drawer, Bank account, or Wallet with a mandatory audit reason. Posts a balanced double-entry journal.
                   </p>
                 </div>
-                <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-white/8">
+                <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-[#111621]">
                   <button
                     type="button"
                     onClick={() => {
@@ -1058,7 +1058,7 @@ export function AccountingView({
                     value={suddenAmount}
                     onChange={(e) => setSuddenAmount(e.target.value)}
                     placeholder="0.00"
-                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </div>
 
@@ -1068,12 +1068,12 @@ export function AccountingView({
                     type="date"
                     value={suddenDate}
                     onChange={(e) => setSuddenDate(e.target.value)}
-                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <div className="px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-[11px] tabular-nums">
+                  <div className="px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-[11px] tabular-nums">
                     <span className="text-slate-500 dark:text-slate-400 block">Balance Preview</span>
                     <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(selectedSuddenAccountObj?.balance || 0, sym)} →{' '}
@@ -1119,7 +1119,7 @@ export function AccountingView({
                   value={suddenReason}
                   onChange={(e) => setSuddenReason(e.target.value)}
                   placeholder="Mandatory reason (e.g. wallet cash-out fee, drawer surplus found, bank fee, urgent cash adjustment)..."
-                  className="flex-1 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="flex-1 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <button
                   type="submit"
@@ -1134,7 +1134,7 @@ export function AccountingView({
               </div>
 
               {recentSuddenJournals.length > 0 && (
-                <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-1.5">
+                <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 space-y-1.5">
                   <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     Recent Sudden Money Adjustments
                   </p>
@@ -1179,7 +1179,7 @@ export function AccountingView({
                                     onConfirmDelete: () => onOwnerDeleteJournal(j.id),
                                   })
                                 }
-                                className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                 title="Delete sudden adjustment (Owner)"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1195,7 +1195,7 @@ export function AccountingView({
             </form>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-5">
             {/* Owner Draw */}
             <form
               onSubmit={(e) => {
@@ -1211,7 +1211,7 @@ export function AccountingView({
                 setDrawAmount('');
                 setDrawNote('');
               }}
-              className="liquid-glass rounded-2xl p-6 space-y-4"
+              className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5"
             >
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Owner Draw</h3>
@@ -1238,24 +1238,24 @@ export function AccountingView({
                   value={drawAmount}
                   onChange={(e) => setDrawAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   type="date"
                   value={drawDate}
                   onChange={(e) => setDrawDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <input
                 value={drawNote}
                 onChange={(e) => setDrawNote(e.target.value)}
                 placeholder="Withdrawal note..."
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <button
                 type="submit"
-                className="w-full px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100"
+                className="w-full px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED]"
               >
                 Record Owner Draw
               </button>
@@ -1277,7 +1277,7 @@ export function AccountingView({
                 setCashInAmount('');
                 setCashInNote('');
               }}
-              className="liquid-glass rounded-2xl p-6 space-y-4"
+              className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5"
             >
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Cash In (Capital / Loan)</h3>
@@ -1317,20 +1317,20 @@ export function AccountingView({
                   value={cashInAmount}
                   onChange={(e) => setCashInAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   type="date"
                   value={cashInDate}
                   onChange={(e) => setCashInDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <input
                 value={cashInNote}
                 onChange={(e) => setCashInNote(e.target.value)}
                 placeholder="Source / lender details..."
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <button
                 type="submit"
@@ -1355,7 +1355,7 @@ export function AccountingView({
                 );
                 setXferAmount('');
               }}
-              className="liquid-glass rounded-2xl p-6 space-y-4"
+              className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5"
             >
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Account Transfer</h3>
@@ -1393,13 +1393,13 @@ export function AccountingView({
                   value={xferAmount}
                   onChange={(e) => setXferAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   type="date"
                   value={xferDate}
                   onChange={(e) => setXferDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
               {(() => {
@@ -1418,7 +1418,7 @@ export function AccountingView({
               })()}
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED]"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 Transfer Funds
@@ -1429,7 +1429,7 @@ export function AccountingView({
       )}
 
       {subTab === 'coa' && (
-        <div className="space-y-6">
+        <div className="space-y-3.5 sm:space-y-4">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1476,14 +1476,14 @@ export function AccountingView({
                 value={newAccCode}
                 onChange={(e) => setNewAccCode(e.target.value)}
                 placeholder="Code (e.g. 1035 or 5060)"
-                className="w-40 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className="w-40 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <input
                 required
                 value={newAccName}
                 onChange={(e) => setNewAccName(e.target.value)}
                 placeholder="Account name..."
-                className="flex-1 min-w-[200px] px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className="flex-1 min-w-[200px] px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <select
                 value={newAccType}
@@ -1514,7 +1514,7 @@ export function AccountingView({
                     value={newAccWalletType}
                     onChange={(e) => setNewAccWalletType(e.target.value)}
                     placeholder="Wallet type..."
-                    className="w-36 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-36 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <input
                     type="number"
@@ -1523,7 +1523,7 @@ export function AccountingView({
                     value={newAccChargePct}
                     onChange={(e) => setNewAccChargePct(e.target.value)}
                     placeholder="Cash-out %"
-                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <input
                     type="number"
@@ -1532,7 +1532,7 @@ export function AccountingView({
                     value={newAccChargeFlat}
                     onChange={(e) => setNewAccChargeFlat(e.target.value)}
                     placeholder={`Flat ${sym}`}
-                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </>
               )}
@@ -1550,7 +1550,7 @@ export function AccountingView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
-                  <tr className="border-b border-slate-200/80 dark:border-white/10 font-semibold">
+                  <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold">
                     <th className="py-3 px-4 whitespace-nowrap">Code</th>
                     <th className="py-3 px-4 whitespace-nowrap">Account Name</th>
                     <th className="py-3 px-4 whitespace-nowrap">Type</th>
@@ -1584,7 +1584,7 @@ export function AccountingView({
                         <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{acc.code}</td>
                         <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                            <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
                             <span>{acc.name}</span>
                             {acc.channel && acc.channel !== 'Other' && (
                               <span className="px-1.5 py-0.5 text-[10px] rounded bg-blue-50 dark:bg-sky-500/15 text-[#0071E3] dark:text-[#38BDF8] font-medium">
@@ -1592,7 +1592,7 @@ export function AccountingView({
                               </span>
                             )}
                             {acc.active === false && (
-                              <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-medium">
+                              <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300 font-medium">
                                 Inactive
                               </span>
                             )}
@@ -1649,7 +1649,7 @@ export function AccountingView({
                                           : undefined,
                                     })
                                   }
-                                  className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                  className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                   title={
                                     canHardDelete
                                       ? 'Delete unused account'
@@ -1675,7 +1675,7 @@ export function AccountingView({
       {/* Owner Customize Journal Entry Modal */}
       {isOwner && editJeTarget && onOwnerCustomizeJournal && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditJeTarget(null)}
         >
           <form
@@ -1702,9 +1702,9 @@ export function AccountingView({
               });
               setEditJeTarget(null);
             }}
-            className="w-full max-w-2xl my-6 rounded-2xl liquid-glass-elevated p-6 space-y-4 text-xs"
+            className="w-full max-w-2xl my-4 sm:my-6 rounded-2xl liquid-glass-elevated p-4 sm:p-5 space-y-3.5 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Journal Entry · {editJeTarget.id}
@@ -1716,7 +1716,7 @@ export function AccountingView({
               <button
                 type="button"
                 onClick={() => setEditJeTarget(null)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1732,7 +1732,7 @@ export function AccountingView({
                   required
                   value={ejDate}
                   onChange={(e) => setEjDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -1756,7 +1756,7 @@ export function AccountingView({
                 <input
                   value={ejRef}
                   onChange={(e) => setEjRef(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -1769,7 +1769,7 @@ export function AccountingView({
                 required
                 value={ejDesc}
                 onChange={(e) => setEjDesc(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -1790,7 +1790,7 @@ export function AccountingView({
                       },
                     ]);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 font-medium"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#182032] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#1e293b] font-medium"
                 >
                   <Plus className="w-3 h-3" />
                   Add Line
@@ -1800,7 +1800,7 @@ export function AccountingView({
                 {ejLines.map((line, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-white/75 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
+                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
                   >
                     <select
                       value={line.accountCode}
@@ -1837,7 +1837,7 @@ export function AccountingView({
                         );
                       }}
                       placeholder="Debit"
-                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                     <input
                       type="number"
@@ -1853,14 +1853,14 @@ export function AccountingView({
                         );
                       }}
                       placeholder="Credit"
-                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                     <div className="col-span-2 flex justify-end">
                       <button
                         type="button"
                         disabled={ejLines.length <= 2}
                         onClick={() => setEjLines((prev) => prev.filter((_, i) => i !== idx))}
-                        className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30"
+                        className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1892,7 +1892,7 @@ export function AccountingView({
               })()}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
               {onOwnerDeleteJournal ? (
                 <button
                   type="button"
@@ -1939,14 +1939,14 @@ export function AccountingView({
       {/* Owner Customize Account & Adjust Balance Modal */}
       {isOwner && editAccTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditAccTarget(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl my-6 rounded-2xl liquid-glass-elevated p-6 space-y-5 text-xs"
+            className="w-full max-w-xl my-4 sm:my-6 rounded-2xl liquid-glass-elevated p-4 sm:p-5 space-y-4 text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Account · {editAccTarget.code} ({editAccTarget.type})
@@ -1961,7 +1961,7 @@ export function AccountingView({
               <button
                 type="button"
                 onClick={() => setEditAccTarget(null)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1990,7 +1990,7 @@ export function AccountingView({
                   });
                   setEditAccTarget(null);
                 }}
-                className="space-y-3 pb-4 border-b border-slate-200/70 dark:border-white/10"
+                className="space-y-3 pb-4 border-b border-slate-200/70 dark:border-white/12"
               >
                 <p className="font-semibold text-slate-800 dark:text-slate-200">Account Profile &amp; Settings</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2000,7 +2000,7 @@ export function AccountingView({
                       required
                       value={eaName}
                       onChange={(e) => setEaName(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   {editAccTarget.type === 'Asset' && (
@@ -2028,7 +2028,7 @@ export function AccountingView({
                         value={eaWalletType}
                         onChange={(e) => setEaWalletType(e.target.value)}
                         placeholder="Merchant / Personal"
-                        className="w-full min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                       />
                     </div>
                     <div>
@@ -2039,7 +2039,7 @@ export function AccountingView({
                         step="0.01"
                         value={eaChargePct}
                         onChange={(e) => setEaChargePct(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
@@ -2050,7 +2050,7 @@ export function AccountingView({
                         step="0.01"
                         value={eaChargeFlat}
                         onChange={(e) => setEaChargeFlat(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -2067,7 +2067,7 @@ export function AccountingView({
                   </label>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 font-semibold active:scale-[0.97]"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] font-semibold active:scale-[0.97]"
                   >
                     Save Account Info
                   </button>
@@ -2111,7 +2111,7 @@ export function AccountingView({
                       required
                       value={eaTargetBalance}
                       onChange={(e) => setEaTargetBalance(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -2123,7 +2123,7 @@ export function AccountingView({
                       required
                       value={eaAdjDate}
                       onChange={(e) => setEaAdjDate(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -2150,7 +2150,7 @@ export function AccountingView({
                     value={eaAdjReason}
                     onChange={(e) => setEaAdjReason(e.target.value)}
                     placeholder="Reason for balance adjustment..."
-                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="submit"

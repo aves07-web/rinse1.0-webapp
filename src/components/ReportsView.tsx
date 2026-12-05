@@ -343,8 +343,8 @@ export function ReportsView({
     rangePreset === 'All' ? 'All Time' : `${fromDate} to ${toDate}`;
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Reports &amp; Business Analytics
@@ -525,7 +525,7 @@ export function ReportsView({
               }
               onShowToast?.(`Exported ${group} CSV report`, 'success');
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] self-start sm:self-auto"
           >
             <Download className="w-3.5 h-3.5" />
             Export {group} CSV
@@ -535,7 +535,7 @@ export function ReportsView({
 
       {/* Scroll-Aware Sticky Controls: Report Group + Date Presets */}
       <div
-        className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl ${
+        className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl ${
           isScrolled ? 'py-2 px-3.5 liquid-glass-elevated' : 'p-3 liquid-glass'
         }`}
       >
@@ -554,7 +554,7 @@ export function ReportsView({
               className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border transition-all active:scale-[0.97] ${
                 rangePreset === p
                   ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                  : 'bg-white/85 dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200'
+                  : 'bg-white/85 dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200'
               }`}
             >
               {p}
@@ -568,7 +568,7 @@ export function ReportsView({
               setRangePreset('Custom');
               setFromDate(e.target.value);
             }}
-            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
+            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
           />
           <span className="text-slate-400">to</span>
           <input
@@ -579,7 +579,7 @@ export function ReportsView({
               setRangePreset('Custom');
               setToDate(e.target.value);
             }}
-            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
+            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
           />
         </div>
       </div>
@@ -596,7 +596,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'statements' })}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Accounting Ledger
@@ -612,7 +612,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('analytics')}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               Analytics Charts
@@ -620,7 +620,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('opening-balance')}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
             >
               <Scale className="w-3.5 h-3.5" />
               Opening Balance
@@ -630,34 +630,34 @@ export function ReportsView({
       )}
 
       {group === 'Financial' && (
-        <div className="space-y-6">
+        <div className="space-y-3.5 sm:space-y-4">
           {/* Period Accrual P&L KPI Strip (Discounts Excluded from Net Revenue) */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 tabular-nums">
-            <div className="liquid-glass rounded-2xl p-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3 tabular-nums">
+            <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Gross Billed ({rangeLabel})</p>
               <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1">
                 {formatMoney(periodPnl.grossBilled, sym)}
               </p>
             </div>
-            <div className="liquid-glass rounded-2xl p-4">
+            <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
               <p className="text-[11px] text-amber-700 dark:text-amber-400">Discounts Allowed</p>
               <p className="text-base font-mono font-semibold text-amber-700 dark:text-amber-400 mt-1">
                 -{formatMoney(periodPnl.totalDiscountsAllowed, sym)}
               </p>
             </div>
-            <div className="liquid-glass rounded-2xl p-4">
+            <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
               <p className="text-[11px] text-[#0071E3] dark:text-[#38BDF8]">Net Operating Revenue</p>
               <p className="text-base font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-1">
                 {formatMoney(periodPnl.totalRevenue, sym)}
               </p>
             </div>
-            <div className="liquid-glass rounded-2xl p-4">
+            <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Operating Expenses</p>
               <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-1">
                 {formatMoney(periodPnl.totalExpense, sym)}
               </p>
             </div>
-            <div className="liquid-glass rounded-2xl p-4">
+            <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5 col-span-2 lg:col-span-1">
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Net Operating Profit</p>
               <p
                 className={`text-base font-mono font-semibold mt-1 ${
@@ -670,7 +670,7 @@ export function ReportsView({
           </div>
 
           {/* Money Sources & Payment Channels Ledger Summary */}
-          <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -694,7 +694,7 @@ export function ReportsView({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse erp-table whitespace-nowrap">
                 <thead>
-                  <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-slate-200/80 dark:border-white/12 text-slate-500 dark:text-slate-400">
                     <th className="py-2 pr-3">Code</th>
                     <th className="py-2 pr-3">Money Source</th>
                     <th className="py-2 pr-3">Channel</th>
@@ -755,8 +755,8 @@ export function ReportsView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5">
+            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Net Revenue Mix ({rangeLabel})
               </h2>
@@ -771,7 +771,7 @@ export function ReportsView({
                         {formatMoney(item.value, sym)}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-[#182032] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#0071E3]"
                         style={{ width: `${item.pct}%` }}
@@ -782,7 +782,7 @@ export function ReportsView({
               </div>
             </div>
 
-            <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-4">
+            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Operating Expense Breakdown ({rangeLabel})
               </h2>
@@ -797,7 +797,7 @@ export function ReportsView({
                         {formatMoney(item.value, sym)}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-[#182032] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-slate-700 dark:bg-slate-400"
                         style={{ width: `${item.pct}%` }}
@@ -810,7 +810,7 @@ export function ReportsView({
           </div>
 
           {/* Sudden Money Adjustments in Selected Range */}
-          <div className="liquid-glass rounded-2xl p-4 sm:p-6 space-y-3">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Sudden Money Additions &amp; Deductions ({suddenAdjustmentsInRange.length})
@@ -857,14 +857,14 @@ export function ReportsView({
       )}
 
       {group === 'Customer' && (
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Customer Statement &amp; Dues ({rangeLabel})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200/80 dark:border-white/12 text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Customer</th>
                   <th className="py-2 px-3">Orders in Range</th>
                   <th className="py-2 px-3 text-right">Gross (Range)</th>
@@ -907,14 +907,14 @@ export function ReportsView({
       )}
 
       {group === 'Corporate' && (
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Corporate Movement &amp; Billing Summary ({rangeLabel})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200/80 dark:border-white/12 text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Corporate Client</th>
                   <th className="py-2 px-3">Billing Basis</th>
                   <th className="py-2 px-3 text-right">Received Pcs</th>
@@ -955,14 +955,14 @@ export function ReportsView({
       )}
 
       {group === 'Inventory' && (
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Chemical Activity ({rangeLabel}) &amp; Current Valuation
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200/80 dark:border-white/12 text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Item</th>
                   <th className="py-2 px-3">Category · Batch</th>
                   <th className="py-2 px-3 text-right">Purchased (Range)</th>
@@ -1003,14 +1003,14 @@ export function ReportsView({
       )}
 
       {group === 'Operations' && (
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Orders by Stage &amp; Exception Performance ({filteredOrders.length} in {rangeLabel})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200/80 dark:border-white/12 text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Order</th>
                   <th className="py-2 px-3">Date</th>
                   <th className="py-2 px-3">Customer</th>
@@ -1050,14 +1050,14 @@ export function ReportsView({
       )}
 
       {group === 'Staff' && (
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Staff Payroll, Fines &amp; Advances ({rangeLabel})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
               <thead>
-                <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200/80 dark:border-white/12 text-slate-500 dark:text-slate-400">
                   <th className="py-2 pr-3">Employee</th>
                   <th className="py-2 px-3">Pay Structure</th>
                   <th className="py-2 px-3 text-right">Base Rate</th>
@@ -1094,7 +1094,7 @@ export function ReportsView({
       )}
 
       {group === 'Audit' && canAccessBlackBox && (
-        <div className="liquid-glass rounded-2xl p-4 sm:p-6">
+        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-4">
             Audit Exception Summary ({filteredAudit.length} events in {rangeLabel})
           </h2>

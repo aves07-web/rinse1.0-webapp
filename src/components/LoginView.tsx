@@ -101,7 +101,7 @@ export function LoginView({
         <ThemeToggleSwitch scheme={scheme} onToggle={handleToggleScheme} />
       </div>
 
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-4 sm:space-y-5">
         <div className="text-center space-y-2.5">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-white p-1.5 shadow-md border border-slate-200/80 dark:border-white/20 overflow-hidden">
             <img
@@ -122,8 +122,8 @@ export function LoginView({
           </div>
         </div>
 
-        <div className="liquid-glass-elevated rounded-3xl p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 dark:border-white/10">
+        <div className="liquid-glass-elevated rounded-3xl p-5 sm:p-7 space-y-5">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 dark:border-white/12">
             <div>
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                 Workstation Sign In
@@ -151,7 +151,7 @@ export function LoginView({
                     }}
                     className={`min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap active:scale-[0.98] ${
                       selectedRole === role
-                        ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs border border-white/70 dark:border-white/20'
+                        ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs border border-white/70 dark:border-white/20'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -178,7 +178,7 @@ export function LoginView({
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
                   placeholder="Enter your User ID"
-                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-white/6 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
                 />
               </div>
             </div>
@@ -200,7 +200,7 @@ export function LoginView({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full min-h-[46px] pl-10 pr-11 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-white/6 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[46px] pl-10 pr-11 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
                 />
                 <button
                   type="button"
@@ -231,7 +231,7 @@ export function LoginView({
           </form>
 
           {onGoogleSignIn && (
-            <div className="pt-4 border-t border-slate-200/70 dark:border-white/10 space-y-2.5">
+            <div className="pt-4 border-t border-slate-200/70 dark:border-white/12 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
                   {firebaseUser && firestoreStatus === 'synced' ? (

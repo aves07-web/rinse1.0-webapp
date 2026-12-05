@@ -6,7 +6,11 @@ export const COLOR_SCHEME_STORAGE_KEY = 'rinse_color_scheme';
 
 export function getInitialColorScheme(): ColorScheme {
   try {
-    if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
+    if (
+      typeof document !== 'undefined' &&
+      (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark')
+    ) {
       return 'dark';
     }
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -67,7 +71,7 @@ export function ThemeToggleSwitch({ scheme, onToggle }: ThemeToggleSwitchProps) 
         />
         <span
           className={`relative z-10 w-7 h-7 flex items-center justify-center transition-colors duration-200 ${
-            !isDark ? 'text-amber-500' : 'text-slate-400 dark:text-slate-500'
+            !isDark ? 'text-amber-500' : 'text-slate-400 dark:text-slate-400'
           }`}
         >
           <Sun className="w-3.5 h-3.5" />

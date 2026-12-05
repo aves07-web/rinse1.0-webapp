@@ -160,7 +160,7 @@ export function SplitPaymentInput({
             <button
               type="button"
               onClick={() => openCustomCreator(0)}
-              className="px-2 py-1 rounded bg-white dark:bg-white/10 border border-amber-400/50 text-amber-800 dark:text-amber-200 font-semibold hover:opacity-90 whitespace-nowrap"
+              className="px-2 py-1 rounded bg-white dark:bg-[#182032] border border-amber-400/50 text-amber-800 dark:text-amber-200 font-semibold hover:opacity-90 whitespace-nowrap"
             >
               + Add Custom Method
             </button>
@@ -195,7 +195,7 @@ export function SplitPaymentInput({
                   }
                 }}
                 placeholder="Method / Account name..."
-                className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
               <select
                 value={customChannel}
@@ -215,7 +215,7 @@ export function SplitPaymentInput({
                   value={customWalletType}
                   onChange={(e) => setCustomWalletType(e.target.value)}
                   placeholder="Wallet type..."
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -224,7 +224,7 @@ export function SplitPaymentInput({
                   value={customChargePct}
                   onChange={(e) => setCustomChargePct(e.target.value)}
                   placeholder="Cash-out fee (%)"
-                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -233,7 +233,7 @@ export function SplitPaymentInput({
                   value={customChargeFlat}
                   onChange={(e) => setCustomChargeFlat(e.target.value)}
                   placeholder={`Flat fee (${currencySymbol})`}
-                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
             )}
@@ -344,7 +344,7 @@ export function SplitPaymentInput({
                     compact
                       ? 'w-24 px-2.5 py-2 text-xs rounded-xl min-h-[40px]'
                       : 'w-28 px-3 py-2 text-xs rounded-xl min-h-[42px]'
-                  } font-mono text-right bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border ${
+                  } font-mono text-right bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
                     exceedsMax ? 'border-rose-400' : 'border-slate-200 dark:border-white/15'
                   }`}
                 />
@@ -430,7 +430,7 @@ export function SplitPaymentInput({
                         }
                       }}
                       placeholder="Method / Account name..."
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                     />
                     <select
                       value={customChannel}
@@ -456,7 +456,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder="Wallet type (e.g. Mobile Wallet)"
-                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -471,7 +471,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder="Cash-out charge (%)"
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -486,7 +486,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder={`Flat charge (${currencySymbol})`}
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   )}

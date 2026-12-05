@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -7,10 +7,22 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-:root,
-[data-theme="colorful"] {
+/* Light Mode Base Tokens (:root only so nested [data-theme] wrappers never reset .dark surfaces) */
+:root {
   color-scheme: light;
-  --erp-primary: #0071e3;
+  --bg-app: #eef2f8;
+  --bg-glass: rgba(255, 255, 255, 0.72);
+  --bg-glass-elevated: rgba(255, 255, 255, 0.88);
+  --bg-surface-solid: #ffffff;
+  --bg-input: rgba(255, 255, 255, 0.9);
+  --text-primary: #1d1d1f;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --border-glass: rgba(255, 255, 255, 0.58);
+  --border-input: rgba(203, 213, 225, 0.9);
+  --accent-primary: #0071e3;
+
+  --erp-primary: var(--accent-primary);
   --erp-primary-hover: #0062c8;
   --erp-success: #16a34a;
   --erp-warning: #d97706;
@@ -18,16 +30,16 @@
   --erp-info: #0d9488;
   --erp-accent: #7c3aed;
 
-  --erp-bg: #eef2f8;
-  --erp-text: #1d1d1f;
-  --erp-text-muted: #64748b;
+  --erp-bg: var(--bg-app);
+  --erp-text: var(--text-primary);
+  --erp-text-muted: var(--text-muted);
 
-  --lg-surface: rgba(255, 255, 255, 0.68);
-  --lg-surface-elevated: rgba(255, 255, 255, 0.82);
-  --lg-surface-subtle: rgba(255, 255, 255, 0.52);
-  --lg-border: rgba(255, 255, 255, 0.55);
-  --lg-border-subtle: rgba(203, 213, 225, 0.65);
-  --lg-highlight: rgba(255, 255, 255, 0.8);
+  --lg-surface: var(--bg-glass);
+  --lg-surface-elevated: var(--bg-glass-elevated);
+  --lg-surface-subtle: rgba(255, 255, 255, 0.58);
+  --lg-border: var(--border-glass);
+  --lg-border-subtle: rgba(203, 213, 225, 0.68);
+  --lg-highlight: rgba(255, 255, 255, 0.82);
   --lg-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
   --lg-dock-shadow: 0 18px 46px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
   --lg-blur: blur(22px) saturate(180%);
@@ -36,13 +48,24 @@
   --erp-sidebar-mid: #163d68;
   --erp-sidebar-to: #1e5087;
 
-  --erp-table-head-bg: rgba(239, 246, 255, 0.85);
+  --erp-table-head-bg: rgba(239, 246, 255, 0.88);
   --erp-table-head-text: #1e3a5f;
   --erp-table-zebra: rgba(248, 250, 252, 0.64);
   --erp-table-hover: rgba(219, 234, 254, 0.45);
 }
 
+[data-theme="colorful"] {
+  --erp-primary: #0071e3;
+  --erp-primary-hover: #0062c8;
+  --erp-success: #16a34a;
+  --erp-warning: #d97706;
+  --erp-danger: #dc2626;
+  --erp-info: #0d9488;
+  --erp-accent: #7c3aed;
+}
+
 [data-theme="classic-blue"] {
+  --accent-primary: #0071e3;
   --erp-primary: #0071e3;
   --erp-primary-hover: #0062c8;
   --erp-success: #15803d;
@@ -62,6 +85,7 @@
 }
 
 [data-theme="calm"] {
+  --accent-primary: #2563eb;
   --erp-primary: #2563eb;
   --erp-primary-hover: #1d4ed8;
   --erp-success: #2e7d5b;
@@ -80,34 +104,49 @@
   --erp-table-hover: rgba(226, 232, 240, 0.45);
 }
 
-/* Smoked Obsidian Dark Mode Tokens */
-.dark {
+/* Global Smoked Obsidian Dark Mode Tokens (.dark and [data-theme="dark"], beating nested [data-theme] selectors) */
+.dark,
+.dark [data-theme],
+[data-theme="dark"],
+[data-theme="dark"] [data-theme] {
   color-scheme: dark;
-  --erp-bg: #090c12;
-  --erp-text: #f1f5f9;
-  --erp-text-muted: #94a3b8;
+  --bg-app: #090c12;
+  --bg-glass: rgba(17, 22, 33, 0.86);
+  --bg-glass-elevated: rgba(17, 22, 33, 0.94);
+  --bg-surface-solid: #111621;
+  --bg-input: rgba(17, 22, 33, 0.92);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-glass: rgba(255, 255, 255, 0.12);
+  --border-input: rgba(255, 255, 255, 0.14);
+  --accent-primary: #38bdf8;
 
-  --lg-surface: rgba(18, 22, 30, 0.72);
-  --lg-surface-elevated: rgba(22, 28, 39, 0.86);
-  --lg-surface-subtle: rgba(26, 33, 46, 0.56);
+  --erp-bg: var(--bg-app);
+  --erp-text: var(--text-primary);
+  --erp-text-muted: var(--text-muted);
+
+  --lg-surface: rgba(17, 22, 33, 0.86);
+  --lg-surface-elevated: rgba(17, 22, 33, 0.94);
+  --lg-surface-subtle: rgba(17, 22, 33, 0.78);
   --lg-border: rgba(255, 255, 255, 0.12);
-  --lg-border-subtle: rgba(255, 255, 255, 0.08);
-  --lg-highlight: rgba(255, 255, 255, 0.15);
-  --lg-shadow: 0 18px 42px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.28);
-  --lg-dock-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), 0 4px 16px rgba(0, 0, 0, 0.36);
+  --lg-border-subtle: rgba(255, 255, 255, 0.12);
+  --lg-highlight: rgba(255, 255, 255, 0.08);
+  --lg-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.30);
+  --lg-dock-shadow: 0 22px 54px rgba(0, 0, 0, 0.65), 0 4px 16px rgba(0, 0, 0, 0.38);
   --lg-blur: blur(24px) saturate(180%);
 
-  --erp-table-head-bg: rgba(30, 41, 59, 0.72);
+  --erp-table-head-bg: #151c2b;
   --erp-table-head-text: #cbd5e1;
-  --erp-table-zebra: rgba(15, 23, 42, 0.42);
-  --erp-table-hover: rgba(56, 189, 248, 0.12);
+  --erp-table-zebra: rgba(17, 22, 33, 0.72);
+  --erp-table-hover: rgba(56, 189, 248, 0.14);
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: var(--erp-bg);
-    color: var(--erp-text);
+    background-color: var(--bg-app);
+    color: var(--text-primary);
     background-image:
       radial-gradient(ellipse 60% 45% at 14% 8%, rgba(0, 113, 227, 0.12) 0%, transparent 65%),
       radial-gradient(ellipse 50% 42% at 86% 14%, rgba(99, 102, 241, 0.10) 0%, transparent 62%),
@@ -116,18 +155,58 @@
     transition: background-color 240ms ease, color 200ms ease;
   }
 
-  .dark body {
-    background-color: #090c12;
-    color: #f1f5f9;
+  .dark body,
+  [data-theme="dark"] body {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
     background-image:
-      radial-gradient(ellipse 62% 48% at 14% 10%, rgba(14, 165, 233, 0.18) 0%, transparent 64%),
-      radial-gradient(ellipse 52% 45% at 86% 16%, rgba(99, 102, 241, 0.16) 0%, transparent 62%),
-      radial-gradient(ellipse 56% 48% at 50% 94%, rgba(16, 185, 129, 0.12) 0%, transparent 68%);
+      radial-gradient(ellipse 62% 48% at 14% 10%, rgba(14, 165, 233, 0.16) 0%, transparent 64%),
+      radial-gradient(ellipse 52% 45% at 86% 16%, rgba(99, 102, 241, 0.14) 0%, transparent 62%),
+      radial-gradient(ellipse 56% 48% at 50% 94%, rgba(16, 185, 129, 0.10) 0%, transparent 68%);
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
   }
+}
+
+/* Global Dark Mode Smoked-Glass Form Controls & Table Contrast Guards (Print Papers Exempted) */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not(.bg-transparent):not(.a4-invoice-sheet):not(.a4-invoice-sheet *):not(.thermal-token-sheet):not(.thermal-token-sheet *):not(.print-only-container):not(.print-only-container *),
+.dark select:not(.bg-transparent):not(.a4-invoice-sheet):not(.a4-invoice-sheet *):not(.thermal-token-sheet):not(.thermal-token-sheet *):not(.print-only-container):not(.print-only-container *),
+.dark textarea:not(.bg-transparent):not(.a4-invoice-sheet):not(.a4-invoice-sheet *):not(.thermal-token-sheet):not(.thermal-token-sheet *):not(.print-only-container):not(.print-only-container *),
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not(.bg-transparent):not(.a4-invoice-sheet):not(.a4-invoice-sheet *):not(.thermal-token-sheet):not(.thermal-token-sheet *):not(.print-only-container):not(.print-only-container *),
+[data-theme="dark"] select:not(.bg-transparent):not(.a4-invoice-sheet):not(.a4-invoice-sheet *):not(.thermal-token-sheet):not(.thermal-token-sheet *):not(.print-only-container):not(.print-only-container *),
+[data-theme="dark"] textarea:not(.bg-transparent):not(.a4-invoice-sheet):not(.a4-invoice-sheet *):not(.thermal-token-sheet):not(.thermal-token-sheet *):not(.print-only-container):not(.print-only-container *) {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border-color: var(--border-input);
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not(.a4-invoice-sheet *):not(.thermal-token-sheet *)::placeholder,
+.dark textarea:not(.a4-invoice-sheet *):not(.thermal-token-sheet *)::placeholder,
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not(.a4-invoice-sheet *):not(.thermal-token-sheet *)::placeholder,
+[data-theme="dark"] textarea:not(.a4-invoice-sheet *):not(.thermal-token-sheet *)::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.dark select option,
+.dark select optgroup,
+[data-theme="dark"] select option,
+[data-theme="dark"] select optgroup {
+  background-color: #111621;
+  color: #f8fafc;
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator,
+.dark input[type="time"]::-webkit-calendar-picker-indicator,
+.dark input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
+[data-theme="dark"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.88) brightness(1.08);
+  opacity: 0.9;
+  cursor: pointer;
 }
 
 /* Authentic Apple Liquid Glass Surfaces */
@@ -170,18 +249,20 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.85);
 }
 
-.dark .liquid-glass-dock {
-  background: rgba(18, 22, 30, 0.78);
+.dark .liquid-glass-dock,
+[data-theme="dark"] .liquid-glass-dock {
+  background: rgba(17, 22, 33, 0.88);
   backdrop-filter: blur(28px) saturate(190%);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     var(--lg-dock-shadow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+    inset 0 1px 1px rgba(255, 255, 255, 0.12);
 }
 
 /* Smooth Dark-Mode Optical Compensation */
-.dark {
+.dark,
+[data-theme="dark"] {
   -webkit-font-smoothing: antialiased;
   letter-spacing: 0.005em;
 }
@@ -213,6 +294,35 @@
   background-color: var(--erp-table-hover);
 }
 
+.dark table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) thead tr,
+[data-theme="dark"] table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) thead tr {
+  background-color: var(--erp-table-head-bg);
+  color: var(--erp-table-head-text);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.dark table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) thead th,
+[data-theme="dark"] table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) thead th {
+  color: #cbd5e1;
+}
+
+.dark table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) tbody tr,
+[data-theme="dark"] table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) tbody tr {
+  background-color: rgba(17, 22, 33, 0.86);
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.dark table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) tbody tr:nth-child(even),
+[data-theme="dark"] table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) tbody tr:nth-child(even) {
+  background-color: rgba(13, 17, 26, 0.92);
+}
+
+.dark table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) tbody tr:hover,
+[data-theme="dark"] table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) tbody tr:hover {
+  background-color: var(--erp-table-hover);
+}
+
 /* Clear Button Hierarchy & Tactile Micro-interactions */
 .btn-primary {
   background-color: var(--erp-primary);
@@ -227,7 +337,7 @@
 }
 
 .btn-secondary {
-  background-color: rgba(255, 255, 255, 0.82);
+  background-color: rgba(255, 255, 255, 0.85);
   color: #334155;
   border: 1px solid rgba(203, 213, 225, 0.9);
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, color 150ms ease, background-color 150ms ease;
@@ -240,13 +350,15 @@
 .btn-secondary:active {
   transform: scale(0.97);
 }
-.dark .btn-secondary {
-  background-color: rgba(30, 41, 59, 0.72);
+.dark .btn-secondary,
+[data-theme="dark"] .btn-secondary {
+  background-color: rgba(17, 22, 33, 0.88);
   color: #e2e8f0;
   border-color: rgba(255, 255, 255, 0.14);
 }
-.dark .btn-secondary:hover {
-  background-color: rgba(38, 51, 72, 0.9);
+.dark .btn-secondary:hover,
+[data-theme="dark"] .btn-secondary:hover {
+  background-color: rgba(24, 32, 48, 0.95);
   border-color: #38bdf8;
   color: #38bdf8;
 }

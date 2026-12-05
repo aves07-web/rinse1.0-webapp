@@ -78,7 +78,7 @@ export function MenuBottomSheet({
         </div>
 
         {/* Sheet Header */}
-        <div className="px-5 pt-3 pb-3.5 border-b border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-3">
+        <div className="px-5 pt-3 pb-3.5 border-b border-slate-200/60 dark:border-white/12 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
               {companyName || 'Rinse'} · Workspace Menu
@@ -144,7 +144,7 @@ export function MenuBottomSheet({
                           className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                             isActive
                               ? 'bg-white/20 text-white'
-                              : 'bg-slate-900/5 dark:bg-white/8'
+                              : 'bg-slate-900/5 dark:bg-[#192132] border border-transparent dark:border-white/12'
                           }`}
                         >
                           <Icon className={`w-4 h-4 ${isActive ? 'text-white' : item.iconColor}`} />
@@ -159,7 +159,7 @@ export function MenuBottomSheet({
           })}
 
           {/* Account Switch / Sign Out Action */}
-          <div className="pt-2 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between gap-3">
+          <div className="pt-2 border-t border-slate-200/60 dark:border-white/12 flex items-center justify-between gap-3">
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
               Tap any module to open immediately
             </span>

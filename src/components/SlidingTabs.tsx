@@ -73,7 +73,7 @@ export function SlidingTabs<T extends string>({
       {indicator.ready && indicator.width > 0 && (
         <span
           aria-hidden="true"
-          className="sliding-tab-indicator pointer-events-none absolute top-0 left-0 rounded-xl bg-white dark:bg-white/15 border border-white/80 dark:border-white/20 shadow-xs"
+          className="sliding-tab-indicator pointer-events-none absolute top-0 left-0 rounded-xl bg-white dark:bg-[#1a2234] border border-white/80 dark:border-white/15 shadow-xs"
           style={{
             width: `${indicator.width}px`,
             height: `${indicator.height}px`,

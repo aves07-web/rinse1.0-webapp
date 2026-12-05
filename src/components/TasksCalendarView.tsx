@@ -147,23 +147,23 @@ export function TasksCalendarView({
   const selectedEvents = getEventsForDate(selectedDateStr);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Task Management &amp; Calendar Automation
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             Schedule washing batches, delivery deadlines, corporate cutoffs, and automated notifications
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-white/8 rounded-xl self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-[#111621] rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setSubTab('calendar')}
             className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'calendar'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -173,7 +173,7 @@ export function TasksCalendarView({
             onClick={() => setSubTab('tasks')}
             className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'tasks'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -183,7 +183,7 @@ export function TasksCalendarView({
             onClick={() => setSubTab('sync')}
             className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'sync'
-                ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -192,11 +192,11 @@ export function TasksCalendarView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
         {/* Left 8 Columns: Active Tab View */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-3.5 sm:space-y-4">
           {subTab === 'calendar' && (
-            <div className="liquid-glass rounded-2xl p-6">
+            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   {currentMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
@@ -204,7 +204,7 @@ export function TasksCalendarView({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setCurrentMonth(new Date(year, month - 1, 1))}
-                    className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/15 transition-colors"
+                    className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] transition-colors"
                     aria-label="Previous month"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -215,13 +215,13 @@ export function TasksCalendarView({
                       setCurrentMonth(new Date(d.getFullYear(), d.getMonth(), 1));
                       setSelectedDateStr(d.toISOString().slice(0, 10));
                     }}
-                    className="px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/15 transition-colors"
+                    className="px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] transition-colors"
                   >
                     Today
                   </button>
                   <button
                     onClick={() => setCurrentMonth(new Date(year, month + 1, 1))}
-                    className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/15 transition-colors"
+                    className="p-2 min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] transition-colors"
                     aria-label="Next month"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -240,7 +240,7 @@ export function TasksCalendarView({
               <div className="grid grid-cols-7 gap-1.5">
                 {calendarCells.map((cell, idx) => {
                   if (!cell) {
-                    return <div key={`empty-${idx}`} className="h-24 rounded-xl bg-white/25 dark:bg-white/[0.03]" />;
+                    return <div key={`empty-${idx}`} className="h-20 sm:h-24 rounded-xl bg-white/25 dark:bg-[#0d121c]" />;
                   }
                   const { tasksOnDate, ordersOnDate } = getEventsForDate(cell.dateStr);
                   const isSelected = cell.dateStr === selectedDateStr;
@@ -251,10 +251,10 @@ export function TasksCalendarView({
                     <button
                       key={cell.dateStr}
                       onClick={() => setSelectedDateStr(cell.dateStr)}
-                      className={`h-24 p-2 rounded-xl text-left flex flex-col justify-between transition-all border ${
+                      className={`h-20 sm:h-24 p-1.5 sm:p-2 rounded-xl text-left flex flex-col justify-between transition-all border ${
                         isSelected
-                          ? 'bg-white dark:bg-white/15 border-[#0071E3] dark:border-[#38BDF8] shadow-sm'
-                          : 'bg-white/60 dark:bg-white/5 border-slate-200/70 dark:border-white/10 hover:bg-white/90 dark:hover:bg-white/10'
+                          ? 'bg-white dark:bg-[#1c263b] border-[#0071E3] dark:border-[#38BDF8] shadow-sm'
+                          : 'bg-white/60 dark:bg-[#111621] border-slate-200/70 dark:border-white/12 hover:bg-white/90 dark:hover:bg-[#1a2234]'
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
@@ -278,7 +278,7 @@ export function TasksCalendarView({
                             key={t.id}
                             className={`text-[10px] truncate font-medium ${
                               t.status === 'Completed'
-                                ? 'text-slate-400 dark:text-slate-500 line-through'
+                                ? 'text-slate-400 dark:text-slate-400 line-through'
                                 : t.priority === 'Urgent'
                                 ? 'text-red-600 dark:text-red-400'
                                 : 'text-[#0071E3] dark:text-[#38BDF8]'
@@ -299,7 +299,7 @@ export function TasksCalendarView({
               </div>
 
               {/* Selected Date Breakdown */}
-              <div className="mt-6 pt-5 border-t border-slate-200/70 dark:border-white/10">
+              <div className="mt-6 pt-5 border-t border-slate-200/70 dark:border-white/12">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                   Schedule for{' '}
                   <span className="font-mono tabular-nums">{selectedDateStr}</span>
@@ -311,7 +311,7 @@ export function TasksCalendarView({
                     {selectedEvents.tasksOnDate.map((t) => (
                       <div
                         key={t.id}
-                        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10"
+                        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -327,7 +327,7 @@ export function TasksCalendarView({
                           </div>
                           <p
                             className={`text-sm font-medium mt-0.5 ${
-                              t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
+                              t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >
                             {t.title}
@@ -336,7 +336,7 @@ export function TasksCalendarView({
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             onClick={() => downloadTaskIcs(t)}
-                            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-slate-100 dark:hover:bg-[#1a2234] transition-colors"
                             title="Export .ics calendar event"
                           >
                             <Download className="w-4 h-4" />
@@ -346,7 +346,7 @@ export function TasksCalendarView({
                             className={`px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg border transition-colors ${
                               t.status === 'Completed'
                                 ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-400'
-                                : 'bg-white dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:text-[#0071E3] dark:hover:text-[#38BDF8]'
+                                : 'bg-white dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:text-[#0071E3] dark:hover:text-[#38BDF8]'
                             }`}
                           >
                             {t.status === 'Completed' ? 'Done' : 'Mark Done'}
@@ -357,7 +357,7 @@ export function TasksCalendarView({
                     {selectedEvents.ordersOnDate.map((o) => (
                       <div
                         key={o.id}
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/10"
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200/70 dark:border-white/12"
                       >
                         <div className="min-w-0">
                           <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
@@ -382,8 +382,8 @@ export function TasksCalendarView({
           )}
 
           {subTab === 'tasks' && (
-            <div className="liquid-glass rounded-2xl p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70 dark:border-white/10">
+            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70 dark:border-white/12">
                 <div className="flex items-center gap-3">
                   <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Operational Task Queue</h2>
                   {state.tasks.length > 0 && (
@@ -498,7 +498,7 @@ export function TasksCalendarView({
                           </div>
                           <p
                             className={`text-sm font-semibold mt-1 ${
-                              t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
+                              t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'
                             }`}
                           >
                             {t.title}
@@ -510,7 +510,7 @@ export function TasksCalendarView({
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           onClick={() => downloadTaskIcs(t)}
-                          className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-white dark:hover:bg-white/10 transition-colors"
+                          className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-white dark:hover:bg-[#1a2234] transition-colors"
                           title="Download .ics calendar invite"
                         >
                           <Calendar className="w-4 h-4" />
@@ -520,7 +520,7 @@ export function TasksCalendarView({
                           className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg border transition-colors ${
                             t.status === 'Completed'
                               ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-white dark:bg-white/8 border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
+                              : 'bg-white dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export function TasksCalendarView({
                               onDeleteTask(t.id);
                             }
                           }}
-                          className="p-2 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-red-500/15 transition-colors"
+                          className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-red-500/15 transition-colors"
                           aria-label="Delete task"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -557,8 +557,8 @@ export function TasksCalendarView({
           )}
 
           {subTab === 'sync' && (
-            <div className="space-y-6">
-              <div className="liquid-glass rounded-2xl p-6 space-y-4">
+            <div className="space-y-3.5 sm:space-y-4">
+              <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
                 <div>
                   <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                     Standard Calendar APIs &amp; iCalendar (.ics) Feed
@@ -570,7 +570,7 @@ export function TasksCalendarView({
                 </div>
 
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Live iCalendar Subscription URL (.ics)</span>
                       <div className="flex items-center gap-2">
@@ -594,14 +594,14 @@ export function TasksCalendarView({
                     <p className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-1.5 break-all">{feedUrl}</p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">REST Calendar Events Endpoint (GET / POST)</span>
                     <p className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-1.5 break-all">{jsonApiUrl}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="liquid-glass rounded-2xl p-6 space-y-4">
+              <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Automated Notification Engine</h2>
@@ -643,7 +643,7 @@ export function TasksCalendarView({
                         className={`px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-lg transition-colors ${
                           rule.enabled
                             ? 'bg-[#0071E3] text-white'
-                            : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-white/15'
+                            : 'bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-[#1e293b]'
                         }`}
                       >
                         {rule.enabled ? 'Active' : 'Disabled'}
@@ -657,8 +657,8 @@ export function TasksCalendarView({
         </div>
 
         {/* Right 4 Columns: Create Scheduled Task Form */}
-        <div className="lg:col-span-4 liquid-glass rounded-2xl p-6">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 pb-3 border-b border-slate-200/70 dark:border-white/10">
+        <div className="lg:col-span-4 liquid-glass rounded-2xl p-3.5 sm:p-5">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 pb-3 border-b border-slate-200/70 dark:border-white/12">
             Schedule Operational Task
           </h2>
           <form onSubmit={handleCreateTask} className="space-y-4 mt-4">
@@ -670,7 +670,7 @@ export function TasksCalendarView({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., Inspect Hotel Regency Ironing Batch"
-                className="w-full px-3 py-2 min-h-[40px] text-sm rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+                className="w-full px-3 py-2 min-h-[40px] text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
 
@@ -713,7 +713,7 @@ export function TasksCalendarView({
                 required
                 value={dueDateTime}
                 onChange={(e) => setDueDateTime(e.target.value)}
-                className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+                className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
 
@@ -741,7 +741,7 @@ export function TasksCalendarView({
                   step={15}
                   value={reminderMinutesBefore}
                   onChange={(e) => setReminderMinutesBefore(Number(e.target.value))}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
                 />
               </div>
             </div>
@@ -753,7 +753,7 @@ export function TasksCalendarView({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Instructions or batch references..."
-                className="w-full px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+                className="w-full px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
 

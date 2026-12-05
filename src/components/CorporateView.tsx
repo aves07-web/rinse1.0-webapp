@@ -541,20 +541,20 @@ export function CorporateView({
   }, [corpRewashRecords]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Corporate Accounts &amp; Linen Movement
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Strictly isolated private catalogues per client, immutable received/delivered logs, and Received-wise or Delivered-wise billing
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            Private client catalogues, physical linen logs, and cycle billing
           </p>
         </div>
 
         <button
           onClick={() => setShowNewCorp((v) => !v)}
-          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl btn-primary self-start sm:self-auto whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-primary self-start sm:self-auto whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           {showNewCorp ? 'Close Form' : 'New Corporate Account'}
@@ -582,7 +582,7 @@ export function CorporateView({
             setCAddress('');
             setShowNewCorp(false);
           }}
-          className="liquid-glass rounded-2xl p-6 grid grid-cols-1 md:grid-cols-3 gap-4"
+          className="liquid-glass rounded-2xl p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-3"
         >
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Organization Name</label>
@@ -591,7 +591,7 @@ export function CorporateView({
               value={cName}
               onChange={(e) => setCName(e.target.value)}
               placeholder="e.g., Westin Hotel Dhaka"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
             />
           </div>
           <div>
@@ -600,7 +600,7 @@ export function CorporateView({
               required
               value={cContact}
               onChange={(e) => setCContact(e.target.value)}
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             />
           </div>
           <div>
@@ -609,7 +609,7 @@ export function CorporateView({
               required
               value={cPhone}
               onChange={(e) => setCPhone(e.target.value)}
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             />
           </div>
           <div>
@@ -642,7 +642,7 @@ export function CorporateView({
             <input
               value={cCutoff}
               onChange={(e) => setCCutoff(e.target.value)}
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
             />
           </div>
           <div className="md:col-span-2 flex flex-wrap items-center gap-3">
@@ -650,7 +650,7 @@ export function CorporateView({
               value={cAddress}
               onChange={(e) => setCAddress(e.target.value)}
               placeholder="Facility address..."
-              className="flex-1 min-w-[200px] min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              className="flex-1 min-w-[200px] min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
             />
             <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap">
               <input
@@ -673,10 +673,10 @@ export function CorporateView({
       )}
 
       {/* Corporate Account Switcher + Main Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
         <div className="lg:col-span-4 liquid-glass rounded-2xl overflow-hidden divide-y divide-slate-200/60 dark:divide-white/10">
           {state.corporateCustomers.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
               No corporate accounts yet. Click &ldquo;New Corporate Account&rdquo; to add one.
             </div>
           ) : (
@@ -691,10 +691,10 @@ export function CorporateView({
                   setMovProdId(corp.products[0]?.id || '');
                   setMovSrvId(corp.services[0]?.id || '');
                 }}
-                className={`w-full text-left p-4 transition-colors border-l-2 ${
+                className={`w-full text-left p-3 transition-colors border-l-2 ${
                   isSelected
-                    ? 'bg-white/85 dark:bg-white/10 border-l-[#0071E3] dark:border-l-[#38BDF8]'
-                    : 'border-l-transparent hover:bg-white/50 dark:hover:bg-white/5'
+                    ? 'bg-white/85 dark:bg-[#182032] border-l-[#0071E3] dark:border-l-[#38BDF8]'
+                    : 'border-l-transparent hover:bg-white/50 dark:hover:bg-[#1a2234]'
                 }`}
               >
                 <div className="flex items-center justify-between text-xs">
@@ -703,23 +703,23 @@ export function CorporateView({
                     {corp.billingBasis}
                   </span>
                 </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-1.5">
                   <span
                     className="w-2.5 h-2.5 rounded-sm shrink-0 inline-block"
                     style={{ backgroundColor: brandColor }}
                   />
-                  <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
-                  <span className={corp.active === false ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
+                  <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 shrink-0" />
+                  <span className={`truncate ${corp.active === false ? 'line-through text-slate-400 dark:text-slate-400' : ''}`}>
                     {corp.name}
                   </span>
                   {corp.active === false && (
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300 shrink-0">
                       Inactive
                     </span>
                   )}
                 </p>
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
-                  <span>{corp.billingCycle} · {corp.products.length} private items</span>
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                  <span>{corp.billingCycle} · {corp.products.length} items</span>
                   <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">
                     Due {formatMoney(corp.outstandingBalance, sym)}
                   </span>
@@ -730,11 +730,11 @@ export function CorporateView({
           )}
         </div>
 
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-4">
           {activeCorp ? (
             <>
               {/* Account Header + Mode Tabs */}
-              <div className="liquid-glass rounded-2xl p-6 space-y-4">
+              <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -860,7 +860,7 @@ export function CorporateView({
               </div>
 
               {subTab === 'movements' && (
-                <div className="space-y-6">
+                <div className="space-y-4">
                   {/* Log Movement Form (strictly from activeCorp private catalogue) */}
                   <form
                     onSubmit={(e) => {
@@ -889,7 +889,7 @@ export function CorporateView({
                       setMovReason('');
                       setMovOrderErr('');
                     }}
-                    className="liquid-glass rounded-2xl p-6 space-y-4"
+                    className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -901,7 +901,7 @@ export function CorporateView({
                           type="date"
                           value={movDate}
                           onChange={(e) => setMovDate(e.target.value)}
-                          className="min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <label className="text-[11px] font-medium text-slate-600 dark:text-slate-300 ml-1">
                           Batch / Order ID:
@@ -914,7 +914,7 @@ export function CorporateView({
                             setMovOrderId(e.target.value);
                             setMovOrderErr('');
                           }}
-                          className={`w-36 min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 border ${
+                          className={`w-36 min-h-[34px] px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
                             !movOrderCheck.valid || movOrderErr
                               ? 'border-red-400 dark:border-red-400/70'
                               : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
@@ -993,7 +993,7 @@ export function CorporateView({
                             min={1}
                             value={movQty}
                             onChange={(e) => setMovQty(Math.max(1, Number(e.target.value)))}
-                            className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </div>
                         <div className="md:col-span-3 flex gap-2">
@@ -1002,7 +1002,7 @@ export function CorporateView({
                             value={movReason}
                             onChange={(e) => setMovReason(e.target.value)}
                             placeholder="Batch note..."
-                            className="flex-1 min-w-0 min-h-[38px] px-2.5 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                            className="flex-1 min-w-0 min-h-[38px] px-2.5 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <button
                             type="submit"
@@ -1023,7 +1023,7 @@ export function CorporateView({
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse erp-table">
                         <thead>
-                          <tr className="border-b border-slate-200/70 dark:border-white/10">
+                          <tr className="border-b border-slate-200/70 dark:border-white/12">
                             <th className="py-2 px-2 whitespace-nowrap">Product + Service</th>
                             <th className="py-2 px-2 text-right whitespace-nowrap">Total Received</th>
                             <th className="py-2 px-2 text-right whitespace-nowrap">Total Delivered</th>
@@ -1054,7 +1054,7 @@ export function CorporateView({
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse erp-table">
                         <thead>
-                          <tr className="border-b border-slate-200/70 dark:border-white/10">
+                          <tr className="border-b border-slate-200/70 dark:border-white/12">
                             <th className="py-2 px-2 whitespace-nowrap">Date / Batch</th>
                             <th className="py-2 px-2 whitespace-nowrap">Event</th>
                             <th className="py-2 px-2 whitespace-nowrap">Item &amp; Service</th>
@@ -1070,7 +1070,7 @@ export function CorporateView({
                               <td className="py-2.5 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                 <p>{new Date(m.date).toLocaleDateString()}</p>
                                 {m.orderId && (
-                                  <p className="text-[10px] text-slate-400 dark:text-slate-500">{m.orderId}</p>
+                                  <p className="text-[10px] text-slate-400 dark:text-slate-400">{m.orderId}</p>
                                 )}
                               </td>
                               <td className="py-2.5 px-2 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
@@ -1159,7 +1159,7 @@ export function CorporateView({
                                             },
                                           });
                                         }}
-                                          className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                          className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                           title={
                                             isOwner
                                               ? 'Delete movement (Owner Override)'
@@ -1206,13 +1206,13 @@ export function CorporateView({
                           value={newProdName}
                           onChange={(e) => setNewProdName(e.target.value)}
                           placeholder="New private product..."
-                          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                         />
                         <input
                           value={newProdType}
                           onChange={(e) => setNewProdType(e.target.value)}
                           placeholder="Type"
-                          className="w-28 px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="w-28 px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                         />
                         <button
                           type="submit"
@@ -1235,11 +1235,11 @@ export function CorporateView({
                           value={newSrvName}
                           onChange={(e) => setNewSrvName(e.target.value)}
                           placeholder="New private service..."
-                          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                         />
                         <button
                           type="submit"
-                          className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.97]"
+                          className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97]"
                         >
                           Add Service
                         </button>
@@ -1249,7 +1249,7 @@ export function CorporateView({
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse erp-table">
                         <thead>
-                          <tr className="border-b border-slate-200/70 dark:border-white/10">
+                          <tr className="border-b border-slate-200/70 dark:border-white/12">
                             <th className="py-2.5 px-3">Product</th>
                             <th className="py-2.5 px-3">Type</th>
                             {activeCorp.services.map((s) => {
@@ -1275,7 +1275,7 @@ export function CorporateView({
                                               onDeleteCorporateService(activeCorp.id, s.id),
                                           })
                                         }
-                                        className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                        className="text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                         title={`Delete service ${s.name}`}
                                       >
                                         <Trash2 className="w-3 h-3" />
@@ -1393,7 +1393,7 @@ export function CorporateView({
                                             onDeleteCorporateProduct?.(activeCorp.id, p.id),
                                         })
                                       }
-                                      className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                      className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                       title={`Delete ${p.name}`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -1410,8 +1410,8 @@ export function CorporateView({
                 )}
 
                 {subTab === 'billing' && (
-                  <div className="space-y-6">
-                    <div className="liquid-glass rounded-2xl p-6 space-y-4">
+                  <div className="space-y-4">
+                    <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-4">
                         <div>
                           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -1449,7 +1449,7 @@ export function CorporateView({
                           <div className="overflow-x-auto">
                             <table className="w-full text-left text-xs border-collapse erp-table">
                               <thead>
-                                <tr className="border-b border-slate-200/70 dark:border-white/10">
+                                <tr className="border-b border-slate-200/70 dark:border-white/12">
                                   <th className="py-2 px-2">Date &amp; Event</th>
                                   <th className="py-2 px-2">Product &amp; Service</th>
                                   <th className="py-2 px-2 text-right">Unbilled Qty</th>
@@ -1508,7 +1508,7 @@ export function CorporateView({
                                               }));
                                             }}
                                             aria-label={`Discount for ${item.movement.productName}`}
-                                            className="w-20 px-2 py-1 text-right text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                                            className="w-20 px-2 py-1 text-right text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                                           />
                                           {item.discountPct > 0 && (
                                             <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400">
@@ -1527,7 +1527,7 @@ export function CorporateView({
                             </table>
                           </div>
 
-                          <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-white/5 border border-slate-200/80 dark:border-white/12 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
+                          <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs">
                             <div className="space-y-1">
                               <p className="font-semibold text-slate-800 dark:text-slate-200">
                                 Custom Discount (Applied After Private Rates)
@@ -1541,13 +1541,13 @@ export function CorporateView({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-3">
-                              <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80 dark:bg-white/10">
+                              <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80 dark:bg-[#182032]">
                                 <button
                                   type="button"
                                   onClick={() => setCustomDiscountType('percent')}
                                   className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
                                     customDiscountType === 'percent'
-                                      ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                                      ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs'
                                       : 'text-slate-600 dark:text-slate-300'
                                   }`}
                                 >
@@ -1558,7 +1558,7 @@ export function CorporateView({
                                   onClick={() => setCustomDiscountType('amount')}
                                   className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
                                     customDiscountType === 'amount'
-                                      ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                                      ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs'
                                       : 'text-slate-600 dark:text-slate-300'
                                   }`}
                                 >
@@ -1575,7 +1575,7 @@ export function CorporateView({
                                   value={customDiscountValue}
                                   onChange={(e) => setCustomDiscountValue(e.target.value)}
                                   aria-label="Custom billing discount"
-                                  className="w-24 px-2.5 py-1.5 text-xs font-mono text-right rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                                  className="w-24 px-2.5 py-1.5 text-xs font-mono text-right rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                                 />
                                 <span className="font-mono text-slate-500 dark:text-slate-400">
                                   {customDiscountType === 'percent' ? '%' : sym}
@@ -1598,13 +1598,13 @@ export function CorporateView({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-200/70 dark:border-white/10">
+                          <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-200/70 dark:border-white/12">
                             <input
                               type="text"
                               value={periodLabel}
                               onChange={(e) => setPeriodLabel(e.target.value)}
                               placeholder="Billing period description..."
-                              className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 w-64"
+                              className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-64"
                             />
                           <button
                             type="button"
@@ -1667,8 +1667,8 @@ export function CorporateView({
                   </div>
 
                   {/* Corporate Invoices & Payment Collection */}
-                  <div className="liquid-glass rounded-2xl p-6 space-y-4">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200/70 dark:border-white/10">
+                  <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/12">
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                         Issued Corporate Invoices &amp; Collections
                       </h3>
@@ -1708,7 +1708,7 @@ export function CorporateView({
                             value={targetPayInvoiceId}
                             onChange={(e) => setTargetPayInvoiceId(e.target.value)}
                             placeholder="Auto: Oldest Unpaid"
-                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                            className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <datalist id={`corp-pay-inv-${activeCorp.id}`}>
                             {[...corpInvoices]
@@ -1743,7 +1743,7 @@ export function CorporateView({
                         </div>
                         <button
                           type="submit"
-                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 active:scale-[0.97] whitespace-nowrap self-end"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97] whitespace-nowrap self-end"
                         >
                           <Wallet className="w-3.5 h-3.5" />
                           Record Payment
@@ -1791,7 +1791,7 @@ export function CorporateView({
                                   className="text-left flex items-start gap-2 min-w-0 flex-1"
                                 >
                                   <ChevronDown
-                                    className={`w-4 h-4 mt-0.5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-200 ${
+                                    className={`w-4 h-4 mt-0.5 text-slate-400 dark:text-slate-400 shrink-0 transition-transform duration-200 ${
                                       isExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
                                     }`}
                                   />
@@ -1908,7 +1908,7 @@ export function CorporateView({
                                           onAlternative: onGoToAccounting,
                                         });
                                       }}
-                                      className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
+                                      className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                       title={
                                         isOwner
                                           ? 'Delete invoice (Owner Override)'
@@ -1923,8 +1923,8 @@ export function CorporateView({
 
                               <SqueezeExpandDrawer open={isExpanded}>
                                 <div className="pb-3.5 pl-6 pr-2 space-y-2.5 text-[11px] text-slate-600 dark:text-slate-300">
-                                  <div className="rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5">
-                                    <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200 pb-1 border-b border-slate-200/60 dark:border-white/10">
+                                  <div className="rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5">
+                                    <div className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-200 pb-1 border-b border-slate-200/60 dark:border-white/12">
                                       <span>Billed Line Breakdown</span>
                                       <span className="font-mono">
                                         Mode: {inv.paymentMode || inv.paymentTerms}
@@ -1949,7 +1949,7 @@ export function CorporateView({
                                         </span>
                                       </div>
                                     ))}
-                                    <div className="pt-1.5 border-t border-slate-200/60 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
+                                    <div className="pt-1.5 border-t border-slate-200/60 dark:border-white/12 flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                                       <span>
                                         Subtotal: {formatMoney(inv.subtotal, sym)}
                                         {totalDiscount > 0
@@ -1984,10 +1984,10 @@ export function CorporateView({
               )}
 
               {subTab === 'rewash' && (
-                <div className="space-y-6">
+                <div className="space-y-4">
                   {/* Isolation Notice + KPI Summary */}
-                  <div className="liquid-glass rounded-2xl p-6 space-y-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2.5">
                       <div>
                         <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                           Rewash Inventory Tracker · {activeCorp.name}
@@ -2001,36 +2001,36 @@ export function CorporateView({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 tabular-nums">
-                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 tabular-nums">
+                      <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           Total Rewash Pcs
                         </p>
-                        <p className="text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                        <p className="text-base sm:text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                           {rewashSummary.totalPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">This Month</p>
-                        <p className="text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-0.5">
+                      <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">This Month</p>
+                        <p className="text-base sm:text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-0.5">
                           {rewashSummary.thisMonthPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Pending</p>
-                        <p className="text-lg font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+                      <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Pending</p>
+                        <p className="text-base sm:text-lg font-mono font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
                           {rewashSummary.pendingPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">In Rewash</p>
-                        <p className="text-lg font-mono font-semibold text-violet-700 dark:text-violet-400 mt-0.5">
+                      <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/12">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">In Rewash</p>
+                        <p className="text-base sm:text-lg font-mono font-semibold text-violet-700 dark:text-violet-400 mt-0.5">
                           {rewashSummary.inRewashPieces}
                         </p>
                       </div>
-                      <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200 dark:border-white/12">
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">Completed</p>
-                        <p className="text-lg font-mono font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                      <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/12 col-span-2 sm:col-span-1">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">Completed</p>
+                        <p className="text-base sm:text-lg font-mono font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
                           {rewashSummary.completedPieces}
                         </p>
                       </div>
@@ -2108,7 +2108,7 @@ export function CorporateView({
                               value={rwCustomItemName}
                               onChange={(e) => setRwCustomItemName(e.target.value)}
                               placeholder="e.g., King Duvet Cover"
-                              className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                              className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                             />
                           </div>
                         ) : (
@@ -2120,7 +2120,7 @@ export function CorporateView({
                               value={rwCategory}
                               onChange={(e) => setRwCategory(e.target.value)}
                               placeholder="e.g., Commercial Linen"
-                              className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                              className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                             />
                           </div>
                         )}
@@ -2134,7 +2134,7 @@ export function CorporateView({
                             value={rwServiceName}
                             onChange={(e) => setRwServiceName(e.target.value)}
                             placeholder="Wash & Press..."
-                            className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                            className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <datalist id={`corp-srv-list-${activeCorp.id}`}>
                             {activeCorp.services.map((s) => (
@@ -2153,7 +2153,7 @@ export function CorporateView({
                             min={1}
                             value={rwQty}
                             onChange={(e) => setRwQty(Math.max(1, Number(e.target.value)))}
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </div>
                       </div>
@@ -2168,7 +2168,7 @@ export function CorporateView({
                             value={rwOrderRef}
                             onChange={(e) => setRwOrderRef(e.target.value)}
                             placeholder="Optional e.g. CORD-001"
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <datalist id={`corp-ord-refs-${activeCorp.id}`}>
                             {Array.from(
@@ -2192,7 +2192,7 @@ export function CorporateView({
                             value={rwInvoiceRef}
                             onChange={(e) => setRwInvoiceRef(e.target.value)}
                             placeholder="Optional e.g. CINV-001"
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <datalist id={`corp-inv-refs-${activeCorp.id}`}>
                             {corpInvoices.map((inv) => (
@@ -2209,7 +2209,7 @@ export function CorporateView({
                             type="date"
                             value={rwDate}
                             onChange={(e) => setRwDate(e.target.value)}
-                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                           />
                         </div>
 
@@ -2235,7 +2235,7 @@ export function CorporateView({
                           value={rwReason}
                           onChange={(e) => setRwReason(e.target.value)}
                           placeholder="Reason / quality note (e.g. stubborn oil stain on edge, press crease)..."
-                          className="flex-1 px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="flex-1 px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                         />
                         <button
                           type="submit"
@@ -2249,21 +2249,21 @@ export function CorporateView({
                   )}
 
                   {/* Scroll-Aware Sticky Filters & Rewash Records Table */}
-                  <div className="liquid-glass rounded-2xl p-6 space-y-4 text-xs">
+                  <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5 text-xs">
                     <div
-                      className={`sticky-filter-bar md:sticky md:top-[4.75rem] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
+                      className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
                         isScrolled
                           ? 'py-2 px-3.5 liquid-glass-elevated'
-                          : 'p-3 bg-white/60 dark:bg-white/6 backdrop-blur-xs border-slate-200/70 dark:border-white/10'
+                          : 'p-3 bg-white/60 dark:bg-[#111621] backdrop-blur-xs border-slate-200/70 dark:border-white/12'
                       }`}
                     >
                       <div className="relative flex-1 min-w-[200px]">
-                        <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           value={rwSearch}
                           onChange={(e) => setRwSearch(e.target.value)}
                           placeholder="Filter by item, reason, order or invoice ref..."
-                          className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                          className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                         />
                       </div>
 
@@ -2285,14 +2285,14 @@ export function CorporateView({
                           value={rwDateFrom}
                           onChange={(e) => setRwDateFrom(e.target.value)}
                           title="From date"
-                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <input
                           type="date"
                           value={rwDateTo}
                           onChange={(e) => setRwDateTo(e.target.value)}
                           title="To date"
-                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="px-2.5 py-1.5 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -2333,7 +2333,7 @@ export function CorporateView({
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse erp-table">
                           <thead>
-                            <tr className="border-b border-slate-200/70 dark:border-white/10">
+                            <tr className="border-b border-slate-200/70 dark:border-white/12">
                               <th className="py-2 px-2">Date</th>
                               <th className="py-2 px-2">Item &amp; Details</th>
                               <th className="py-2 px-2">Origin Refs</th>
@@ -2357,19 +2357,19 @@ export function CorporateView({
                                     className={`cursor-pointer transition-colors border-l-2 ${
                                       isRwExpanded
                                         ? 'border-l-[#0071E3] dark:border-l-[#38BDF8] bg-blue-50/35 dark:bg-sky-500/10'
-                                        : 'border-l-transparent hover:bg-slate-50/70 dark:hover:bg-white/5'
+                                        : 'border-l-transparent hover:bg-slate-50/70 dark:hover:bg-[#1a2234]'
                                     }`}
                                   >
                                     <td className="py-2.5 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                                       <p className="inline-flex items-center gap-1">
                                         <ChevronDown
-                                          className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
+                                          className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-400 transition-transform duration-200 ${
                                             isRwExpanded ? 'rotate-180 text-[#0071E3] dark:text-[#38BDF8]' : ''
                                           }`}
                                         />
                                         {new Date(rec.loggedDate).toLocaleDateString()}
                                       </p>
-                                      <p className="text-[10px] text-slate-400 dark:text-slate-500 pl-4">
+                                      <p className="text-[10px] text-slate-400 dark:text-slate-400 pl-4">
                                         {rec.id}
                                       </p>
                                     </td>
@@ -2389,7 +2389,7 @@ export function CorporateView({
                                         <p>Inv: {rec.originalInvoiceRef}</p>
                                       )}
                                       {!rec.originalOrderRef && !rec.originalInvoiceRef && (
-                                        <span className="text-slate-400 dark:text-slate-500">—</span>
+                                        <span className="text-slate-400 dark:text-slate-400">—</span>
                                       )}
                                     </td>
                                     <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
@@ -2397,7 +2397,7 @@ export function CorporateView({
                                     </td>
                                     <td className="py-2.5 px-2">
                                       <p className="text-slate-700 dark:text-slate-200">{rec.reason}</p>
-                                      <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                                      <p className="text-[10px] text-slate-400 dark:text-slate-400">
                                         By {rec.loggedBy}
                                       </p>
                                     </td>
@@ -2469,7 +2469,7 @@ export function CorporateView({
                                                   onDeleteCorporateRewash(rec.id),
                                               })
                                             }
-                                            className="p-1 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                                            className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded"
                                             title="Delete rewash entry"
                                           >
                                             <Trash2 className="w-3.5 h-3.5" />
@@ -2481,7 +2481,7 @@ export function CorporateView({
                                   <tr className="border-0">
                                     <td colSpan={7} className="p-0 border-0">
                                       <SqueezeExpandDrawer open={isRwExpanded}>
-                                        <div className="px-4 py-2.5 bg-blue-50/30 dark:bg-sky-500/10 border-b border-slate-200/70 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="px-4 py-2.5 bg-blue-50/30 dark:bg-sky-500/10 border-b border-slate-200/70 dark:border-white/12 text-[11px] text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
                                           <span>
                                             Rewash Audit: <b>{rec.quantity}</b> pcs of{' '}
                                             <b>{rec.itemName}</b> ({rec.serviceName || 'Laundry'}) ·
@@ -2529,7 +2529,7 @@ export function CorporateView({
             className="w-full max-w-md liquid-glass-elevated rounded-2xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/10">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/12">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Generate Corporate Invoice
@@ -2541,7 +2541,7 @@ export function CorporateView({
               <button
                 type="button"
                 onClick={() => setInvoiceDialogOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2561,7 +2561,7 @@ export function CorporateView({
                     setCorpInvErr('');
                   }}
                   placeholder="CINV-0001"
-                  className={`w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 border focus:outline-none ${
+                  className={`w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
                     !corpInvCheck.valid || corpInvErr
                       ? 'border-red-400 dark:border-red-400/70'
                       : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
@@ -2591,7 +2591,7 @@ export function CorporateView({
                 <input
                   value={periodLabel}
                   onChange={(e) => setPeriodLabel(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
 
@@ -2604,7 +2604,7 @@ export function CorporateView({
                     type="date"
                     value={invIssueDate}
                     onChange={(e) => setInvIssueDate(e.target.value)}
-                    className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -2615,23 +2615,23 @@ export function CorporateView({
                     type="date"
                     value={invDueDate}
                     onChange={(e) => setInvDueDate(e.target.value)}
-                    className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/12 space-y-2">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-medium text-slate-700 dark:text-slate-300">
                     Custom Discount (After Private Rate)
                   </label>
-                  <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80 dark:bg-white/10">
+                  <div className="inline-flex p-0.5 rounded-lg bg-slate-200/80 dark:bg-[#182032]">
                     <button
                       type="button"
                       onClick={() => setCustomDiscountType('percent')}
                       className={`px-2 py-0.5 text-[11px] font-semibold rounded-md ${
                         customDiscountType === 'percent'
-                          ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -2642,7 +2642,7 @@ export function CorporateView({
                       onClick={() => setCustomDiscountType('amount')}
                       className={`px-2 py-0.5 text-[11px] font-semibold rounded-md ${
                         customDiscountType === 'amount'
-                          ? 'bg-white dark:bg-white/15 text-slate-900 dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -2659,7 +2659,7 @@ export function CorporateView({
                     value={customDiscountValue}
                     onChange={(e) => setCustomDiscountValue(e.target.value)}
                     placeholder="0"
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <span className="text-slate-500 dark:text-slate-400 font-mono shrink-0">
                     {customDiscountType === 'percent' ? '%' : sym}
@@ -2667,7 +2667,7 @@ export function CorporateView({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-white/80 dark:bg-white/6 border border-slate-200/80 dark:border-white/12 space-y-1.5 tabular-nums">
+              <div className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-1.5 tabular-nums">
                 <div className="flex items-center justify-between text-violet-700 dark:text-violet-400 font-medium">
                   <span>{unbilledItems.length} unbilled line(s) (Private Rate Subtotal)</span>
                   <span className="font-mono">{formatMoney(unbilledTotal, sym)}</span>
@@ -2684,7 +2684,7 @@ export function CorporateView({
                     <span className="font-mono">-{formatMoney(corpBillDiscountAmount, sym)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/10 font-semibold text-[#0071E3] dark:text-[#38BDF8]">
+                <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-[#0071E3] dark:text-[#38BDF8]">
                   <span>Final Invoice Total</span>
                   <span className="font-mono">
                     {formatMoney(corpBillNetTotal, sym)}
@@ -2788,7 +2788,7 @@ export function CorporateView({
             }}
             className="w-full max-w-2xl liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Corporate Account · {activeCorp.id}
@@ -2800,7 +2800,7 @@ export function CorporateView({
               <button
                 type="button"
                 onClick={() => setCustCorpOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2815,7 +2815,7 @@ export function CorporateView({
                   required
                   value={ecName}
                   onChange={(e) => setEcName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -2825,7 +2825,7 @@ export function CorporateView({
                 <input
                   value={ecContact}
                   onChange={(e) => setEcContact(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -2835,7 +2835,7 @@ export function CorporateView({
                 <input
                   value={ecPhone}
                   onChange={(e) => setEcPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -2849,7 +2849,7 @@ export function CorporateView({
                   step="0.5"
                   value={ecDiscount}
                   onChange={(e) => setEcDiscount(Number(e.target.value))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -2890,13 +2890,13 @@ export function CorporateView({
                     value={ecAddress}
                     onChange={(e) => setEcAddress(e.target.value)}
                     placeholder="Address..."
-                    className="px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 min-h-[38px]"
+                    className="px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 min-h-[38px]"
                   />
                   <input
                     value={ecCutoff}
                     onChange={(e) => setEcCutoff(e.target.value)}
                     placeholder="Cutoff schedule..."
-                    className="px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 min-h-[38px]"
+                    className="px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 min-h-[38px]"
                   />
                 </div>
               </div>
@@ -2917,7 +2917,7 @@ export function CorporateView({
                     step="0.01"
                     value={ecOutstanding}
                     onChange={(e) => setEcOutstanding(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                 </div>
                 <div>
@@ -2928,7 +2928,7 @@ export function CorporateView({
                     type="date"
                     value={ecAdjDate}
                     onChange={(e) => setEcAdjDate(e.target.value)}
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                 </div>
                 <div>
@@ -2954,11 +2954,11 @@ export function CorporateView({
                 value={ecAdjReason}
                 onChange={(e) => setEcAdjReason(e.target.value)}
                 placeholder="Reason for adjustment..."
-                className="w-full px-3 py-1.5 rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 min-h-[36px]"
+                className="w-full px-3 py-1.5 rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 min-h-[36px]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
               <button
                 type="button"
                 onClick={() => setCustCorpOpen(false)}
@@ -3001,14 +3001,14 @@ export function CorporateView({
             }}
             className="w-full max-w-lg liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 text-xs my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Customize Movement · {editMovTarget.orderId || editMovTarget.id}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditMovTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3023,7 +3023,7 @@ export function CorporateView({
                   required
                   value={emDate}
                   onChange={(e) => setEmDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3033,7 +3033,7 @@ export function CorporateView({
                 <input
                   value={emOrderId}
                   onChange={(e) => setEmOrderId(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3063,7 +3063,7 @@ export function CorporateView({
                   min={0}
                   value={emQty}
                   onChange={(e) => setEmQty(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3108,7 +3108,7 @@ export function CorporateView({
                   step="0.5"
                   value={emUnitPrice}
                   onChange={(e) => setEmUnitPrice(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3118,11 +3118,11 @@ export function CorporateView({
                 <input
                   value={emReason}
                   onChange={(e) => setEmReason(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
               <button
                 type="button"
                 onClick={() => setEditMovTarget(null)}
@@ -3170,7 +3170,7 @@ export function CorporateView({
             }}
             className="w-full max-w-3xl liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 my-auto text-xs"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Customize Corporate Invoice · {editInvTarget.id}
@@ -3182,7 +3182,7 @@ export function CorporateView({
               <button
                 type="button"
                 onClick={() => setEditInvTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3198,7 +3198,7 @@ export function CorporateView({
                   required
                   value={eiIssuedAt}
                   onChange={(e) => setEiIssuedAt(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3210,7 +3210,7 @@ export function CorporateView({
                   required
                   value={eiDueDate}
                   onChange={(e) => setEiDueDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3220,7 +3220,7 @@ export function CorporateView({
                 <input
                   value={eiPeriod}
                   onChange={(e) => setEiPeriod(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
             </div>
@@ -3256,7 +3256,7 @@ export function CorporateView({
                 return (
                 <div
                   key={i}
-                  className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50/80 dark:bg-white/6 border border-slate-200/80 dark:border-white/12"
+                  className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-slate-50/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
                 >
                   <div className="col-span-2 sm:col-span-3">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">
@@ -3271,7 +3271,7 @@ export function CorporateView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
+                      className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-2">
@@ -3287,7 +3287,7 @@ export function CorporateView({
                           )
                         )
                       }
-                      className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
+                      className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -3308,7 +3308,7 @@ export function CorporateView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
+                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -3330,7 +3330,7 @@ export function CorporateView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
+                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-2">
@@ -3353,7 +3353,7 @@ export function CorporateView({
                           })
                         );
                       }}
-                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
+                      className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[34px]"
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-1 flex items-center justify-end gap-1 pb-1">
@@ -3375,7 +3375,7 @@ export function CorporateView({
               })}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/10">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/70 dark:border-white/12">
               <div>
                 <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Discount ({sym})
@@ -3385,7 +3385,7 @@ export function CorporateView({
                   min={0}
                   value={eiDiscount}
                   onChange={(e) => setEiDiscount(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 />
               </div>
               <div>
@@ -3397,7 +3397,7 @@ export function CorporateView({
                   min={0}
                   value={eiExtra}
                   onChange={(e) => setEiExtra(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 />
               </div>
               <div>
@@ -3409,7 +3409,7 @@ export function CorporateView({
                   min={0}
                   value={eiPaid}
                   onChange={(e) => setEiPaid(Math.max(0, Number(e.target.value)))}
-                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                  className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
                 />
               </div>
               <div>
@@ -3430,7 +3430,7 @@ export function CorporateView({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200/70 dark:border-white/12">
               <button
                 type="button"
                 onClick={() => setEditInvTarget(null)}
@@ -3475,7 +3475,7 @@ export function CorporateView({
             }}
             className="w-full max-w-lg liquid-glass-elevated rounded-2xl shadow-2xl p-6 space-y-4 text-xs my-auto"
           >
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3">
+            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/12 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Edit Rewash Entry · {editRewashTarget.id}
@@ -3487,7 +3487,7 @@ export function CorporateView({
               <button
                 type="button"
                 onClick={() => setEditRewashTarget(null)}
-                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3502,7 +3502,7 @@ export function CorporateView({
                   required
                   value={erItemName}
                   onChange={(e) => setErItemName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3512,7 +3512,7 @@ export function CorporateView({
                 <input
                   value={erCategory}
                   onChange={(e) => setErCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3522,7 +3522,7 @@ export function CorporateView({
                 <input
                   value={erServiceName}
                   onChange={(e) => setErServiceName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3535,7 +3535,7 @@ export function CorporateView({
                   required
                   value={erQty}
                   onChange={(e) => setErQty(Math.max(1, Number(e.target.value)))}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3545,7 +3545,7 @@ export function CorporateView({
                 <input
                   value={erOrderRef}
                   onChange={(e) => setErOrderRef(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3555,7 +3555,7 @@ export function CorporateView({
                 <input
                   value={erInvoiceRef}
                   onChange={(e) => setErInvoiceRef(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3567,7 +3567,7 @@ export function CorporateView({
                   required
                   value={erDate}
                   onChange={(e) => setErDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                  className="w-full px-3 py-2 font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
                 />
               </div>
               <div>
@@ -3594,11 +3594,11 @@ export function CorporateView({
                 required
                 value={erReason}
                 onChange={(e) => setErReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                className="w-full px-3 py-2 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/10">
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
               <button
                 type="button"
                 onClick={() => setEditRewashTarget(null)}

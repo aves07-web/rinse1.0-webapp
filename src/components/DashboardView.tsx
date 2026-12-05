@@ -87,37 +87,37 @@ export function DashboardView({
   });
 
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
+    <div className="space-y-3.5 sm:space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
             Operations &amp; Financial Overview
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
             {state.settings.companyName} · {pendingOrders.length} active retail orders ·{' '}
-            {upcomingTasks.length} scheduled tasks due
+            {upcomingTasks.length} tasks due
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             onClick={() => onNavigate('analytics')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200/80 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/14 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/80 dark:bg-[#161B26]/85 border border-slate-200/80 dark:border-white/14 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] whitespace-nowrap"
           >
             <TrendingUp className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
             Analytics
           </button>
           <button
             onClick={() => onNavigate('tasks')}
-            className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 text-xs font-medium rounded-xl bg-white/80 dark:bg-white/8 border border-slate-200/80 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-white/14 transition-all active:scale-[0.97] whitespace-nowrap"
+            className="inline-flex items-center justify-center min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/80 dark:bg-[#161B26]/85 border border-slate-200/80 dark:border-white/14 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] transition-all active:scale-[0.97] whitespace-nowrap"
           >
-            Task Calendar
+            Tasks
           </button>
           <button
             onClick={onNewOrder}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 text-xs font-medium rounded-xl btn-primary transition-all active:scale-[0.97] whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-primary transition-all active:scale-[0.97] whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
-            New Retail Order
+            New Order
           </button>
         </div>
       </div>
@@ -137,11 +137,11 @@ export function DashboardView({
         </div>
       )}
 
-      {/* 4-Column KPI Drill-Down Strip with Liquid Glass & Controlled Dark-Mode Color Accents */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+      {/* 4-Column KPI Drill-Down Strip (Compact 2x2 Mobile Grid) */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
         <button
           onClick={() => onNavigate('orders')}
-          className={`text-left rounded-2xl p-4 sm:p-5 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs ${
+          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
             theme === 'calm'
               ? 'bg-sky-50/65 dark:bg-sky-500/12 border border-sky-200/70 dark:border-sky-400/25 border-l-sky-500 hover:bg-sky-50/85 dark:hover:bg-sky-500/18'
               : theme === 'classic-blue'
@@ -149,26 +149,26 @@ export function DashboardView({
               : 'bg-blue-50/75 dark:bg-sky-500/12 border border-blue-200/80 dark:border-sky-400/25 border-l-[#0071E3] hover:bg-blue-50 dark:hover:bg-sky-500/18'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-blue-900 dark:text-sky-200">
-              <span className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-sky-500/25 text-[#0071E3] dark:text-sky-300 flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-blue-900 dark:text-sky-200 truncate">
+              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-100 dark:bg-sky-500/25 text-[#0071E3] dark:text-sky-300 flex items-center justify-center shrink-0">
                 <ClipboardList className="w-3.5 h-3.5" />
               </span>
-              Active Retail Orders
+              <span className="truncate">Active Orders</span>
             </span>
-            <ArrowUpRight className="w-4 h-4 text-blue-400 dark:text-sky-400 group-hover:text-[#0071E3] dark:group-hover:text-sky-200 transition-colors" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-blue-400 dark:text-sky-400 group-hover:text-[#0071E3] dark:group-hover:text-sky-200 transition-colors shrink-0" />
           </div>
-          <p className="text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-2.5 tabular-nums font-mono">
+          <p className="text-lg sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1.5 sm:mt-2 tabular-nums font-mono truncate">
             {pendingOrders.length}
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
-            {readyOrders.length} ready to deliver · {notReceivedOrders.length} awaiting receipt
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+            {readyOrders.length} ready · {notReceivedOrders.length} awaiting
           </p>
         </button>
 
         <button
           onClick={() => onNavigate('accounting')}
-          className={`text-left rounded-2xl p-4 sm:p-5 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs ${
+          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
             theme === 'calm'
               ? 'bg-emerald-50/60 dark:bg-emerald-500/12 border border-emerald-200/70 dark:border-emerald-400/25 border-l-emerald-500 hover:bg-emerald-50/85 dark:hover:bg-emerald-500/18'
               : theme === 'classic-blue'
@@ -176,26 +176,26 @@ export function DashboardView({
               : 'bg-emerald-50/75 dark:bg-emerald-500/12 border border-emerald-200/80 dark:border-emerald-400/25 border-l-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/18'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-950 dark:text-emerald-200">
-              <span className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-950 dark:text-emerald-200 truncate">
+              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-100 dark:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5" />
               </span>
-              Cash &amp; Collections
+              <span className="truncate">Cash &amp; Bank</span>
             </span>
-            <ArrowUpRight className="w-4 h-4 text-emerald-400 group-hover:text-emerald-700 dark:group-hover:text-emerald-200 transition-colors" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 group-hover:text-emerald-700 dark:group-hover:text-emerald-200 transition-colors shrink-0" />
           </div>
-          <p className="text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-2.5 tabular-nums font-mono">
+          <p className="text-lg sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1.5 sm:mt-2 tabular-nums font-mono truncate">
             {formatMoney(cashAndBank, sym)}
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 tabular-nums">
-            Receivables due: {formatMoney(retailAR + corpAR, sym)}
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums truncate">
+            Due: {formatMoney(retailAR + corpAR, sym)}
           </p>
         </button>
 
         <button
           onClick={() => onNavigate('reports')}
-          className={`text-left rounded-2xl p-4 sm:p-5 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs ${
+          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
             theme === 'calm'
               ? 'bg-amber-50/55 dark:bg-amber-500/12 border border-amber-200/70 dark:border-amber-400/25 border-l-amber-500 hover:bg-amber-50/80 dark:hover:bg-amber-500/18'
               : theme === 'classic-blue'
@@ -203,17 +203,17 @@ export function DashboardView({
               : 'bg-orange-50/75 dark:bg-amber-500/12 border border-orange-200/80 dark:border-amber-400/25 border-l-orange-500 hover:bg-orange-50 dark:hover:bg-amber-500/18'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-orange-950 dark:text-amber-200">
-              <span className="w-7 h-7 rounded-lg bg-orange-100 dark:bg-amber-500/25 text-orange-600 dark:text-amber-300 flex items-center justify-center">
+          <div className="flex items-center justify-between gap-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-orange-950 dark:text-amber-200 truncate">
+              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-orange-100 dark:bg-amber-500/25 text-orange-600 dark:text-amber-300 flex items-center justify-center shrink-0">
                 <TrendingUp className="w-3.5 h-3.5" />
               </span>
-              Profit &amp; Expenses
+              <span className="truncate">Net Profit</span>
             </span>
-            <ArrowUpRight className="w-4 h-4 text-orange-400 dark:text-amber-400 group-hover:text-orange-600 dark:group-hover:text-amber-200 transition-colors" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-orange-400 dark:text-amber-400 group-hover:text-orange-600 dark:group-hover:text-amber-200 transition-colors shrink-0" />
           </div>
           <p
-            className={`text-2xl font-semibold mt-2.5 tabular-nums font-mono ${
+            className={`text-lg sm:text-2xl font-semibold mt-1.5 sm:mt-2 tabular-nums font-mono truncate ${
               statements.netProfit >= 0
                 ? 'text-emerald-700 dark:text-emerald-300'
                 : 'text-red-600 dark:text-red-400'
@@ -221,14 +221,14 @@ export function DashboardView({
           >
             {formatMoney(statements.netProfit, sym)}
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums truncate">
             Rev {formatMoney(statements.totalRevenue, sym)} · Exp {formatMoney(statements.totalExpense, sym)}
           </p>
         </button>
 
         <button
           onClick={() => onNavigate('inventory')}
-          className={`text-left rounded-2xl p-4 sm:p-5 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs ${
+          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
             theme === 'calm'
               ? 'bg-purple-50/55 dark:bg-purple-500/12 border border-purple-200/70 dark:border-purple-400/25 border-l-purple-500 hover:bg-purple-50/80 dark:hover:bg-purple-500/18'
               : theme === 'classic-blue'
@@ -236,10 +236,10 @@ export function DashboardView({
               : 'bg-purple-50/75 dark:bg-purple-500/12 border border-purple-200/80 dark:border-purple-400/25 border-l-purple-600 hover:bg-purple-50 dark:hover:bg-purple-500/18'
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-purple-950 dark:text-purple-200">
+          <div className="flex items-center justify-between gap-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-purple-950 dark:text-purple-200 truncate">
               <span
-                className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${
                   lowStockChemicals.length > 0
                     ? 'bg-red-100 dark:bg-red-500/25 text-red-600 dark:text-red-300'
                     : 'bg-purple-100 dark:bg-purple-500/25 text-purple-700 dark:text-purple-300'
@@ -247,14 +247,14 @@ export function DashboardView({
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
               </span>
-              Net Sales &amp; Alerts
+              <span className="truncate">Net Sales</span>
             </span>
-            <ArrowUpRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-200 transition-colors" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-200 transition-colors shrink-0" />
           </div>
-          <p className="text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-2.5 tabular-nums font-mono">
+          <p className="text-lg sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1.5 sm:mt-2 tabular-nums font-mono truncate">
             {formatMoney(totalNetSales, sym)}
           </p>
-          <p className="text-xs mt-1.5 tabular-nums">
+          <p className="text-[11px] mt-0.5 tabular-nums truncate">
             <span
               className={
                 lowStockChemicals.length > 0
@@ -262,12 +262,12 @@ export function DashboardView({
                   : 'text-slate-600 dark:text-slate-300'
               }
             >
-              {lowStockChemicals.length} low-stock alert(s)
+              {lowStockChemicals.length} low-stock
             </span>
             {totalDiscountsTracked > 0 && (
               <span className="text-slate-500 dark:text-slate-400">
                 {' '}
-                · Disc: {formatMoney(totalDiscountsTracked, sym)}
+                · Disc {formatMoney(totalDiscountsTracked, sym)}
               </span>
             )}
           </p>
@@ -275,11 +275,11 @@ export function DashboardView({
       </div>
 
       {/* Main 2-Column Analytical & Task Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
         {/* Left 7 Columns: Tasks + Active Orders */}
-        <div className="lg:col-span-7 space-y-5 sm:space-y-6">
-          <div className="liquid-glass rounded-2xl p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200/70 dark:border-white/10">
+        <div className="lg:col-span-7 space-y-3.5 sm:space-y-5">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   Scheduled Tasks &amp; Delivery Deadlines
@@ -298,7 +298,7 @@ export function DashboardView({
 
             {upcomingTasks.length === 0 ? (
               <div className="py-8 text-center">
-                <CalendarClock className="w-6 h-6 text-slate-400 dark:text-slate-500 mx-auto mb-2" />
+                <CalendarClock className="w-6 h-6 text-slate-400 dark:text-slate-400 mx-auto mb-2" />
                 <p className="text-sm text-slate-600 dark:text-slate-400">No pending scheduled tasks.</p>
               </div>
             ) : (
@@ -335,7 +335,7 @@ export function DashboardView({
                       </div>
                       <button
                         onClick={() => onCompleteTask(task.id)}
-                        className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-white/8 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] whitespace-nowrap shrink-0"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Complete
@@ -347,8 +347,8 @@ export function DashboardView({
             )}
           </div>
 
-          <div className="liquid-glass rounded-2xl p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200/70 dark:border-white/10">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Active Retail Order Queue</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -366,18 +366,18 @@ export function DashboardView({
             <div className="overflow-x-auto mt-2 -mx-1 px-1">
               <table className="w-full text-left border-collapse erp-table">
                 <thead>
-                  <tr className="border-b border-slate-200/70 dark:border-white/10 text-[11px] font-semibold">
-                    <th className="py-2.5 px-3">Order</th>
-                    <th className="py-2.5 px-3">Customer</th>
-                    <th className="py-2.5 px-3">Stage</th>
-                    <th className="py-2.5 px-3">Delivery</th>
-                    <th className="py-2.5 px-3 text-right">Due</th>
+                  <tr className="border-b border-slate-200/70 dark:border-white/12 text-[11px] font-semibold">
+                    <th className="py-2 px-2.5">Order</th>
+                    <th className="py-2 px-2.5">Customer</th>
+                    <th className="py-2 px-2.5">Stage</th>
+                    <th className="py-2 px-2.5">Delivery</th>
+                    <th className="py-2 px-2.5 text-right">Due</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                   {state.orders.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                      <td colSpan={5} className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
                         No retail orders yet. Tap &ldquo;+ Order&rdquo; to start.
                       </td>
                     </tr>
@@ -386,19 +386,19 @@ export function DashboardView({
                       const due = Math.max(0, o.totalAmount - o.paidAmount);
                       return (
                         <tr key={o.id}>
-                          <td className="py-3 px-3 font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
                             {o.id}
                           </td>
-                          <td className="py-3 px-3 text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">
                             {o.customerName}
                           </td>
-                          <td className="py-3 px-3 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 whitespace-nowrap">
                             <span className={getOrderStageBadgeStyle(o.stage, theme)}>{o.stage}</span>
                           </td>
-                          <td className="py-3 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {o.deliveryOptionName}
                           </td>
-                          <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
                             {formatMoney(due, sym)}
                           </td>
                         </tr>
@@ -412,9 +412,9 @@ export function DashboardView({
         </div>
 
         {/* Right 5 Columns: Corporate Linen Summary + Financial Position */}
-        <div className="lg:col-span-5 space-y-5 sm:space-y-6">
-          <div className="liquid-glass rounded-2xl p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200/70 dark:border-white/10">
+        <div className="lg:col-span-5 space-y-3.5 sm:space-y-5">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Corporate Linen Balances</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -431,14 +431,14 @@ export function DashboardView({
 
             <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
               {corporatePendingSummary.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
                   No corporate accounts added yet.
                 </p>
               ) : (
                 corporatePendingSummary.map(({ corp, totalReceived, totalDelivered, pending }, idx) => {
                   const brandColor = getCorporateBrandColor(idx, corp.brandColor);
                   return (
-                    <div key={corp.id} className="py-3.5">
+                    <div key={corp.id} className="py-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                           <span
@@ -451,7 +451,7 @@ export function DashboardView({
                           {corp.billingBasis}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1.5 tabular-nums">
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
                         <span>
                           Recv {totalReceived} · Deliv {totalDelivered} ·{' '}
                           <strong className="text-slate-800 dark:text-slate-200">{pending} pcs pending</strong>
@@ -467,8 +467,8 @@ export function DashboardView({
             </div>
           </div>
 
-          <div className="liquid-glass rounded-2xl p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200/70 dark:border-white/10">
+          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Double-Entry Balance Check</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -502,7 +502,7 @@ export function DashboardView({
                   {formatMoney(statements.totalEquityWithProfit, sym)}
                 </span>
               </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 flex items-center justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-400">Ledger Collections / Logged Expenses</span>
                 <span className="font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
                   {formatMoney(totalCollections, sym)} / {formatMoney(totalExpenses, sym)}
