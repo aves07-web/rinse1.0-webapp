@@ -33,9 +33,35 @@ function devHeaders(token: string | null, withJson = true): HeadersInit {
   return headers;
 }
 
+async function fetchDevWithRetry(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  const retryDelays = [600, 1200];
+  let lastRes: Response | null = null;
+  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+    const res = await fetch(input, init);
+    lastRes = res;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    const isTransientProxyHtml =
+      !ct.includes('application/json') &&
+      (res.status === 405 || res.status === 502 || res.status === 503 || res.status === 504);
+    if (!isTransientProxyHtml || attempt === retryDelays.length) {
+      return res;
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+  }
+  return lastRes!;
+}
+
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
-  const ct = res.headers.get('content-type') || '';
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
   if (!ct.includes('application/json')) {
+    if (res.status === 405) {
+      throw new Error(
+        'Developer authentication requires the Rinse Node backend server (HTTP 405 from static/proxy host). Please refresh or use the active app server URL.'
+      );
+    }
     throw new Error(`Unexpected server response (${res.status}).`);
   }
   const data = (await res.json()) as T & { error?: string };
@@ -50,7 +76,7 @@ export async function fetchPublicMaintenanceStatus(): Promise<PublicMaintenanceS
     const res = await fetch('/api/maintenance/status', {
       credentials: 'include',
     });
-    const ct = res.headers.get('content-type') || '';
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
     if (!res.ok || !ct.includes('application/json')) return null;
     return (await res.json()) as PublicMaintenanceStatus;
   } catch {
@@ -63,7 +89,7 @@ export async function fetchDevAuthStatus(): Promise<{
   setupRequired: boolean;
   maintenance: PublicMaintenanceStatus;
 }> {
-  const res = await fetch('/api/dev/auth/status', { credentials: 'include' });
+  const res = await fetchDevWithRetry('/api/dev/auth/status', { credentials: 'include' });
   return parseJsonOrThrow(res);
 }
 
@@ -73,7 +99,7 @@ export async function submitDevOneTimeSetup(params: {
   ownerPassword?: string;
   setupToken?: string;
 }): Promise<{ ok: boolean }> {
-  const res = await fetch('/api/dev/auth/setup', {
+  const res = await fetchDevWithRetry('/api/dev/auth/setup', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(null),
@@ -89,7 +115,7 @@ export async function loginDeveloper(params: {
   | { mfaRequired: true; challengeToken: string }
   | { mfaRequired?: false; sessionToken: string; session: DeveloperSessionInfo }
 > {
-  const res = await fetch('/api/dev/auth/login', {
+  const res = await fetchDevWithRetry('/api/dev/auth/login', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(null),
@@ -102,7 +128,7 @@ export async function verifyDeveloperMfa(params: {
   challengeToken: string;
   code: string;
 }): Promise<{ sessionToken: string; session: DeveloperSessionInfo }> {
-  const res = await fetch('/api/dev/auth/verify-mfa', {
+  const res = await fetchDevWithRetry('/api/dev/auth/verify-mfa', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(null),
@@ -115,12 +141,12 @@ export async function fetchDeveloperSession(
   token: string | null
 ): Promise<{ authenticated: true; session: DeveloperSessionInfo } | { authenticated: false }> {
   try {
-    const res = await fetch('/api/dev/auth/session', {
+    const res = await fetchDevWithRetry('/api/dev/auth/session', {
       credentials: 'include',
       headers: devHeaders(token, false),
     });
     if (!res.ok) return { authenticated: false };
-    const ct = res.headers.get('content-type') || '';
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
     if (!ct.includes('application/json')) return { authenticated: false };
     const data = (await res.json()) as { authenticated?: boolean; session?: DeveloperSessionInfo };
     if (data.authenticated && data.session) {
@@ -147,7 +173,7 @@ export async function logoutDeveloper(token: string | null): Promise<void> {
 export async function fetchDeveloperMaintenance(
   token: string | null
 ): Promise<DeveloperMaintenanceStatus> {
-  const res = await fetch('/api/dev/maintenance', {
+  const res = await fetchDevWithRetry('/api/dev/maintenance', {
     credentials: 'include',
     headers: devHeaders(token, false),
   });
@@ -164,7 +190,7 @@ export async function startMaintenanceImmediate(
     durationMinutes?: number | null;
   }
 ): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetch('/api/dev/maintenance/start', {
+  const res = await fetchDevWithRetry('/api/dev/maintenance/start', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),
@@ -184,7 +210,7 @@ export async function scheduleMaintenanceWindow(
     durationMinutes?: number | null;
   }
 ): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetch('/api/dev/maintenance/schedule', {
+  const res = await fetchDevWithRetry('/api/dev/maintenance/schedule', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),
@@ -203,7 +229,7 @@ export async function updateMaintenanceSettings(
     durationMinutes?: number | null;
   }
 ): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetch('/api/dev/maintenance', {
+  const res = await fetchDevWithRetry('/api/dev/maintenance', {
     method: 'PATCH',
     credentials: 'include',
     headers: devHeaders(token),
@@ -215,7 +241,7 @@ export async function updateMaintenanceSettings(
 export async function stopMaintenanceMode(
   token: string | null
 ): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetch('/api/dev/maintenance/stop', {
+  const res = await fetchDevWithRetry('/api/dev/maintenance/stop', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),
@@ -233,7 +259,7 @@ export async function fetchSecurityAuditLogs(
   totalEntries: number;
   entries: SecurityAuditEntry[];
 }> {
-  const res = await fetch(`/api/dev/audit-logs?limit=${encodeURIComponent(String(limit))}`, {
+  const res = await fetchDevWithRetry(`/api/dev/audit-logs?limit=${encodeURIComponent(String(limit))}`, {
     credentials: 'include',
     headers: devHeaders(token, false),
   });
@@ -244,7 +270,7 @@ export async function changeDeveloperPassword(
   token: string | null,
   params: { currentPassword: string; newPassword: string }
 ): Promise<{ ok: true }> {
-  const res = await fetch('/api/dev/security/change-password', {
+  const res = await fetchDevWithRetry('/api/dev/security/change-password', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),
@@ -256,7 +282,7 @@ export async function changeDeveloperPassword(
 export async function enrollDeveloperMfa(
   token: string | null
 ): Promise<{ ok: true; secret: string; otpauthUrl: string }> {
-  const res = await fetch('/api/dev/security/mfa/enroll', {
+  const res = await fetchDevWithRetry('/api/dev/security/mfa/enroll', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),
@@ -269,7 +295,7 @@ export async function confirmDeveloperMfa(
   token: string | null,
   code: string
 ): Promise<{ ok: true; recoveryCodes: string[] }> {
-  const res = await fetch('/api/dev/security/mfa/confirm', {
+  const res = await fetchDevWithRetry('/api/dev/security/mfa/confirm', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),
@@ -282,7 +308,7 @@ export async function disableDeveloperMfa(
   token: string | null,
   password: string
 ): Promise<{ ok: true }> {
-  const res = await fetch('/api/dev/security/mfa/disable', {
+  const res = await fetchDevWithRetry('/api/dev/security/mfa/disable', {
     method: 'POST',
     credentials: 'include',
     headers: devHeaders(token),

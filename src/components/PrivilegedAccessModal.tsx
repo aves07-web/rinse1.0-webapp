@@ -46,16 +46,27 @@ export function PrivilegedAccessModal({
     setChallengeToken(null);
     setMfaCode('');
     setCheckingStatus(true);
+    let cancelled = false;
     fetchDevAuthStatus()
       .then((res) => {
+        if (cancelled) return;
         setSetupRequired(Boolean(res.setupRequired));
       })
-      .catch(() => {
+      .catch((err) => {
+        if (cancelled) return;
         setSetupRequired(false);
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to reach the Developer authentication service.'
+        );
       })
       .finally(() => {
-        setCheckingStatus(false);
+        if (!cancelled) setCheckingStatus(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   useEffect(() => {
