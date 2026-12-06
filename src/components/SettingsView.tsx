@@ -18,6 +18,7 @@ import {
   Printer,
   RefreshCw,
   Shield,
+  Terminal,
   Trash2,
   Undo2,
   Upload,
@@ -38,6 +39,8 @@ import {
   AppearanceTheme,
   AppSettings,
   DeliveryOption,
+  DeveloperMaintenanceStatus,
+  DeveloperSessionInfo,
   ErpState,
   GitHubSyncStatus,
   IdDateToken,
@@ -57,6 +60,7 @@ import { DEFAULT_ID_FORMATS, formatSmartId } from '../utils/smartId';
 import { getLogoMaxHeightPx, THEME_OPTIONS } from '../utils/theme';
 import { A4InvoiceDocument } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { DeveloperConsoleView } from './DeveloperConsoleView';
 
 interface SettingsViewProps {
   state: ErpState;
@@ -89,6 +93,12 @@ interface SettingsViewProps {
   onGoogleSignIn?: () => Promise<void>;
   onGoogleSignOut?: () => Promise<void>;
   onForceFirestoreSync?: () => Promise<void>;
+  devSession?: DeveloperSessionInfo | null;
+  devToken?: string | null;
+  initialTab?: 'business' | 'developer';
+  onDevMaintenanceChanged?: (status: DeveloperMaintenanceStatus) => void;
+  onDevSessionUpdated?: (session: DeveloperSessionInfo) => void;
+  onLogoutDeveloper?: () => Promise<void>;
 }
 
 const SECTION_OPTIONS: Array<{ id: Exclude<NavSection, 'blackbox'>; label: string }> = [
@@ -209,8 +219,26 @@ export function SettingsView({
   onGoogleSignIn,
   onGoogleSignOut,
   onForceFirestoreSync,
+  devSession = null,
+  devToken = null,
+  initialTab = 'business',
+  onDevMaintenanceChanged,
+  onDevSessionUpdated,
+  onLogoutDeveloper,
 }: SettingsViewProps) {
   const isOwner = currentUserRole === 'Owner';
+  const [settingsTab, setSettingsTab] = useState<'business' | 'developer'>(() =>
+    devSession && initialTab === 'developer' ? 'developer' : 'business'
+  );
+
+  useEffect(() => {
+    if (!devSession) {
+      setSettingsTab('business');
+    } else if (initialTab === 'developer') {
+      setSettingsTab('developer');
+    }
+  }, [devSession, initialTab]);
+
   const [companyName, setCompanyName] = useState(state.settings.companyName);
   const [companyAddress, setCompanyAddress] = useState(state.settings.companyAddress);
   const [companyPhone, setCompanyPhone] = useState(state.settings.companyPhone);
@@ -615,23 +643,63 @@ export function SettingsView({
 
   return (
     <div className="space-y-3.5 sm:space-y-4">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-          Settings, Branding, Appearance &amp; Access Control
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Company logo &amp; branding, UI appearance themes, Smart ID formats, staff accounts, and backups
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            Settings, Branding, Appearance &amp; Access Control
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Company logo &amp; branding, UI appearance themes, Smart ID formats, staff accounts, and backups
+          </p>
+        </div>
+
+        {devSession && onLogoutDeveloper && (
+          <div className="inline-flex items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
+            <button
+              type="button"
+              onClick={() => setSettingsTab('business')}
+              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
+                settingsTab === 'business'
+                  ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Business Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsTab('developer')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors ${
+                settingsTab === 'developer'
+                  ? 'bg-slate-900 dark:bg-sky-500/20 text-white dark:text-sky-300 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Terminal className="w-3.5 h-3.5" />
+              Developer Console
+            </button>
+          </div>
+        )}
       </div>
 
-      {statusMessage && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-xs font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          {statusMessage}
-        </div>
-      )}
+      {devSession && onLogoutDeveloper && settingsTab === 'developer' ? (
+        <DeveloperConsoleView
+          devToken={devToken}
+          devSession={devSession}
+          onMaintenanceChanged={onDevMaintenanceChanged}
+          onSessionUpdated={onDevSessionUpdated}
+          onLogoutDeveloper={onLogoutDeveloper}
+        />
+      ) : (
+        <>
+          {statusMessage && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-xs font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              {statusMessage}
+            </div>
+          )}
 
-      {/* Company Branding Section (inside Company Details) */}
+          {/* Company Branding Section (inside Company Details) */}
       <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-200/70 dark:border-white/12">
           <div>
@@ -1084,6 +1152,10 @@ export function SettingsView({
                   e.preventDefault();
                   const cleanId = newUserId.trim().toLowerCase();
                   if (!cleanId || !newUserPass.trim()) return;
+                  if (cleanId === 'dev' || String(newUserRole).toLowerCase() === 'developer') {
+                    setStatusMessage('Reserved User ID or role cannot be assigned.');
+                    return;
+                  }
                   if (state.users.some((u) => u.id.toLowerCase() === cleanId)) {
                     setStatusMessage(`User ID "${cleanId}" already exists.`);
                     return;
@@ -2010,6 +2082,8 @@ export function SettingsView({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

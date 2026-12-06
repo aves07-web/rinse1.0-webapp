@@ -50,6 +50,8 @@ import { ZeroPriceAffectedLine, ZeroPriceWarningModal } from './ZeroPriceWarning
 interface CorporateViewProps {
   state: ErpState;
   isOwner?: boolean;
+  initialSelectedCorpId?: string;
+  onClearInitialSelectedCorp?: () => void;
   onCreateCorporate: (params: {
     name: string;
     contactPerson: string;
@@ -191,6 +193,8 @@ interface CorporateViewProps {
 export function CorporateView({
   state,
   isOwner = false,
+  initialSelectedCorpId,
+  onClearInitialSelectedCorp,
   onCreateCorporate,
   onUpdateCorporateBillingBasis,
   onOwnerUpdateCorporateProfile,
@@ -218,9 +222,30 @@ export function CorporateView({
   onRequestDelete,
 }: CorporateViewProps) {
   const sym = state.settings.currencySymbol;
-  const [selectedCorpId, setSelectedCorpId] = useState(state.corporateCustomers[0]?.id || '');
+  const [selectedCorpId, setSelectedCorpId] = useState(
+    initialSelectedCorpId || state.corporateCustomers[0]?.id || ''
+  );
   const [subTab, setSubTab] = useState<'movements' | 'catalogue' | 'billing' | 'rewash'>('movements');
   const [showNewCorp, setShowNewCorp] = useState(false);
+
+  useEffect(() => {
+    if (
+      initialSelectedCorpId &&
+      state.corporateCustomers.some((c) => c.id === initialSelectedCorpId)
+    ) {
+      setSelectedCorpId(initialSelectedCorpId);
+      onClearInitialSelectedCorp?.();
+    }
+  }, [initialSelectedCorpId, state.corporateCustomers, onClearInitialSelectedCorp]);
+
+  useEffect(() => {
+    if (
+      state.corporateCustomers.length > 0 &&
+      !state.corporateCustomers.some((c) => c.id === selectedCorpId)
+    ) {
+      setSelectedCorpId(state.corporateCustomers[0].id);
+    }
+  }, [selectedCorpId, state.corporateCustomers]);
   const [expandedCorpInvId, setExpandedCorpInvId] = useState<string | null>(null);
   const [expandedRewashId, setExpandedRewashId] = useState<string | null>(null);
   const { isScrolled } = useScrollMetrics(40, 300);

@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   Filter,
   PieChart as PieChartIcon,
+  RotateCcw,
   Wallet,
   X,
 } from 'lucide-react';
@@ -168,7 +169,7 @@ export function AnalyticsView({
   const todayStr = useMemo(() => toDateStr(new Date()), []);
   const defaultFromStr = useMemo(() => {
     const d = new Date();
-    d.setDate(d.getDate() - 90);
+    d.setDate(d.getDate() - 30);
     return toDateStr(d);
   }, []);
 
@@ -180,6 +181,7 @@ export function AnalyticsView({
   const { isScrolled } = useScrollMetrics(40, 300);
 
   const [showCashVolume, setShowCashVolume] = useState(true);
+  const [showArVolume, setShowArVolume] = useState(true);
   const [histTab, setHistTab] = useState<HistogramTab>('orderValue');
   const [histBinCount, setHistBinCount] = useState<number>(6);
   const [histBinStep, setHistBinStep] = useState<string>('');
@@ -189,6 +191,7 @@ export function AnalyticsView({
     isRetail: boolean;
     corp?: CorporateCustomer;
   } | null>(null);
+  const [expenseDrillCategory, setExpenseDrillCategory] = useState<string | null>(null);
 
   // Chart refs for PNG export
   const salesPieRef = useRef<echarts.ECharts | null>(null);
@@ -199,20 +202,31 @@ export function AnalyticsView({
 
   const chartColors = useMemo(
     () => ({
-      tooltipBg: isDarkMode ? 'rgba(15, 20, 30, 0.94)' : 'rgba(255,255,255,0.96)',
-      tooltipBorder: isDarkMode ? 'rgba(255,255,255,0.14)' : '#e2e8f0',
-      tooltipText: isDarkMode ? '#f1f5f9' : '#0f172a',
-      mutedText: isDarkMode ? '#94a3b8' : '#64748b',
-      legendText: isDarkMode ? '#cbd5e1' : '#334155',
-      pieBorder: isDarkMode ? '#141923' : '#ffffff',
-      splitLine: isDarkMode ? 'rgba(255,255,255,0.08)' : '#f1f5f9',
-      axisLine: isDarkMode ? 'rgba(255,255,255,0.18)' : '#cbd5e1',
+      tooltipBg: isDarkMode ? 'rgba(17, 22, 33, 0.96)' : '#ffffff',
+      tooltipBorder: isDarkMode ? 'rgba(255,255,255,0.14)' : '#E5EAF0',
+      tooltipText: isDarkMode ? '#F8FAFC' : '#172033',
+      mutedText: isDarkMode ? '#94A3B8' : '#718096',
+      legendText: isDarkMode ? '#CBD5E1' : '#475569',
+      pieBorder: isDarkMode ? '#111621' : '#ffffff',
+      splitLine: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+      axisLine: isDarkMode ? 'rgba(255,255,255,0.18)' : '#CBD5E1',
+      bullish: isDarkMode ? '#10B981' : '#0D9B72',
+      bearish: isDarkMode ? '#F43F5E' : '#E5484D',
+      primary: isDarkMode ? '#38BDF8' : '#1677E8',
     }),
     [isDarkMode]
   );
 
+  const formatCompactAxis = (val: number) => {
+    const abs = Math.abs(val);
+    if (abs >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000) return `${(val / 1_000).toFixed(abs % 1_000 === 0 ? 0 : 1)}k`;
+    return String(val);
+  };
+
   const exportPng = (chart: echarts.ECharts | null, filename: string) => {
     if (!chart) return;
+    if (typeof chart.isDisposed === 'function' && chart.isDisposed()) return;
     const dataUrl = chart.getDataURL({
       type: 'png',
       pixelRatio: 2,
@@ -248,6 +262,23 @@ export function AnalyticsView({
       setFromDate(toDateStr(start));
       setGrouping('Monthly');
     }
+  };
+
+  const hasCustomFilters =
+    preset !== 'Monthly' ||
+    fromDate !== defaultFromStr ||
+    toDate !== todayStr ||
+    grouping !== 'Weekly' ||
+    customerScope !== 'ALL';
+
+  const resetFilters = () => {
+    setPreset('Monthly');
+    setFromDate(defaultFromStr);
+    setToDate(todayStr);
+    setGrouping('Weekly');
+    setCustomerScope('ALL');
+    setDrillSlice(null);
+    setExpenseDrillCategory(null);
   };
 
   const isInRange = (iso: string) => isDateKeyInRange(iso, fromDate, toDate);
@@ -311,7 +342,7 @@ export function AnalyticsView({
           key: 'RETAIL',
           name: 'Retail Customers',
           value: Number(retailTotal.toFixed(2)),
-          color: isDarkMode ? '#60A5FA' : '#0F172A',
+          color: isDarkMode ? '#38BDF8' : '#172033',
           isRetail: true,
         });
       }
@@ -508,15 +539,15 @@ export function AnalyticsView({
     }
 
     const palette = [
-      '#0071E3',
-      '#0D9488',
-      '#7C3AED',
-      '#D97706',
-      '#2563EB',
-      '#059669',
-      '#DB2777',
-      '#475569',
-      '#EA580C',
+      '#1677E8',
+      '#0D9B72',
+      '#6366F1',
+      '#E99A28',
+      '#0EA5E9',
+      '#14B8A6',
+      '#EC4899',
+      '#64748B',
+      '#F97316',
     ];
     return Array.from(map.entries())
       .map(([name, value], i) => ({
@@ -532,6 +563,78 @@ export function AnalyticsView({
     [expensePieData]
   );
 
+  const accountNameByCode = useMemo(
+    () => new Map(state.accounts.map((a) => [a.code, a.name])),
+    [state.accounts]
+  );
+
+  const expenseDrillRecords = useMemo(() => {
+    if (!expenseDrillCategory) return [];
+    const accountLabel = (code: string) =>
+      accountNameByCode.get(code) || (code ? `Account ${code}` : 'Operating Expense');
+    if (expenseDrillCategory === 'Chemicals') {
+      const fromStock = state.stockMovements
+        .filter(
+          (sm) =>
+            isInRange(sm.date) &&
+            (sm.type === 'Consumed' || sm.type === 'Issued' || sm.type === 'Damaged') &&
+            sm.qty * sm.unitCost > 0
+        )
+        .map((sm) => ({
+          id: sm.id,
+          date: sm.date,
+          title: sm.itemName,
+          detail: `${sm.type} · ${sm.qty} units`,
+          amount: Number((sm.qty * sm.unitCost).toFixed(2)),
+        }));
+      const directChem = operationalExpenses
+        .filter((e) => e.category === 'Chemicals')
+        .map((e) => ({
+          id: e.id,
+          date: e.date,
+          title: e.description || e.category,
+          detail: e.reference || accountLabel(e.paymentAccountCode),
+          amount: e.amount,
+        }));
+      return [...fromStock, ...directChem].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      );
+    }
+    if (expenseDrillCategory === 'Staff Salaries') {
+      const fromPayroll = state.payrollRecords
+        .filter((pr) => isInRange(pr.date) && pr.type !== 'Advance' && pr.netPaid > 0)
+        .map((pr) => ({
+          id: pr.id,
+          date: pr.date,
+          title: pr.employeeName,
+          detail: `${pr.type} · ${pr.note || accountLabel(pr.paymentAccountCode)}`,
+          amount: pr.netPaid,
+        }));
+      const directSalary = operationalExpenses
+        .filter((e) => e.category === 'Staff Salaries')
+        .map((e) => ({
+          id: e.id,
+          date: e.date,
+          title: e.description || e.category,
+          detail: e.reference || accountLabel(e.paymentAccountCode),
+          amount: e.amount,
+        }));
+      return [...fromPayroll, ...directSalary].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      );
+    }
+    return operationalExpenses
+      .filter((e) => e.category === expenseDrillCategory)
+      .map((e) => ({
+        id: e.id,
+        date: e.date,
+        title: e.description || e.category,
+        detail: e.reference || accountLabel(e.paymentAccountCode),
+        amount: e.amount,
+      }))
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [expenseDrillCategory, operationalExpenses, state.stockMovements, state.payrollRecords, accountNameByCode, fromDate, toDate]);
+
   const expensePieOption = useMemo<echarts.EChartsOption>(
     () => ({
       tooltip: {
@@ -542,7 +645,8 @@ export function AnalyticsView({
         formatter: (params: unknown) => {
           const p = params as { name: string; value: number; percent: number };
           return `<div style="font-weight:600;margin-bottom:2px">${p.name}</div>
-                  <div>Spend: <b>${formatMoney(p.value, sym)}</b> (${p.percent}%)</div>`;
+                  <div>Spend: <b>${formatMoney(p.value, sym)}</b> (${p.percent}%)</div>
+                  <div style="font-size:11px;color:${chartColors.mutedText};margin-top:2px">Click slice to inspect expense entries</div>`;
         },
       },
       legend: {
@@ -561,8 +665,9 @@ export function AnalyticsView({
         {
           name: 'Expenses',
           type: 'pie',
-          radius: ['42%', '70%'],
+          radius: ['46%', '72%'],
           center: ['50%', '43%'],
+          avoidLabelOverlap: true,
           itemStyle: { borderRadius: 6, borderColor: chartColors.pieBorder, borderWidth: 2 },
           label: { show: true, formatter: '{d}%', fontSize: 11, color: chartColors.legendText },
           data: expensePieData.map((d) => ({
@@ -594,9 +699,9 @@ export function AnalyticsView({
       { open: number; high: number; low: number; close: number; cashIn: number; cashOut: number }
     >();
 
-    // Determine initial starting balance before fromDate
+    // Determine initial starting balance before fromDate using local calendar date keys
     for (const je of sortedJournals) {
-      const jeDate = je.date.slice(0, 10);
+      const jeDate = extractLocalDateKey(je.date);
       let delta = 0;
       let cashIn = 0;
       let cashOut = 0;
@@ -649,7 +754,7 @@ export function AnalyticsView({
     // Re-compute carry-forward starting balance accurately for empty periods
     let carry = 0;
     for (const je of sortedJournals) {
-      if (je.date.slice(0, 10) >= fromDate) break;
+      if (extractLocalDateKey(je.date) >= fromDate) break;
       for (const l of je.lines) {
         if (cashCodes.has(l.accountCode)) {
           carry += l.debit - l.credit;
@@ -688,10 +793,10 @@ export function AnalyticsView({
     const kData = cashCandleSeries.map((d) => ({
       value: [d.open, d.close, d.low, d.high],
       itemStyle: {
-        color: d.close >= d.open ? '#16A34A' : '#DC2626',
-        color0: d.close >= d.open ? '#16A34A' : '#DC2626',
-        borderColor: d.close >= d.open ? '#16A34A' : '#DC2626',
-        borderColor0: d.close >= d.open ? '#16A34A' : '#DC2626',
+        color: d.close >= d.open ? chartColors.bullish : chartColors.bearish,
+        color0: d.close >= d.open ? chartColors.bullish : chartColors.bearish,
+        borderColor: d.close >= d.open ? chartColors.bullish : chartColors.bearish,
+        borderColor0: d.close >= d.open ? chartColors.bullish : chartColors.bearish,
       },
     }));
 
@@ -707,36 +812,46 @@ export function AnalyticsView({
           const idx = list?.[0]?.dataIndex ?? 0;
           const row = cashCandleSeries[idx];
           if (!row) return '';
-          const netColor = row.net >= 0 ? '#16A34A' : '#DC2626';
+          const netColor = row.net >= 0 ? chartColors.bullish : chartColors.bearish;
           return `<div style="font-weight:600;margin-bottom:4px">${row.label}</div>
                   <div>Open: <b>${formatMoney(row.open, sym)}</b></div>
                   <div>High: <b>${formatMoney(row.high, sym)}</b></div>
                   <div>Low: <b>${formatMoney(row.low, sym)}</b></div>
                   <div>Close: <b>${formatMoney(row.close, sym)}</b></div>
                   <hr style="margin:4px 0;border-color:${chartColors.tooltipBorder}"/>
-                  <div style="color:#16A34A">Cash In: +${formatMoney(row.cashIn, sym)}</div>
-                  <div style="color:#DC2626">Cash Out: -${formatMoney(row.cashOut, sym)}</div>
+                  <div style="color:${chartColors.bullish}">Cash In: +${formatMoney(row.cashIn, sym)}</div>
+                  <div style="color:${chartColors.bearish}">Cash Out: -${formatMoney(row.cashOut, sym)}</div>
                   <div style="color:${netColor};font-weight:600">Net: ${row.net >= 0 ? '+' : ''}${formatMoney(row.net, sym)}</div>`;
         },
       },
       grid: showCashVolume
         ? [
-            { left: 68, right: 20, top: 20, height: '56%' },
-            { left: 68, right: 20, top: '76%', height: '16%' },
+            { left: 56, right: 16, top: 18, height: '56%' },
+            { left: 56, right: 16, top: '76%', height: '16%' },
           ]
-        : [{ left: 68, right: 20, top: 20, bottom: 32 }],
+        : [{ left: 56, right: 16, top: 18, bottom: 32 }],
       xAxis: showCashVolume
         ? [
             { type: 'category', data: categories, axisLine: { lineStyle: { color: chartColors.axisLine } }, axisLabel: { show: false } },
             { type: 'category', gridIndex: 1, data: categories, axisLabel: { color: chartColors.mutedText, fontSize: 10 } },
           ]
-        : [{ type: 'category', data: categories, axisLabel: { color: chartColors.mutedText, fontSize: 10 } }],
+        : [{ type: 'category', data: categories, axisLine: { lineStyle: { color: chartColors.axisLine } }, axisLabel: { color: chartColors.mutedText, fontSize: 10 } }],
       yAxis: showCashVolume
         ? [
-            { scale: true, splitLine: { lineStyle: { color: chartColors.splitLine } }, axisLabel: { color: chartColors.mutedText, fontSize: 10 } },
+            {
+              scale: true,
+              splitLine: { lineStyle: { color: chartColors.splitLine } },
+              axisLabel: { color: chartColors.mutedText, fontSize: 10, formatter: (v: number) => formatCompactAxis(v) },
+            },
             { scale: true, gridIndex: 1, splitNumber: 2, axisLabel: { show: false }, splitLine: { show: false } },
           ]
-        : [{ scale: true, splitLine: { lineStyle: { color: chartColors.splitLine } }, axisLabel: { color: chartColors.mutedText, fontSize: 10 } }],
+        : [
+            {
+              scale: true,
+              splitLine: { lineStyle: { color: chartColors.splitLine } },
+              axisLabel: { color: chartColors.mutedText, fontSize: 10, formatter: (v: number) => formatCompactAxis(v) },
+            },
+          ],
       series: [
         {
           name: 'Cash + Bank',
@@ -750,7 +865,7 @@ export function AnalyticsView({
                 type: 'bar' as const,
                 xAxisIndex: 1,
                 yAxisIndex: 1,
-                itemStyle: { color: 'rgba(22, 163, 74, 0.7)' },
+                itemStyle: { color: isDarkMode ? 'rgba(16, 185, 129, 0.65)' : 'rgba(13, 155, 114, 0.72)' },
                 data: cashCandleSeries.map((d) => d.cashIn),
               },
               {
@@ -758,14 +873,14 @@ export function AnalyticsView({
                 type: 'bar' as const,
                 xAxisIndex: 1,
                 yAxisIndex: 1,
-                itemStyle: { color: 'rgba(220, 38, 38, 0.7)' },
+                itemStyle: { color: isDarkMode ? 'rgba(244, 63, 94, 0.65)' : 'rgba(229, 72, 77, 0.72)' },
                 data: cashCandleSeries.map((d) => d.cashOut),
               },
             ]
           : []),
       ],
     };
-  }, [cashCandleSeries, showCashVolume, sym, chartColors]);
+  }, [cashCandleSeries, showCashVolume, sym, chartColors, isDarkMode]);
 
   // --- CHART 4: SALES CREDIT/DEBIT (RECEIVABLES / DUES) CANDLESTICK ---
   const arCandleSeries = useMemo(() => {
@@ -807,7 +922,7 @@ export function AnalyticsView({
     >();
 
     for (const je of sortedJournals) {
-      const jeDate = je.date.slice(0, 10);
+      const jeDate = extractLocalDateKey(je.date);
       let delta = 0;
       let billed = 0;
       let collected = 0;
@@ -885,10 +1000,10 @@ export function AnalyticsView({
 
   const arCandleOption = useMemo<echarts.EChartsOption>(() => {
     const categories = arCandleSeries.map((d) => d.label);
-    // Green (#16A34A) when dues decrease or stay flat (close <= open), Red (#DC2626) when dues increase (close > open)
+    // Green when dues decrease or stay flat (close <= open), Red when dues increase (close > open)
     const kData = arCandleSeries.map((d) => {
       const isFavorable = d.close <= d.open;
-      const color = isFavorable ? '#16A34A' : '#DC2626';
+      const color = isFavorable ? chartColors.bullish : chartColors.bearish;
       return {
         value: [d.open, d.close, d.low, d.high],
         itemStyle: {
@@ -918,21 +1033,64 @@ export function AnalyticsView({
                   <div>Low Dues: <b>${formatMoney(row.low, sym)}</b></div>
                   <div>Close Dues: <b>${formatMoney(row.close, sym)}</b></div>
                   <hr style="margin:4px 0;border-color:${chartColors.tooltipBorder}"/>
-                  <div style="color:#DC2626">Billed / Added Dues: +${formatMoney(row.billed, sym)}</div>
-                  <div style="color:#16A34A">Collected: -${formatMoney(row.collected, sym)}</div>
+                  <div style="color:${chartColors.bearish}">Billed / Added Dues: +${formatMoney(row.billed, sym)}</div>
+                  <div style="color:${chartColors.bullish}">Collected: -${formatMoney(row.collected, sym)}</div>
                   <div style="font-weight:600">Net Change: ${row.net >= 0 ? '+' : ''}${formatMoney(row.net, sym)}</div>`;
         },
       },
-      grid: { left: 68, right: 20, top: 20, bottom: 32 },
-      xAxis: { type: 'category', data: categories, axisLabel: { color: chartColors.mutedText, fontSize: 10 } },
-      yAxis: {
-        scale: true,
-        splitLine: { lineStyle: { color: chartColors.splitLine } },
-        axisLabel: { color: chartColors.mutedText, fontSize: 10 },
-      },
-      series: [{ name: 'Customer Dues', type: 'candlestick', data: kData }],
+      grid: showArVolume
+        ? [
+            { left: 56, right: 16, top: 18, height: '56%' },
+            { left: 56, right: 16, top: '76%', height: '16%' },
+          ]
+        : [{ left: 56, right: 16, top: 18, bottom: 32 }],
+      xAxis: showArVolume
+        ? [
+            { type: 'category', data: categories, axisLine: { lineStyle: { color: chartColors.axisLine } }, axisLabel: { show: false } },
+            { type: 'category', gridIndex: 1, data: categories, axisLabel: { color: chartColors.mutedText, fontSize: 10 } },
+          ]
+        : [{ type: 'category', data: categories, axisLine: { lineStyle: { color: chartColors.axisLine } }, axisLabel: { color: chartColors.mutedText, fontSize: 10 } }],
+      yAxis: showArVolume
+        ? [
+            {
+              scale: true,
+              splitLine: { lineStyle: { color: chartColors.splitLine } },
+              axisLabel: { color: chartColors.mutedText, fontSize: 10, formatter: (v: number) => formatCompactAxis(v) },
+            },
+            { scale: true, gridIndex: 1, splitNumber: 2, axisLabel: { show: false }, splitLine: { show: false } },
+          ]
+        : [
+            {
+              scale: true,
+              splitLine: { lineStyle: { color: chartColors.splitLine } },
+              axisLabel: { color: chartColors.mutedText, fontSize: 10, formatter: (v: number) => formatCompactAxis(v) },
+            },
+          ],
+      series: [
+        { name: 'Customer Dues', type: 'candlestick', data: kData },
+        ...(showArVolume
+          ? [
+              {
+                name: 'Billed Dues',
+                type: 'bar' as const,
+                xAxisIndex: 1,
+                yAxisIndex: 1,
+                itemStyle: { color: isDarkMode ? 'rgba(244, 63, 94, 0.65)' : 'rgba(229, 72, 77, 0.72)' },
+                data: arCandleSeries.map((d) => d.billed),
+              },
+              {
+                name: 'Collected',
+                type: 'bar' as const,
+                xAxisIndex: 1,
+                yAxisIndex: 1,
+                itemStyle: { color: isDarkMode ? 'rgba(16, 185, 129, 0.65)' : 'rgba(13, 155, 114, 0.72)' },
+                data: arCandleSeries.map((d) => d.collected),
+              },
+            ]
+          : []),
+      ],
     };
-  }, [arCandleSeries, sym, chartColors]);
+  }, [arCandleSeries, showArVolume, sym, chartColors, isDarkMode]);
 
   // --- CHART 5: TABBED SALES HISTOGRAMS ---
   const histogramData = useMemo(() => {
@@ -970,6 +1128,13 @@ export function AnalyticsView({
         itemsPerOrder.push(pcs);
         const dayKey = extractLocalDateKey(inv.issuedAt);
         dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + net);
+        if (inv.issuedAt.includes('T')) {
+          const hr = new Date(inv.issuedAt).getHours();
+          if (!Number.isNaN(hr) && hr >= 0 && hr < 24) {
+            hourCounts[hr] += 1;
+            orderHours.push(hr);
+          }
+        }
       }
     }
 
@@ -1128,8 +1293,8 @@ export function AnalyticsView({
         {
           name: 'Frequency',
           type: 'bar',
-          barWidth: '82%',
-          itemStyle: { color: '#0071E3', borderRadius: [5, 5, 0, 0] },
+          barWidth: '80%',
+          itemStyle: { color: chartColors.primary, borderRadius: [5, 5, 0, 0] },
           data: histogramData.bins.map((b) => b.count),
         },
       ],
@@ -1137,16 +1302,20 @@ export function AnalyticsView({
     [histogramData, histTab, chartColors]
   );
 
+  const netSalesRevenue = periodPnlSummary.totalRevenue || periodPnlSummary.netSalesBilled;
+  const effectiveCardClass =
+    'bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 rounded-[12px] shadow-[0_1px_2px_rgba(23,32,51,0.04)]';
+
   return (
-    <div className="space-y-3.5 sm:space-y-4">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+    <div className="space-y-4">
+      {/* Page Header & Direct Action Shortcuts */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[#172033] dark:text-slate-100">
             Analytics &amp; Financial Charts
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Interactive sales share, expense breakdown, cash &amp; receivables candlesticks, and distribution histograms
+          <p className="text-[13px] text-[#718096] dark:text-slate-400 mt-0.5">
+            Sales share, category spend, cash &amp; receivables OHLC candlesticks, and order distributions
           </p>
         </div>
 
@@ -1155,7 +1324,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('reports')}
-              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] active:scale-[0.97] transition-all"
+              className="btn-secondary inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-[10px]"
             >
               <BarChart2 className="w-3.5 h-3.5" />
               Financial Reports
@@ -1163,7 +1332,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'statements' })}
-              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] active:scale-[0.97] transition-all"
+              className="btn-secondary inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-[10px]"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Accounting Ledger
@@ -1171,7 +1340,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200 dark:border-sky-400/30 text-[#0071E3] dark:text-[#38BDF8] hover:bg-blue-100 dark:hover:bg-sky-500/25 active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-[10px] bg-[#EFF6FF] dark:bg-sky-500/15 border border-[#BFDBFE] dark:border-sky-400/30 text-[#1677E8] dark:text-[#38BDF8] hover:bg-[#DBEAFE] dark:hover:bg-sky-500/25 active:scale-[0.98] transition-all"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -1180,84 +1349,100 @@ export function AnalyticsView({
         )}
       </div>
 
-      {/* Live Liquid Money Sources Breakdown */}
-      <div className="liquid-glass rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+      {/* Money Sources Liquidity */}
+      <section className={`${effectiveCardClass} p-4 space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-            <Wallet className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#172033] dark:text-slate-100">
+            <Wallet className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
             <span>Money Sources Liquidity (Cash, Bank &amp; E-Wallets)</span>
           </div>
-          <span className="text-xs font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8]">
-            Total Liquidity: {formatMoney(totalLiquidity, sym)}
-          </span>
+          <div className="inline-flex items-center gap-1.5 text-xs">
+            <span className="text-[#718096] dark:text-slate-400">Total Liquidity:</span>
+            <span className="font-mono font-semibold text-[#1677E8] dark:text-[#38BDF8] tabular-nums">
+              {formatMoney(totalLiquidity, sym)}
+            </span>
+          </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {moneySources.map((acc) => (
             <div
               key={acc.code}
-              className="px-2.5 py-2 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2"
+              className="px-3 py-2.5 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10 flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{acc.name}</p>
-                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-medium text-[#172033] dark:text-slate-100 truncate">
+                  {acc.name}
+                </p>
+                <p className="text-[11px] font-mono text-[#718096] dark:text-slate-400 truncate">
                   {acc.code} · {acc.channel || 'Asset'}
                 </p>
               </div>
-              <span className="text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
+              <span className="text-xs font-mono font-semibold text-[#172033] dark:text-slate-100 tabular-nums shrink-0">
                 {formatMoney(acc.balance, sym)}
               </span>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* Scroll-Aware Sticky Shared Top Global Filter Bar */}
-      <div
-        className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 rounded-2xl flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 ${
-          isScrolled ? 'py-2 px-3.5 liquid-glass-elevated' : 'p-3.5 liquid-glass'
+      {/* Date Range, Aggregation & Customer Scope Bar */}
+      <section
+        className={`sticky-filter-bar md:sticky md:top-[4.15rem] z-10 rounded-[12px] bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 ${
+          isScrolled
+            ? 'py-2.5 px-3.5 shadow-[0_6px_20px_rgba(23,32,51,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
+            : 'p-3.5 shadow-[0_1px_2px_rgba(23,32,51,0.04)]'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 pr-1">
-            <Filter className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
-            Range:
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-slate-300 pr-1">
+            <Filter className="w-3.5 h-3.5 text-[#1677E8] dark:text-[#38BDF8]" />
+            Range
           </span>
           {(['Today', 'Weekly', 'Monthly', 'Yearly'] as const).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => applyPreset(p)}
-              className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl border transition-all active:scale-[0.97] whitespace-nowrap ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-[8px] border transition-colors whitespace-nowrap ${
                 preset === p
-                  ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                  : 'bg-white/85 dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]'
+                  ? 'bg-[#1677E8] border-[#1677E8] text-white'
+                  : 'bg-white dark:bg-[#0D111A] border-[#D7E0EA] dark:border-white/14 text-[#475569] dark:text-slate-200 hover:border-[#1677E8] hover:text-[#1677E8] dark:hover:text-[#38BDF8]'
               }`}
             >
               {p}
             </button>
           ))}
-          <input
-            type="date"
-            value={fromDate}
-            onChange={(e) => {
-              setPreset('Custom');
-              setFromDate(e.target.value);
-            }}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-          />
-          <span className="text-xs text-slate-400">to</span>
-          <input
-            type="date"
-            value={toDate}
-            onChange={(e) => {
-              setPreset('Custom');
-              setToDate(e.target.value);
-            }}
-            className="min-h-[38px] px-2.5 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-          />
+          {preset === 'Custom' && (
+            <span className="h-8 inline-flex items-center px-2.5 text-[11px] font-medium rounded-[8px] bg-[#EFF6FF] dark:bg-sky-500/15 text-[#1677E8] dark:text-sky-300 border border-[#BFDBFE] dark:border-sky-400/30">
+              Custom
+            </span>
+          )}
+          <div className="flex items-center gap-1.5 pl-0.5">
+            <input
+              type="date"
+              aria-label="Start date"
+              value={fromDate}
+              onChange={(e) => {
+                setPreset('Custom');
+                setFromDate(e.target.value);
+              }}
+              className="h-8 px-2 text-xs font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+            />
+            <span className="text-[11px] text-[#718096] dark:text-slate-400">to</span>
+            <input
+              type="date"
+              aria-label="End date"
+              value={toDate}
+              onChange={(e) => {
+                setPreset('Custom');
+                setToDate(e.target.value);
+              }}
+              className="h-8 px-2 text-xs font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <SlidingTabs
             options={(['Daily', 'Weekly', 'Monthly', 'Yearly'] as const).map((g) => ({
               id: g,
@@ -1269,12 +1454,13 @@ export function AnalyticsView({
           />
 
           <select
+            aria-label="Customer scope"
             value={customerScope}
             onChange={(e) => {
               setCustomerScope(e.target.value);
               setDrillSlice(null);
             }}
-            className="min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-slate-100"
+            className="h-9 px-2.5 text-xs font-medium rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
           >
             <option value="ALL">All Customers (Retail + Corporate)</option>
             <option value="RETAIL">Retail Customers Only</option>
@@ -1284,63 +1470,91 @@ export function AnalyticsView({
               </option>
             ))}
           </select>
-        </div>
-      </div>
 
-      {/* Period Net Sales vs Discounts Strip (Accrual) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 tabular-nums">
-        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Gross Charges (Before Disc.)</p>
-          <p className="text-base sm:text-lg font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+          {hasCustomFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="btn-secondary inline-flex items-center gap-1 h-9 px-2.5 text-xs font-medium rounded-[8px]"
+              title="Reset date range and scope"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 4 Financial KPIs (Accrual: Discounts Excluded from Revenue) */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+        <div className={`${effectiveCardClass} p-3.5`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#718096] dark:text-slate-400 truncate">
+            Gross Charges (Before Disc.)
+          </p>
+          <p className="text-lg sm:text-[21px] font-mono font-semibold text-[#172033] dark:text-slate-100 mt-1">
             {formatMoney(periodPnlSummary.grossBilled, sym)}
           </p>
         </div>
-        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
-          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 truncate">
+
+        <div className={`${effectiveCardClass} p-3.5`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#B45309] dark:text-amber-400 truncate">
             Discounts Allowed
           </p>
-          <p className="text-base sm:text-lg font-mono font-semibold text-amber-700 dark:text-amber-300 mt-0.5">
+          <p className="text-lg sm:text-[21px] font-mono font-semibold text-[#D97706] dark:text-amber-300 mt-1">
             -{formatMoney(periodPnlSummary.totalDiscountsAllowed, sym)}
           </p>
         </div>
-        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
-          <p className="text-[11px] font-medium text-[#0071E3] dark:text-[#38BDF8] truncate">Net Sales Revenue</p>
-          <p className="text-base sm:text-lg font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-0.5">
-            {formatMoney(periodPnlSummary.totalRevenue || periodPnlSummary.netSalesBilled, sym)}
+
+        <div className={`${effectiveCardClass} p-3.5`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#1677E8] dark:text-[#38BDF8] truncate">
+            Net Sales Revenue
+          </p>
+          <p className="text-lg sm:text-[21px] font-mono font-semibold text-[#1677E8] dark:text-[#38BDF8] mt-1">
+            {formatMoney(netSalesRevenue, sym)}
           </p>
         </div>
-        <div className="liquid-glass rounded-2xl p-2.5 sm:p-3.5">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">Net Operating Profit</p>
+
+        <div className={`${effectiveCardClass} p-3.5`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[#718096] dark:text-slate-400 truncate">
+            Net Operating Profit
+          </p>
           <p
-            className={`text-base sm:text-lg font-mono font-semibold mt-0.5 ${
+            className={`text-lg sm:text-[21px] font-mono font-semibold mt-1 ${
               periodPnlSummary.netProfit >= 0
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-red-600 dark:text-red-400'
+                ? 'text-[#0D9B72] dark:text-emerald-400'
+                : 'text-[#E5484D] dark:text-rose-400'
             }`}
           >
             {formatMoney(periodPnlSummary.netProfit, sym)}
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Row 1: Chart 1 (Sales Share Pie) + Chart 2 (Expense Category Pie) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5 items-start">
-        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+      {/* Row 1: Chart 1 (Sales Share Donut) + Chart 2 (Expense Category Donut) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
-                Sales Share (Corporate vs Retail)
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Corporate reflects Delivered-wise or Received-wise basis · Click any slice to inspect orders
+              <div className="flex items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
+                <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100">
+                  Sales Share (Corporate vs Retail)
+                </h2>
+                {totalSalesShare > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-[6px] bg-[#F1F5F9] dark:bg-white/[0.06] text-[#172033] dark:text-slate-200 tabular-nums">
+                    {formatMoney(totalSalesShare, sym)}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                Delivered-wise or Received-wise basis · Click any slice to inspect entries
               </p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => exportPng(salesPieRef.current, 'sales-share.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px] whitespace-nowrap"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1359,7 +1573,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                  className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px] whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1369,13 +1583,13 @@ export function AnalyticsView({
           </div>
 
           {salesShareData.length === 0 ? (
-            <div className="h-[310px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="h-[340px] flex items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF0] dark:border-white/12 text-xs text-[#718096] dark:text-slate-400">
               No operational sales recorded in {fromDate} to {toDate}.
             </div>
           ) : (
             <EChartBox
               option={salesPieOption}
-              height={310}
+              height={340}
               onInit={(inst) => {
                 salesPieRef.current = inst;
               }}
@@ -1395,54 +1609,67 @@ export function AnalyticsView({
           )}
 
           {drillSlice && (
-            <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 space-y-2">
+            <div className="pt-3 border-t border-[#E5EAF0] dark:border-white/10 space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
                   Drill-down: {drillSlice.label} ({drillRecords.length} entries)
                 </p>
                 <button
                   type="button"
                   onClick={() => setDrillSlice(null)}
-                  className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                  aria-label="Close drill-down"
+                  className="p-1 rounded-md text-[#718096] hover:text-[#172033] dark:hover:text-slate-200"
+                  aria-label="Close sales drill-down"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <div className="max-h-40 overflow-y-auto divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
-                {drillRecords.map((rec, idx) => (
-                  <div key={`${rec.id}-${idx}`} className="py-1.5 flex items-center justify-between gap-2">
-                    <span className="truncate text-slate-700 dark:text-slate-200">
-                      <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">{rec.id}</span> ·{' '}
-                      {rec.title} <span className="text-slate-500 dark:text-slate-400">({rec.detail})</span>
-                    </span>
-                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                      {formatMoney(rec.amount, sym)}
-                    </span>
-                  </div>
-                ))}
+              <div className="max-h-44 overflow-y-auto divide-y divide-[#E5EAF0] dark:divide-white/10 text-xs">
+                {drillRecords.length === 0 ? (
+                  <p className="py-3 text-[#718096] dark:text-slate-400">
+                    No entries found for this segment in {fromDate} to {toDate}.
+                  </p>
+                ) : (
+                  drillRecords.map((rec, idx) => (
+                    <div key={`${rec.id}-${idx}`} className="py-1.5 flex items-center justify-between gap-2">
+                      <span className="truncate text-[#475569] dark:text-slate-200">
+                        <span className="font-mono font-semibold text-[#172033] dark:text-slate-100">{rec.id}</span> ·{' '}
+                        {rec.title} <span className="text-[#718096] dark:text-slate-400">({rec.detail})</span>
+                      </span>
+                      <span className="font-mono font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap tabular-nums">
+                        {formatMoney(rec.amount, sym)}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
-        </div>
+        </section>
 
-        {/* Chart 2: Expense Category Pie */}
-        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+        {/* Chart 2: Expense Category Donut */}
+        <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
-                Expense Breakdown by Category
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Includes operating expenses, chemicals used &amp; staff payroll · Excludes Owner Draw &amp; Opening Balance
+              <div className="flex items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
+                <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100">
+                  Expense Breakdown by Category
+                </h2>
+                {totalExpensePie > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-[6px] bg-[#F1F5F9] dark:bg-white/[0.06] text-[#172033] dark:text-slate-200 tabular-nums">
+                    {formatMoney(totalExpensePie, sym)}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                Expenses, chemicals used &amp; payroll · Excludes Owner Draw &amp; Opening Balance · Click slice to inspect
               </p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => exportPng(expensePieRef.current, 'expense-breakdown.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px] whitespace-nowrap"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1461,7 +1688,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] whitespace-nowrap"
+                  className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px] whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1471,48 +1698,92 @@ export function AnalyticsView({
           </div>
 
           {expensePieData.length === 0 ? (
-            <div className="h-[310px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="h-[340px] flex items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF0] dark:border-white/12 text-xs text-[#718096] dark:text-slate-400">
               No operating expenses logged in {fromDate} to {toDate}.
             </div>
           ) : (
             <EChartBox
               option={expensePieOption}
-              height={310}
+              height={340}
               onInit={(inst) => {
                 expensePieRef.current = inst;
               }}
+              onChartClick={(params) => {
+                const p = params as { name?: string };
+                if (p?.name) {
+                  setExpenseDrillCategory((prev) => (prev === p.name ? null : p.name!));
+                }
+              }}
             />
           )}
-        </div>
+
+          {expenseDrillCategory && (
+            <div className="pt-3 border-t border-[#E5EAF0] dark:border-white/10 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                  Category Entries: {expenseDrillCategory} ({expenseDrillRecords.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setExpenseDrillCategory(null)}
+                  className="p-1 rounded-md text-[#718096] hover:text-[#172033] dark:hover:text-slate-200"
+                  aria-label="Close expense drill-down"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="max-h-44 overflow-y-auto divide-y divide-[#E5EAF0] dark:divide-white/10 text-xs">
+                {expenseDrillRecords.length === 0 ? (
+                  <p className="py-3 text-[#718096] dark:text-slate-400">
+                    No entries found for {expenseDrillCategory} in {fromDate} to {toDate}.
+                  </p>
+                ) : (
+                  expenseDrillRecords.map((rec, idx) => (
+                    <div key={`${rec.id}-${idx}`} className="py-1.5 flex items-center justify-between gap-2">
+                      <span className="truncate text-[#475569] dark:text-slate-200">
+                        <span className="font-mono font-semibold text-[#172033] dark:text-slate-100">{rec.date.slice(0, 10)}</span> ·{' '}
+                        {rec.title} <span className="text-[#718096] dark:text-slate-400">({rec.detail})</span>
+                      </span>
+                      <span className="font-mono font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap tabular-nums">
+                        {formatMoney(rec.amount, sym)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Row 2: Chart 3 (Cash Flow Candlestick) + Chart 4 (Receivables / Dues Candlestick) */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5 sm:gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
         {/* Chart 3: Cash Flow Candlestick */}
-        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+        <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <CandlestickChart className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
+              <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100 flex items-center gap-2">
+                <CandlestickChart className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
                 Cash Flow Candlestick (Cash + Bank OHLC)
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Green = net inflow (close ≥ open) · Red = net outflow (close &lt; open) · Starting from opening balance
+              <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                Green = net inflow (close ≥ open) · Red = net outflow (close &lt; open) · From opening balance
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={showCashVolume}
                   onChange={(e) => setShowCashVolume(e.target.checked)}
+                  className="rounded border-[#D7E0EA] text-[#1677E8] focus:ring-[#1677E8]"
                 />
                 In/Out Bars
               </label>
               <button
                 type="button"
                 onClick={() => exportPng(cashCandleRef.current, 'cash-flow-candlestick.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px]"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1536,7 +1807,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                  className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px]"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1546,37 +1817,46 @@ export function AnalyticsView({
           </div>
 
           {cashCandleSeries.length === 0 ? (
-            <div className="h-[340px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="h-[350px] flex items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF0] dark:border-white/12 text-xs text-[#718096] dark:text-slate-400">
               Select a valid date range to view Cash + Bank balance candles.
             </div>
           ) : (
             <EChartBox
               option={cashCandleOption}
-              height={340}
+              height={350}
               onInit={(inst) => {
                 cashCandleRef.current = inst;
               }}
             />
           )}
-        </div>
+        </section>
 
         {/* Chart 4: Sales Credit/Debit Candlestick */}
-        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+        <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <CandlestickChart className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
+              <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100 flex items-center gap-2">
+                <CandlestickChart className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
                 Sales Credit / Debit Candlestick (Customer Dues OHLC)
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
                 Green = dues collected/reduced (close ≤ open) · Red = new credit dues added (close &gt; open)
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showArVolume}
+                  onChange={(e) => setShowArVolume(e.target.checked)}
+                  className="rounded border-[#D7E0EA] text-[#1677E8] focus:ring-[#1677E8]"
+                />
+                In/Out Bars
+              </label>
               <button
                 type="button"
                 onClick={() => exportPng(arCandleRef.current, 'receivables-candlestick.png')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px]"
               >
                 <Download className="w-3 h-3" />
                 PNG
@@ -1600,7 +1880,7 @@ export function AnalyticsView({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                  className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px]"
                 >
                   <FileSpreadsheet className="w-3 h-3" />
                   CSV
@@ -1610,30 +1890,30 @@ export function AnalyticsView({
           </div>
 
           {arCandleSeries.length === 0 ? (
-            <div className="h-[340px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="h-[350px] flex items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF0] dark:border-white/12 text-xs text-[#718096] dark:text-slate-400">
               Select a valid date range to view Receivables balance candles.
             </div>
           ) : (
             <EChartBox
               option={arCandleOption}
-              height={340}
+              height={350}
               onInit={(inst) => {
                 arCandleRef.current = inst;
               }}
             />
           )}
-        </div>
+        </section>
       </div>
 
       {/* Row 3: Chart 5 (Tabbed Sales Histograms) */}
-      <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+      <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3.5`}>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <BarChart2 className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
+            <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100 flex items-center gap-2">
+              <BarChart2 className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
               Sales Distribution Histograms
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
               Analyze order ticket size, daily revenue spread, basket size, and peak intake hours
             </p>
           </div>
@@ -1641,7 +1921,7 @@ export function AnalyticsView({
           <div className="flex flex-wrap items-center gap-2">
             {histTab !== 'hourOfDay' && (
               <div className="flex items-center gap-2 text-xs">
-                <label className="text-slate-500 dark:text-slate-400">Bins:</label>
+                <label className="text-[#718096] dark:text-slate-400">Bins:</label>
                 <input
                   type="number"
                   min={3}
@@ -1651,16 +1931,16 @@ export function AnalyticsView({
                     setHistBinStep('');
                     setHistBinCount(Math.max(3, Math.min(16, Number(e.target.value) || 6)));
                   }}
-                  className="w-14 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-14 h-8 px-2 font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
                 />
-                <label className="text-slate-500 dark:text-slate-400">or Step:</label>
+                <label className="text-[#718096] dark:text-slate-400">or Step:</label>
                 <input
                   type="number"
                   min={1}
                   placeholder="Auto"
                   value={histBinStep}
                   onChange={(e) => setHistBinStep(e.target.value)}
-                  className="w-20 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-20 h-8 px-2 font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
                 />
               </div>
             )}
@@ -1668,7 +1948,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => exportPng(histChartRef.current, `sales-histogram-${histTab}.png`)}
-              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+              className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px]"
             >
               <Download className="w-3 h-3" />
               PNG
@@ -1683,7 +1963,7 @@ export function AnalyticsView({
                     histogramData.bins.map((b) => [b.label, b.count])
                   )
                 }
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3]"
+                className="btn-secondary inline-flex items-center gap-1 h-8 px-2.5 text-[11px] font-medium rounded-[8px]"
               >
                 <FileSpreadsheet className="w-3 h-3" />
                 CSV
@@ -1708,13 +1988,13 @@ export function AnalyticsView({
         />
 
         {histogramData.sampleCount === 0 ? (
-          <div className="h-[290px] flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="h-[300px] flex items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF0] dark:border-white/12 text-xs text-[#718096] dark:text-slate-400">
             No operational orders or corporate movements found in {fromDate} to {toDate}.
           </div>
         ) : (
           <EChartBox
             option={histogramOption}
-            height={290}
+            height={300}
             onInit={(inst) => {
               histChartRef.current = inst;
             }}
@@ -1722,16 +2002,16 @@ export function AnalyticsView({
         )}
 
         {/* Mean & Median Stats */}
-        <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 grid grid-cols-3 gap-2 sm:gap-3 text-xs">
-          <div className="p-2.5 sm:p-3 rounded-xl liquid-glass-subtle">
-            <span className="text-slate-500 dark:text-slate-400">Samples</span>
-            <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+        <div className="pt-3 border-t border-[#E5EAF0] dark:border-white/10 grid grid-cols-3 gap-2.5 text-xs">
+          <div className="p-3 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10">
+            <span className="text-[#718096] dark:text-slate-400">Samples</span>
+            <p className="text-base font-mono font-semibold text-[#172033] dark:text-slate-100 mt-0.5 tabular-nums">
               {histogramData.sampleCount}
             </p>
           </div>
-          <div className="p-3 rounded-xl liquid-glass-subtle">
-            <span className="text-slate-500 dark:text-slate-400">Mean (Average)</span>
-            <p className="text-base font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] mt-0.5 tabular-nums">
+          <div className="p-3 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10">
+            <span className="text-[#718096] dark:text-slate-400">Mean (Average)</span>
+            <p className="text-base font-mono font-semibold text-[#1677E8] dark:text-[#38BDF8] mt-0.5 tabular-nums">
               {histTab === 'hourOfDay'
                 ? `${Math.round(histogramData.stats.mean)}:00`
                 : histTab === 'itemsPerOrder'
@@ -1739,9 +2019,9 @@ export function AnalyticsView({
                 : formatMoney(histogramData.stats.mean, sym)}
             </p>
           </div>
-          <div className="p-3 rounded-xl liquid-glass-subtle">
-            <span className="text-slate-500 dark:text-slate-400">Median (Middle Value)</span>
-            <p className="text-base font-mono font-semibold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
+          <div className="p-3 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10">
+            <span className="text-[#718096] dark:text-slate-400">Median (Middle Value)</span>
+            <p className="text-base font-mono font-semibold text-[#172033] dark:text-slate-100 mt-0.5 tabular-nums">
               {histTab === 'hourOfDay'
                 ? `${Math.round(histogramData.stats.median)}:00`
                 : histTab === 'itemsPerOrder'
@@ -1750,7 +2030,7 @@ export function AnalyticsView({
             </p>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

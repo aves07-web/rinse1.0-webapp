@@ -8,7 +8,7 @@ interface NotificationCenterProps {
   rules: NotificationRule[];
   onMarkRead: (id: string) => void;
   onMarkAllRead: () => void;
-  onNavigate: (section: string) => void;
+  onNavigate: (section: string, linkedRecordId?: string) => void;
   onToggleRule: (ruleId: string) => void;
   onRunScan: () => void;
   browserPermission: NotificationPermission | 'unsupported';
@@ -164,7 +164,7 @@ export function NotificationCenter({
                       {n.linkedSection && (
                         <button
                           onClick={() => {
-                            onNavigate(n.linkedSection!);
+                            onNavigate(n.linkedSection!, n.linkedRecordId);
                             onClose();
                           }}
                           className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] dark:text-sky-300 hover:underline"

@@ -1,11 +1,15 @@
+import { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
+  ArrowDownUp,
   ArrowUpRight,
+  Building2,
   CalendarClock,
   CheckCircle2,
   ClipboardList,
-  PackageCheck,
   Plus,
+  QrCode,
   Scale,
   TrendingUp,
   Wallet,
@@ -23,249 +27,415 @@ import { getOrderStageBadgeStyle } from '../utils/theme';
 
 interface DashboardViewProps {
   state: ErpState;
+  isLoading?: boolean;
+  errorMessage?: string;
   onNavigate: (section: string) => void;
+  onOpenOrder?: (orderId: string) => void;
+  onOpenCorporate?: (corpId: string) => void;
   onNewOrder: () => void;
+  onOpenQrScan?: () => void;
+  onOpenQuickPayment?: () => void;
+  onOpenNewTask?: () => void;
   onCompleteTask: (taskId: string) => void;
 }
 
+type OrderSortKey = 'recent' | 'dueDesc' | 'stage';
+
 export function DashboardView({
   state,
+  isLoading = false,
+  errorMessage,
   onNavigate,
+  onOpenOrder,
+  onOpenCorporate,
   onNewOrder,
+  onOpenQrScan,
+  onOpenQuickPayment,
+  onOpenNewTask,
   onCompleteTask,
 }: DashboardViewProps) {
   const sym = state.settings.currencySymbol;
   const theme = state.settings.appearanceTheme || 'colorful';
-  const statements = computeFinancialStatements(state.accounts);
+  const [orderSort, setOrderSort] = useState<OrderSortKey>('recent');
+  const statements = useMemo(() => computeFinancialStatements(state.accounts), [state.accounts]);
 
-  const pendingOrders = state.orders.filter((o) => o.stage !== 'Delivered');
-  const readyOrders = state.orders.filter((o) => o.stage === 'Ready to deliver');
-  const notReceivedOrders = state.orders.filter((o) => !o.physicallyReceived);
+  const pendingOrders = useMemo(
+    () => state.orders.filter((o) => o.stage !== 'Delivered'),
+    [state.orders]
+  );
+  const readyOrders = useMemo(
+    () => state.orders.filter((o) => o.stage === 'Ready to deliver'),
+    [state.orders]
+  );
+  const notReceivedOrders = useMemo(
+    () => state.orders.filter((o) => !o.physicallyReceived),
+    [state.orders]
+  );
 
-  const operationalOrders = state.orders.filter((o) => !o.isOpening);
-  const standaloneOperationalInvoices = state.invoices.filter((inv) => !inv.isOpening && !inv.orderId);
-  const totalNetSales =
-    operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).netSales, 0) +
-    standaloneOperationalInvoices.reduce((s, inv) => s + computeInvoiceMetrics(inv).netSales, 0);
-  const totalDiscountsTracked =
-    operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).totalDiscount, 0) +
-    standaloneOperationalInvoices.reduce(
-      (s, inv) => s + computeInvoiceMetrics(inv).totalDiscount,
-      0
-    );
-  const totalCollections = operationalOrders.reduce((s, o) => s + o.paidAmount, 0);
-  const totalExpenses = state.expenses
-    .filter((e) => !e.isOpening)
-    .reduce((s, e) => s + e.amount, 0);
+  const operationalOrders = useMemo(
+    () => state.orders.filter((o) => !o.isOpening),
+    [state.orders]
+  );
+  const standaloneOperationalInvoices = useMemo(
+    () => state.invoices.filter((inv) => !inv.isOpening && !inv.orderId),
+    [state.invoices]
+  );
 
-  const moneyAccounts = getMoneySourceAccounts(state.accounts);
+  const totalNetSales = useMemo(
+    () =>
+      operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).netSales, 0) +
+      standaloneOperationalInvoices.reduce((s, inv) => s + computeInvoiceMetrics(inv).netSales, 0),
+    [operationalOrders, standaloneOperationalInvoices]
+  );
+
+  const totalDiscountsTracked = useMemo(
+    () =>
+      operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).totalDiscount, 0) +
+      standaloneOperationalInvoices.reduce(
+        (s, inv) => s + computeInvoiceMetrics(inv).totalDiscount,
+        0
+      ),
+    [operationalOrders, standaloneOperationalInvoices]
+  );
+
+  const totalCollections = useMemo(
+    () => operationalOrders.reduce((s, o) => s + o.paidAmount, 0),
+    [operationalOrders]
+  );
+  const totalExpenses = useMemo(
+    () => state.expenses.filter((e) => !e.isOpening).reduce((s, e) => s + e.amount, 0),
+    [state.expenses]
+  );
+
+  const moneyAccounts = useMemo(() => getMoneySourceAccounts(state.accounts), [state.accounts]);
   const cashAndBank = moneyAccounts.reduce((s, a) => s + a.balance, 0);
 
   const retailAR = state.accounts.find((a) => a.code === '1100')?.balance || 0;
   const corpAR = state.accounts.find((a) => a.code === '1110')?.balance || 0;
 
-  const lowStockChemicals = state.chemicals.filter((c) => c.currentQty <= c.lowStockThreshold);
-  const upcomingTasks = [...state.tasks]
-    .filter((t) => t.status !== 'Completed')
-    .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime())
-    .slice(0, 5);
+  const lowStockChemicals = useMemo(
+    () => state.chemicals.filter((c) => c.currentQty <= c.lowStockThreshold),
+    [state.chemicals]
+  );
 
-  const corporatePendingSummary = state.corporateCustomers.map((corp) => {
-    const moves = state.corporateMovements.filter((m) => m.corporateId === corp.id);
-    const totalReceived = moves
-      .filter((m) => m.qtyDelta > 0)
-      .reduce((s, m) => s + m.qtyDelta, 0);
-    const totalDelivered = moves
-      .filter((m) => m.qtyDelta < 0)
-      .reduce((s, m) => s + Math.abs(m.qtyDelta), 0);
-    return {
-      corp,
-      totalReceived,
-      totalDelivered,
-      pending: Math.max(0, totalReceived - totalDelivered),
-    };
-  });
+  const upcomingTasks = useMemo(
+    () =>
+      [...state.tasks]
+        .filter((t) => t.status !== 'Completed')
+        .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime())
+        .slice(0, 6),
+    [state.tasks]
+  );
+
+  const orderById = useMemo(() => {
+    const map = new Map<string, (typeof state.orders)[number]>();
+    for (const o of state.orders) {
+      map.set(o.id, o);
+    }
+    return map;
+  }, [state.orders]);
+
+  const sortedRetailQueue = useMemo(() => {
+    const base = [...state.orders];
+    if (orderSort === 'recent') {
+      base.sort((a, b) => {
+        const tb = new Date(b.createdAt).getTime();
+        const ta = new Date(a.createdAt).getTime();
+        if (!Number.isNaN(tb) && !Number.isNaN(ta) && tb !== ta) return tb - ta;
+        return b.id.localeCompare(a.id);
+      });
+    } else if (orderSort === 'dueDesc') {
+      base.sort(
+        (a, b) =>
+          Math.max(0, b.totalAmount - b.paidAmount) - Math.max(0, a.totalAmount - a.paidAmount)
+      );
+    } else if (orderSort === 'stage') {
+      const rank: Record<string, number> = {
+        'Ready to deliver': 0,
+        Processing: 1,
+        Received: 2,
+        'Not yet received': 3,
+        'New order': 4,
+        Delivered: 5,
+      };
+      base.sort((a, b) => (rank[a.stage] ?? 9) - (rank[b.stage] ?? 9));
+    }
+    return base.slice(0, 8);
+  }, [state.orders, orderSort]);
+
+  const corporatePendingSummary = useMemo(
+    () =>
+      state.corporateCustomers.map((corp) => {
+        const moves = state.corporateMovements.filter((m) => m.corporateId === corp.id);
+        const totalReceived = moves
+          .filter((m) => m.qtyDelta > 0)
+          .reduce((s, m) => s + m.qtyDelta, 0);
+        const totalDelivered = moves
+          .filter((m) => m.qtyDelta < 0)
+          .reduce((s, m) => s + Math.abs(m.qtyDelta), 0);
+        return {
+          corp,
+          totalReceived,
+          totalDelivered,
+          pending: Math.max(0, totalReceived - totalDelivered),
+        };
+      }),
+    [state.corporateCustomers, state.corporateMovements]
+  );
+
+  const hasVariance = Math.abs(statements.balanceSheetDiff) > 0.01;
+  const nowMs = Date.now();
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading dashboard">
+        <div className="h-12 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12" />
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
+          {[1, 2, 3, 4].map((n) => (
+            <div
+              key={n}
+              className="h-24 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12"
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 h-72 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12" />
+          <div className="lg:col-span-5 h-72 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12" />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Page Header & Direct Action Area */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 text-balance">
+          <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#172033] dark:text-slate-100 text-balance">
             Operations &amp; Financial Overview
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5 truncate">
             {state.settings.companyName} · {pendingOrders.length} active retail orders ·{' '}
             {upcomingTasks.length} tasks due
           </p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            onClick={() => onNavigate('analytics')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/80 dark:bg-[#161B26]/85 border border-slate-200/80 dark:border-white/14 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] whitespace-nowrap"
-          >
-            <TrendingUp className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
-            Analytics
-          </button>
-          <button
-            onClick={() => onNavigate('tasks')}
-            className="inline-flex items-center justify-center min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/80 dark:bg-[#161B26]/85 border border-slate-200/80 dark:border-white/14 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-[#1e293b] transition-all active:scale-[0.97] whitespace-nowrap"
-          >
-            Tasks
-          </button>
-          <button
+            type="button"
             onClick={onNewOrder}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl btn-primary transition-all active:scale-[0.97] whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-xs font-semibold rounded-[10px] btn-primary whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             New Order
           </button>
+
+          {onOpenQrScan && (
+            <button
+              type="button"
+              onClick={onOpenQrScan}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-[10px] btn-secondary whitespace-nowrap shrink-0"
+            >
+              <QrCode className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400" />
+              QR Scan
+            </button>
+          )}
+
+          {onOpenQuickPayment && (
+            <button
+              type="button"
+              onClick={onOpenQuickPayment}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-[10px] btn-secondary whitespace-nowrap shrink-0"
+            >
+              <Wallet className="w-3.5 h-3.5 text-[#0D9B72] dark:text-emerald-400" />
+              Quick Payment
+            </button>
+          )}
+
+          {onOpenNewTask && (
+            <button
+              type="button"
+              onClick={onOpenNewTask}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-[10px] btn-secondary whitespace-nowrap shrink-0"
+            >
+              <CalendarClock className="w-3.5 h-3.5 text-[#E99A28] dark:text-amber-400" />
+              New Task
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onNavigate('analytics')}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-[10px] btn-secondary whitespace-nowrap shrink-0"
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400" />
+            Analytics
+          </button>
         </div>
       </div>
 
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-xl px-4 py-3 bg-rose-50 dark:bg-rose-500/12 border border-rose-200 dark:border-rose-400/30 text-xs font-medium text-[#E5484D] dark:text-rose-300 flex items-center gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
       {state.openingBalance?.status === 'draft' && (
-        <div className="liquid-glass rounded-2xl px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-200">
-            <Scale className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
+        <div className="rounded-xl px-4 py-2.5 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+          <span className="inline-flex items-center gap-2 text-[#172033] dark:text-slate-200">
+            <Scale className="w-4 h-4 text-[#1677E8] dark:text-sky-400 shrink-0" />
             Opening Balance setup is saved as a draft (as of {state.openingBalance.asOfDate}).
           </span>
           <button
+            type="button"
             onClick={() => onNavigate('opening-balance')}
-            className="font-semibold text-[#0071E3] dark:text-[#38BDF8] hover:underline whitespace-nowrap min-h-[36px]"
+            className="font-semibold text-[#1677E8] dark:text-sky-400 hover:underline whitespace-nowrap min-h-[32px]"
           >
             Resume &amp; Finalize Opening Balance
           </button>
         </div>
       )}
 
-      {/* 4-Column KPI Drill-Down Strip (Compact 2x2 Mobile Grid) */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
+      {lowStockChemicals.length > 0 && (
+        <div className="rounded-xl px-4 py-2.5 bg-rose-50/75 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-400/25 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+          <span className="inline-flex items-center gap-2 text-[#172033] dark:text-slate-200">
+            <AlertTriangle className="w-4 h-4 text-[#E5484D] dark:text-rose-400 shrink-0" />
+            <span>
+              <strong className="font-semibold text-[#E5484D] dark:text-rose-300">
+                {lowStockChemicals.length} chemical{lowStockChemicals.length === 1 ? '' : 's'}
+              </strong>{' '}
+              below low-stock threshold (
+              {lowStockChemicals
+                .slice(0, 3)
+                .map((c) => c.name)
+                .join(', ')}
+              {lowStockChemicals.length > 3 ? ` +${lowStockChemicals.length - 3} more` : ''}).
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate('inventory')}
+            className="font-semibold text-[#E5484D] dark:text-rose-300 hover:underline whitespace-nowrap min-h-[32px]"
+          >
+            Open Chemicals &amp; Inventory
+          </button>
+        </div>
+      )}
+
+      {/* SECTION A: 4 Financial & Operational KPI Cards */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <button
+          type="button"
           onClick={() => onNavigate('orders')}
-          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
-            theme === 'calm'
-              ? 'bg-sky-50/65 dark:bg-sky-500/12 border border-sky-200/70 dark:border-sky-400/25 border-l-sky-500 hover:bg-sky-50/85 dark:hover:bg-sky-500/18'
-              : theme === 'classic-blue'
-              ? 'bg-blue-50/70 dark:bg-blue-500/12 border border-blue-200/80 dark:border-blue-400/25 border-l-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/18'
-              : 'bg-blue-50/75 dark:bg-sky-500/12 border border-blue-200/80 dark:border-sky-400/25 border-l-[#0071E3] hover:bg-blue-50 dark:hover:bg-sky-500/18'
-          }`}
+          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 transition-colors shadow-2xs group min-w-0"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-blue-900 dark:text-sky-200 truncate">
-              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-100 dark:bg-sky-500/25 text-[#0071E3] dark:text-sky-300 flex items-center justify-center shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
+              <span className="w-6 h-6 rounded-lg bg-[#EFF6FF] dark:bg-sky-500/15 text-[#1677E8] dark:text-sky-300 flex items-center justify-center shrink-0">
                 <ClipboardList className="w-3.5 h-3.5" />
               </span>
               <span className="truncate">Active Orders</span>
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-blue-400 dark:text-sky-400 group-hover:text-[#0071E3] dark:group-hover:text-sky-200 transition-colors shrink-0" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-400 group-hover:text-[#1677E8] dark:group-hover:text-sky-300 transition-colors shrink-0" />
           </div>
-          <p className="text-lg sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1.5 sm:mt-2 tabular-nums font-mono truncate">
+          <p className="text-xl sm:text-2xl font-semibold text-[#172033] dark:text-slate-100 mt-2 tabular-nums font-mono truncate">
             {pendingOrders.length}
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
-            {readyOrders.length} ready · {notReceivedOrders.length} awaiting
+          <p className="text-[11.5px] text-[#718096] dark:text-slate-400 mt-1 truncate tabular-nums">
+            {readyOrders.length} ready to deliver · {notReceivedOrders.length} awaiting
           </p>
         </button>
 
         <button
+          type="button"
           onClick={() => onNavigate('accounting')}
-          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
-            theme === 'calm'
-              ? 'bg-emerald-50/60 dark:bg-emerald-500/12 border border-emerald-200/70 dark:border-emerald-400/25 border-l-emerald-500 hover:bg-emerald-50/85 dark:hover:bg-emerald-500/18'
-              : theme === 'classic-blue'
-              ? 'bg-sky-50/70 dark:bg-emerald-500/12 border border-sky-200/80 dark:border-emerald-400/25 border-l-sky-600 hover:bg-sky-50 dark:hover:bg-emerald-500/18'
-              : 'bg-emerald-50/75 dark:bg-emerald-500/12 border border-emerald-200/80 dark:border-emerald-400/25 border-l-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/18'
-          }`}
+          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#0D9B72]/60 dark:hover:border-emerald-400/50 transition-colors shadow-2xs group min-w-0"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-950 dark:text-emerald-200 truncate">
-              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-100 dark:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
+              <span className="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-[#0D9B72] dark:text-emerald-300 flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5" />
               </span>
               <span className="truncate">Cash &amp; Bank</span>
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 group-hover:text-emerald-700 dark:group-hover:text-emerald-200 transition-colors shrink-0" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-400 group-hover:text-[#0D9B72] dark:group-hover:text-emerald-300 transition-colors shrink-0" />
           </div>
-          <p className="text-lg sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1.5 sm:mt-2 tabular-nums font-mono truncate">
+          <p className="text-xl sm:text-2xl font-semibold text-[#172033] dark:text-slate-100 mt-2 tabular-nums font-mono truncate">
             {formatMoney(cashAndBank, sym)}
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums truncate">
-            Due: {formatMoney(retailAR + corpAR, sym)}
+          <p className="text-[11.5px] text-[#718096] dark:text-slate-400 mt-1 tabular-nums truncate">
+            Customer dues: {formatMoney(retailAR + corpAR, sym)}
           </p>
         </button>
 
         <button
+          type="button"
           onClick={() => onNavigate('reports')}
-          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
-            theme === 'calm'
-              ? 'bg-amber-50/55 dark:bg-amber-500/12 border border-amber-200/70 dark:border-amber-400/25 border-l-amber-500 hover:bg-amber-50/80 dark:hover:bg-amber-500/18'
-              : theme === 'classic-blue'
-              ? 'bg-indigo-50/65 dark:bg-indigo-500/12 border border-indigo-200/80 dark:border-indigo-400/25 border-l-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/18'
-              : 'bg-orange-50/75 dark:bg-amber-500/12 border border-orange-200/80 dark:border-amber-400/25 border-l-orange-500 hover:bg-orange-50 dark:hover:bg-amber-500/18'
-          }`}
+          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 transition-colors shadow-2xs group min-w-0"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-orange-950 dark:text-amber-200 truncate">
-              <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-orange-100 dark:bg-amber-500/25 text-orange-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
+              <span className="w-6 h-6 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-[#E99A28] dark:text-amber-300 flex items-center justify-center shrink-0">
                 <TrendingUp className="w-3.5 h-3.5" />
               </span>
               <span className="truncate">Net Profit</span>
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-orange-400 dark:text-amber-400 group-hover:text-orange-600 dark:group-hover:text-amber-200 transition-colors shrink-0" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-400 group-hover:text-[#1677E8] dark:group-hover:text-sky-300 transition-colors shrink-0" />
           </div>
           <p
-            className={`text-lg sm:text-2xl font-semibold mt-1.5 sm:mt-2 tabular-nums font-mono truncate ${
+            className={`text-xl sm:text-2xl font-semibold mt-2 tabular-nums font-mono truncate ${
               statements.netProfit >= 0
-                ? 'text-emerald-700 dark:text-emerald-300'
-                : 'text-red-600 dark:text-red-400'
+                ? 'text-[#0D9B72] dark:text-emerald-400'
+                : 'text-[#E5484D] dark:text-rose-400'
             }`}
           >
             {formatMoney(statements.netProfit, sym)}
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums truncate">
-            Rev {formatMoney(statements.totalRevenue, sym)} · Exp {formatMoney(statements.totalExpense, sym)}
+          <p className="text-[11.5px] text-[#718096] dark:text-slate-400 mt-1 tabular-nums truncate">
+            Rev {formatMoney(statements.totalRevenue, sym)} · Exp{' '}
+            {formatMoney(statements.totalExpense, sym)}
           </p>
         </button>
 
         <button
-          onClick={() => onNavigate('inventory')}
-          className={`text-left rounded-2xl p-2.5 sm:p-4 border-l-4 transition-all active:scale-[0.99] group backdrop-blur-xl shadow-xs min-w-0 ${
-            theme === 'calm'
-              ? 'bg-purple-50/55 dark:bg-purple-500/12 border border-purple-200/70 dark:border-purple-400/25 border-l-purple-500 hover:bg-purple-50/80 dark:hover:bg-purple-500/18'
-              : theme === 'classic-blue'
-              ? 'bg-slate-50/75 dark:bg-indigo-500/12 border border-slate-200/80 dark:border-indigo-400/25 border-l-blue-700 hover:bg-slate-100/80 dark:hover:bg-indigo-500/18'
-              : 'bg-purple-50/75 dark:bg-purple-500/12 border border-purple-200/80 dark:border-purple-400/25 border-l-purple-600 hover:bg-purple-50 dark:hover:bg-purple-500/18'
-          }`}
+          type="button"
+          onClick={() => onNavigate('analytics')}
+          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 transition-colors shadow-2xs group min-w-0"
         >
-          <div className="flex items-center justify-between gap-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-purple-950 dark:text-purple-200 truncate">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
               <span
-                className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
                   lowStockChemicals.length > 0
-                    ? 'bg-red-100 dark:bg-red-500/25 text-red-600 dark:text-red-300'
-                    : 'bg-purple-100 dark:bg-purple-500/25 text-purple-700 dark:text-purple-300'
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-[#E5484D] dark:text-rose-300'
+                    : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
                 }`}
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
               </span>
               <span className="truncate">Net Sales</span>
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-200 transition-colors shrink-0" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-400 group-hover:text-[#1677E8] dark:group-hover:text-sky-300 transition-colors shrink-0" />
           </div>
-          <p className="text-lg sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 mt-1.5 sm:mt-2 tabular-nums font-mono truncate">
+          <p className="text-xl sm:text-2xl font-semibold text-[#172033] dark:text-slate-100 mt-2 tabular-nums font-mono truncate">
             {formatMoney(totalNetSales, sym)}
           </p>
-          <p className="text-[11px] mt-0.5 tabular-nums truncate">
+          <p className="text-[11.5px] mt-1 tabular-nums truncate">
             <span
               className={
                 lowStockChemicals.length > 0
-                  ? 'text-red-600 dark:text-red-400 font-semibold'
-                  : 'text-slate-600 dark:text-slate-300'
+                  ? 'text-[#E5484D] dark:text-rose-400 font-semibold'
+                  : 'text-[#718096] dark:text-slate-400'
               }
             >
-              {lowStockChemicals.length} low-stock
+              {lowStockChemicals.length} low-stock alerts
             </span>
             {totalDiscountsTracked > 0 && (
-              <span className="text-slate-500 dark:text-slate-400">
+              <span className="text-[#718096] dark:text-slate-400">
                 {' '}
                 · Disc {formatMoney(totalDiscountsTracked, sym)}
               </span>
@@ -274,132 +444,324 @@ export function DashboardView({
         </button>
       </div>
 
-      {/* Main 2-Column Analytical & Task Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
-        {/* Left 7 Columns: Tasks + Active Orders */}
-        <div className="lg:col-span-7 space-y-3.5 sm:space-y-5">
-          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
+      {/* SECTION B: Main 2-Column Operational Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        {/* LEFT COLUMN: Scheduled Tasks + Active Retail Order Queue */}
+        <div className="lg:col-span-7 space-y-4 sm:space-y-5 min-w-0">
+          {/* Scheduled Tasks & Delivery Deadlines */}
+          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
               <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
                   Scheduled Tasks &amp; Delivery Deadlines
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Synchronized with Calendar API feed and automated reminder rules
+                <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                  Calendar deadlines, pickup schedules &amp; automated operational reminders
                 </p>
               </div>
-              <button
-                onClick={() => onNavigate('tasks')}
-                className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0 min-h-[36px]"
-              >
-                View Calendar
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {onOpenNewTask && (
+                  <button
+                    type="button"
+                    onClick={onOpenNewTask}
+                    className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg btn-secondary whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Task
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigate('tasks')}
+                  className="text-xs font-medium text-[#1677E8] dark:text-sky-400 hover:underline whitespace-nowrap min-h-[32px] px-1"
+                >
+                  View Calendar
+                </button>
+              </div>
             </div>
 
             {upcomingTasks.length === 0 ? (
-              <div className="py-8 text-center">
-                <CalendarClock className="w-6 h-6 text-slate-400 dark:text-slate-400 mx-auto mb-2" />
-                <p className="text-sm text-slate-600 dark:text-slate-400">No pending scheduled tasks.</p>
+              <div className="py-8 px-4 text-center space-y-2">
+                <CalendarClock className="w-6 h-6 text-[#718096] dark:text-slate-400 mx-auto" />
+                <p className="text-xs font-medium text-[#475569] dark:text-slate-300">
+                  No pending scheduled tasks.
+                </p>
+                {onOpenNewTask && (
+                  <button
+                    type="button"
+                    onClick={onOpenNewTask}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Schedule First Task
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
-                {upcomingTasks.map((task) => {
-                  const isUrgent = task.priority === 'Urgent' || task.priority === 'High';
-                  return (
-                    <div key={task.id} className="py-3.5 flex items-start justify-between gap-3 sm:gap-4">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          <span
-                            className={
-                              isUrgent
-                                ? 'text-amber-600 dark:text-amber-400 font-semibold'
-                                : 'text-slate-600 dark:text-slate-300 font-medium'
-                            }
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse erp-table">
+                  <thead>
+                    <tr className="border-b border-[#E5EAF0] dark:border-white/12 text-[11px] font-semibold">
+                      <th className="py-2.5 px-4">Task &amp; Details</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Priority</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Due</th>
+                      <th className="py-2.5 px-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5EAF0] dark:divide-white/10 text-xs">
+                    {upcomingTasks.map((task) => {
+                      const dueMs = new Date(task.dueAt).getTime();
+                      const isOverdue = !Number.isNaN(dueMs) && dueMs < nowMs;
+                      const linkedOrder = task.linkedRecordId
+                        ? orderById.get(task.linkedRecordId)
+                        : undefined;
+                      const orderItemSummary = linkedOrder
+                        ? linkedOrder.lines
+                            .map((l) => `${l.productName} ×${l.quantityOrdered}`)
+                            .slice(0, 2)
+                            .join(', ') +
+                          (linkedOrder.lines.length > 2
+                            ? ` +${linkedOrder.lines.length - 2} more`
+                            : '')
+                        : '';
+                      const isUrgent = task.priority === 'Urgent' || task.priority === 'High';
+
+                      return (
+                        <tr
+                          key={task.id}
+                          className={
+                            isOverdue
+                              ? 'bg-rose-50/45 dark:bg-rose-500/8'
+                              : undefined
+                          }
+                        >
+                          <td className="py-2.5 px-4 min-w-[210px]">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-medium text-[#172033] dark:text-slate-100">
+                                {task.title}
+                              </span>
+                              {isOverdue && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-rose-100 dark:bg-rose-500/20 text-[#E5484D] dark:text-rose-300">
+                                  Overdue
+                                </span>
+                              )}
+                              {!isOverdue && task.status === 'In Progress' && (
+                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-sky-100 dark:bg-sky-500/20 text-[#1677E8] dark:text-sky-300">
+                                  In Progress
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#718096] dark:text-slate-400 mt-0.5">
+                              <span>{task.category}</span>
+                              {linkedOrder ? (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onOpenOrder
+                                        ? onOpenOrder(linkedOrder.id)
+                                        : onNavigate('orders')
+                                    }
+                                    className="font-mono font-medium text-[#1677E8] dark:text-sky-400 hover:underline"
+                                  >
+                                    {linkedOrder.id}
+                                  </button>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[#475569] dark:text-slate-300">
+                                    {linkedOrder.customerName}
+                                  </span>
+                                  {orderItemSummary && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="truncate max-w-[180px]">
+                                        {orderItemSummary}
+                                      </span>
+                                    </>
+                                  )}
+                                </>
+                              ) : (
+                                <>
+                                  {task.linkedRecordId && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="font-mono">{task.linkedRecordId}</span>
+                                    </>
+                                  )}
+                                  {task.description && (
+                                    <>
+                                      <span aria-hidden="true">·</span>
+                                      <span className="truncate max-w-[240px]">
+                                        {task.description}
+                                      </span>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                                task.priority === 'Urgent'
+                                  ? 'bg-rose-50 dark:bg-rose-500/15 text-[#E5484D] dark:text-rose-300'
+                                  : isUrgent
+                                    ? 'bg-amber-50 dark:bg-amber-500/15 text-[#E99A28] dark:text-amber-300'
+                                    : 'bg-slate-100 dark:bg-[#182032] text-[#475569] dark:text-slate-300'
+                              }`}
+                            >
+                              {task.priority}
+                            </span>
+                          </td>
+
+                          <td
+                            className={`py-2.5 px-3 whitespace-nowrap font-mono tabular-nums text-[11px] ${
+                              isOverdue
+                                ? 'text-[#E5484D] dark:text-rose-400 font-semibold'
+                                : 'text-[#475569] dark:text-slate-300'
+                            }`}
                           >
-                            {task.priority}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{task.category}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums font-mono">
                             {new Date(task.dueAt).toLocaleString([], {
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
                               minute: '2-digit',
                             })}
-                          </span>
-                        </div>
-                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100 mt-1">{task.title}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{task.description}</p>
-                      </div>
-                      <button
-                        onClick={() => onCompleteTask(task.id)}
-                        className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] whitespace-nowrap shrink-0"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Complete
-                      </button>
-                    </div>
-                  );
-                })}
+                          </td>
+
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => onCompleteTask(task.id)}
+                              className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-[11px] font-medium rounded-lg btn-secondary whitespace-nowrap"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#0D9B72] dark:text-emerald-400" />
+                              Complete
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
+          {/* Active Retail Order Queue */}
+          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
               <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Active Retail Order Queue</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Physical receipt, washing stage, and partial delivery status
+                <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
+                  Active Retail Order Queue
+                </h2>
+                <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                  Click any order to open details, receipt status, and payment collection
                 </p>
               </div>
-              <button
-                onClick={() => onNavigate('orders')}
-                className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0 min-h-[36px]"
-              >
-                Manage Orders
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOrderSort((prev) =>
+                      prev === 'recent' ? 'dueDesc' : prev === 'dueDesc' ? 'stage' : 'recent'
+                    )
+                  }
+                  className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-[11px] font-medium rounded-lg btn-secondary whitespace-nowrap"
+                  title="Cycle table sort order"
+                >
+                  <ArrowDownUp className="w-3 h-3" />
+                  {orderSort === 'recent'
+                    ? 'Sort: Recent'
+                    : orderSort === 'dueDesc'
+                      ? 'Sort: Highest Due'
+                      : 'Sort: Stage'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('orders')}
+                  className="text-xs font-medium text-[#1677E8] dark:text-sky-400 hover:underline whitespace-nowrap min-h-[32px] px-1"
+                >
+                  Manage Orders
+                </button>
+              </div>
             </div>
 
-            <div className="overflow-x-auto mt-2 -mx-1 px-1">
+            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse erp-table">
                 <thead>
-                  <tr className="border-b border-slate-200/70 dark:border-white/12 text-[11px] font-semibold">
-                    <th className="py-2 px-2.5">Order</th>
-                    <th className="py-2 px-2.5">Customer</th>
-                    <th className="py-2 px-2.5">Stage</th>
-                    <th className="py-2 px-2.5">Delivery</th>
-                    <th className="py-2 px-2.5 text-right">Due</th>
+                  <tr className="border-b border-[#E5EAF0] dark:border-white/12 text-[11px] font-semibold">
+                    <th className="py-2.5 px-4">Order</th>
+                    <th className="py-2.5 px-3">Customer</th>
+                    <th className="py-2.5 px-3">Stage</th>
+                    <th className="py-2.5 px-3">Delivery</th>
+                    <th className="py-2.5 px-4 text-right">Due</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
-                  {state.orders.length === 0 ? (
+                <tbody className="divide-y divide-[#E5EAF0] dark:divide-white/10 text-xs">
+                  {sortedRetailQueue.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
-                        No retail orders yet. Tap &ldquo;+ Order&rdquo; to start.
+                      <td colSpan={5} className="py-8 px-4 text-center space-y-2">
+                        <p className="text-xs text-[#718096] dark:text-slate-400">
+                          No retail orders yet. Create an order to start tracking intake and deliveries.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={onNewOrder}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          New Order
+                        </button>
                       </td>
                     </tr>
                   ) : (
-                    state.orders.slice(0, 6).map((o) => {
+                    sortedRetailQueue.map((o) => {
                       const due = Math.max(0, o.totalAmount - o.paidAmount);
+                      const openExceptions = o.exceptions.filter((ex) => !ex.resolved).length;
                       return (
-                        <tr key={o.id}>
-                          <td className="py-2.5 px-2.5 font-mono font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        <tr
+                          key={o.id}
+                          onClick={() =>
+                            onOpenOrder ? onOpenOrder(o.id) : onNavigate('orders')
+                          }
+                          className="cursor-pointer transition-colors"
+                          title={`Open order ${o.id}`}
+                        >
+                          <td className="py-2.5 px-4 font-mono font-medium text-[#1677E8] dark:text-sky-300 whitespace-nowrap">
                             {o.id}
                           </td>
-                          <td className="py-2.5 px-2.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {o.customerName}
+                          <td className="py-2.5 px-3 text-[#172033] dark:text-slate-200 whitespace-nowrap">
+                            <span className="font-medium">{o.customerName}</span>
+                            {!o.physicallyReceived && (
+                              <span className="ml-1.5 text-[10.5px] text-[#E99A28] dark:text-amber-300">
+                                · Awaiting intake
+                              </span>
+                            )}
+                            {openExceptions > 0 && (
+                              <span className="ml-1.5 text-[10.5px] text-[#E5484D] dark:text-rose-400">
+                                · {openExceptions} issue
+                              </span>
+                            )}
                           </td>
-                          <td className="py-2.5 px-2.5 whitespace-nowrap">
-                            <span className={getOrderStageBadgeStyle(o.stage, theme)}>{o.stage}</span>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span className={getOrderStageBadgeStyle(o.stage, theme)}>
+                              {o.stage}
+                            </span>
                           </td>
-                          <td className="py-2.5 px-2.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          <td className="py-2.5 px-3 text-[#718096] dark:text-slate-400 whitespace-nowrap">
                             {o.deliveryOptionName}
                           </td>
-                          <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                            {formatMoney(due, sym)}
+                          <td
+                            className={`py-2.5 px-4 text-right font-mono tabular-nums whitespace-nowrap font-medium ${
+                              due > 0.01
+                                ? 'text-[#172033] dark:text-slate-100'
+                                : 'text-[#0D9B72] dark:text-emerald-400'
+                            }`}
+                          >
+                            {due > 0.01 ? formatMoney(due, sym) : 'Paid'}
                           </td>
                         </tr>
                       );
@@ -408,115 +770,176 @@ export function DashboardView({
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         </div>
 
-        {/* Right 5 Columns: Corporate Linen Summary + Financial Position */}
-        <div className="lg:col-span-5 space-y-3.5 sm:space-y-5">
-          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
+        {/* RIGHT COLUMN: Corporate Linen Balances + Double-Entry Balance Check */}
+        <div className="lg:col-span-5 space-y-4 sm:space-y-5 min-w-0">
+          {/* Corporate Linen Balances */}
+          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
               <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Corporate Linen Balances</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Private catalogues &amp; physical movement tracking
+                <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
+                  Corporate Linen Balances
+                </h2>
+                <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                  Physical linen movements, pending pieces &amp; receivable balances
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => onNavigate('corporate')}
-                className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0 min-h-[36px]"
+                className="text-xs font-medium text-[#1677E8] dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 min-h-[32px]"
               >
                 Open Corporate
               </button>
             </div>
 
-            <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
-              {corporatePendingSummary.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
+            {corporatePendingSummary.length === 0 ? (
+              <div className="py-8 px-4 text-center space-y-2">
+                <Building2 className="w-6 h-6 text-[#718096] dark:text-slate-400 mx-auto" />
+                <p className="text-xs text-[#718096] dark:text-slate-400">
                   No corporate accounts added yet.
                 </p>
-              ) : (
-                corporatePendingSummary.map(({ corp, totalReceived, totalDelivered, pending }, idx) => {
-                  const brandColor = getCorporateBrandColor(idx, corp.brandColor);
-                  return (
-                    <div key={corp.id} className="py-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                          <span
-                            className="w-2.5 h-2.5 rounded-sm shrink-0 inline-block"
-                            style={{ backgroundColor: brandColor }}
-                          />
-                          {corp.name}
-                        </p>
-                        <span className="text-xs font-medium" style={{ color: brandColor }}>
-                          {corp.billingBasis}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                        <span>
-                          Recv {totalReceived} · Deliv {totalDelivered} ·{' '}
-                          <strong className="text-slate-800 dark:text-slate-200">{pending} pcs pending</strong>
-                        </span>
-                        <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">
-                          Due {formatMoney(corp.outstandingBalance, sym)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('corporate')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
+                >
+                  Open Corporate Setup
+                </button>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E5EAF0] dark:divide-white/10">
+                {corporatePendingSummary.map(
+                  ({ corp, totalReceived, totalDelivered, pending }, idx) => {
+                    const brandColor = getCorporateBrandColor(idx, corp.brandColor);
+                    return (
+                      <button
+                        key={corp.id}
+                        type="button"
+                        onClick={() =>
+                          onOpenCorporate
+                            ? onOpenCorporate(corp.id)
+                            : onNavigate('corporate')
+                        }
+                        className="w-full text-left px-4 sm:px-5 py-3 hover:bg-[#F5F7FA] dark:hover:bg-[#161D2C] transition-colors flex items-center justify-between gap-3 group"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="w-2.5 h-2.5 rounded-xs shrink-0 inline-block"
+                              style={{ backgroundColor: brandColor }}
+                            />
+                            <span className="text-xs sm:text-sm font-semibold text-[#172033] dark:text-slate-100 truncate group-hover:text-[#1677E8] dark:group-hover:text-sky-300 transition-colors">
+                              {corp.name}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#718096] dark:text-slate-400 mt-1 tabular-nums">
+                            <span>Recv {totalReceived}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>Deliv {totalDelivered}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-[#172033] dark:text-slate-200">
+                              {pending} pcs pending
+                            </span>
+                          </div>
+                        </div>
 
-          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/12">
+                        <div className="text-right shrink-0 tabular-nums">
+                          <p className="text-xs sm:text-sm font-mono font-semibold text-[#172033] dark:text-slate-100">
+                            {formatMoney(corp.outstandingBalance, sym)}
+                          </p>
+                          <p className="text-[10.5px] font-medium mt-0.5" style={{ color: brandColor }}>
+                            {corp.billingBasis}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Double-Entry Balance Check */}
+          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
               <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Double-Entry Balance Check</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Live Trial Balance &amp; Operating Position
+                <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
+                  Double-Entry Balance Check
+                </h2>
+                <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
+                  Live Trial Balance &amp; Operating Health
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => onNavigate('accounting')}
-                className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline whitespace-nowrap shrink-0 min-h-[36px]"
+                className="text-xs font-medium text-[#1677E8] dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 min-h-[32px]"
               >
                 Ledger
               </button>
             </div>
 
-            <div className="space-y-3 mt-4 text-xs">
+            <div className="p-4 sm:p-5 space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-slate-600 dark:text-slate-400">Total Assets</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                <span className="text-[#718096] dark:text-slate-400">Total Assets</span>
+                <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                   {formatMoney(statements.totalAssets, sym)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-600 dark:text-slate-400">Total Liabilities</span>
-                <span className="font-mono tabular-nums font-medium text-slate-800 dark:text-slate-200">
+                <span className="text-[#718096] dark:text-slate-400">Total Liabilities</span>
+                <span className="font-mono tabular-nums font-medium text-[#172033] dark:text-slate-200">
                   {formatMoney(statements.totalLiabilities, sym)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-600 dark:text-slate-400">Total Equity (incl. Net Profit)</span>
-                <span className="font-mono tabular-nums font-medium text-slate-800 dark:text-slate-200">
+                <span className="text-[#718096] dark:text-slate-400">
+                  Total Equity (incl. Net Profit)
+                </span>
+                <span className="font-mono tabular-nums font-medium text-[#172033] dark:text-slate-200">
                   {formatMoney(statements.totalEquityWithProfit, sym)}
                 </span>
               </div>
-              <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 flex items-center justify-between gap-2">
-                <span className="text-slate-600 dark:text-slate-400">Ledger Collections / Logged Expenses</span>
-                <span className="font-mono tabular-nums text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                  {formatMoney(totalCollections, sym)} / {formatMoney(totalExpenses, sym)}
-                </span>
+
+              <div className="pt-2.5 border-t border-[#E5EAF0] dark:border-white/12 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#718096] dark:text-slate-400">Ledger Collections</span>
+                  <span className="font-mono tabular-nums text-[#172033] dark:text-slate-200">
+                    {formatMoney(totalCollections, sym)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#718096] dark:text-slate-400">Logged Expenses</span>
+                  <span className="font-mono tabular-nums text-[#172033] dark:text-slate-200">
+                    {formatMoney(totalExpenses, sym)}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 font-medium">
+
+              <div
+                className={`mt-2 px-3 py-2.5 rounded-lg border flex items-center justify-between font-medium ${
+                  hasVariance
+                    ? 'bg-rose-50 dark:bg-rose-500/12 border-rose-200 dark:border-rose-400/30 text-[#E5484D] dark:text-rose-300'
+                    : 'bg-emerald-50/70 dark:bg-emerald-500/12 border-emerald-200/80 dark:border-emerald-400/25 text-[#0D9B72] dark:text-emerald-300'
+                }`}
+              >
                 <span className="inline-flex items-center gap-1.5">
-                  <PackageCheck className="w-3.5 h-3.5" />
+                  {hasVariance ? (
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  )}
                   Balance Sheet Variance
                 </span>
-                <span className="font-mono tabular-nums">{formatMoney(statements.balanceSheetDiff, sym)}</span>
+                <span className="font-mono tabular-nums font-semibold">
+                  {formatMoney(statements.balanceSheetDiff, sym)}
+                </span>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

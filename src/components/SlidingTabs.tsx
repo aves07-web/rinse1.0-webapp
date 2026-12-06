@@ -68,12 +68,12 @@ export function SlidingTabs<T extends string>({
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl liquid-glass-subtle max-w-full ${className}`}
+      className={`relative inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#F1F5F9] dark:bg-white/[0.04] border border-[#E5EAF0] dark:border-white/12 max-w-full ${className}`}
     >
       {indicator.ready && indicator.width > 0 && (
         <span
           aria-hidden="true"
-          className="sliding-tab-indicator pointer-events-none absolute top-0 left-0 rounded-xl bg-white dark:bg-[#1a2234] border border-white/80 dark:border-white/15 shadow-xs"
+          className="sliding-tab-indicator pointer-events-none absolute top-0 left-0 rounded-[8px] bg-white dark:bg-[#1a2234] border border-[#E5EAF0] dark:border-white/15 shadow-[0_1px_2px_rgba(23,32,51,0.06)]"
           style={{
             width: `${indicator.width}px`,
             height: `${indicator.height}px`,
@@ -94,10 +94,10 @@ export function SlidingTabs<T extends string>({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(opt.id)}
-            className={`relative z-10 inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl transition-colors duration-150 whitespace-nowrap shrink-0 active:scale-[0.97] ${
+            className={`relative z-10 inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-[8px] transition-colors duration-150 whitespace-nowrap shrink-0 active:scale-[0.98] ${
               isActive
-                ? 'text-slate-900 dark:text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                ? 'text-[#172033] dark:text-white'
+                : 'text-[#718096] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
             }`}
           >
             {opt.icon}

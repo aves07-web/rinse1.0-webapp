@@ -48,6 +48,8 @@ interface OrdersViewProps {
   state: ErpState;
   isOwner?: boolean;
   initialOpenCreate?: boolean;
+  initialSelectedOrderId?: string;
+  onClearInitialSelectedOrder?: () => void;
   canEditIssuedIds?: boolean;
   onCreateOrder: (params: {
     customOrderId?: string;
@@ -124,6 +126,8 @@ export function OrdersView({
   state,
   isOwner = false,
   initialOpenCreate = false,
+  initialSelectedOrderId,
+  onClearInitialSelectedOrder,
   canEditIssuedIds = false,
   onCreateOrder,
   onRenameOrderId,
@@ -146,9 +150,27 @@ export function OrdersView({
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>('ALL');
   const [showCreate, setShowCreate] = useState(initialOpenCreate);
-  const [selectedOrderId, setSelectedOrderId] = useState<string>(state.orders[0]?.id || '');
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string>(
+    initialSelectedOrderId || state.orders[0]?.id || ''
+  );
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(
+    initialSelectedOrderId || null
+  );
   const { isScrolled } = useScrollMetrics(40, 300);
+
+  useEffect(() => {
+    if (initialSelectedOrderId && state.orders.some((o) => o.id === initialSelectedOrderId)) {
+      setSelectedOrderId(initialSelectedOrderId);
+      setExpandedOrderId(initialSelectedOrderId);
+      onClearInitialSelectedOrder?.();
+    }
+  }, [initialSelectedOrderId, state.orders, onClearInitialSelectedOrder]);
+
+  useEffect(() => {
+    if (!selectedOrderId && state.orders.length > 0) {
+      setSelectedOrderId(state.orders[0].id);
+    }
+  }, [selectedOrderId, state.orders]);
 
   // New Order Form State
   const [customOrderId, setCustomOrderId] = useState(() =>
@@ -180,6 +202,11 @@ export function OrdersView({
   }, [showCreate, state.orders.length, state.invoices.length, state.idFormats]);
 
   const [customerId, setCustomerId] = useState(state.customers[0]?.id || '');
+  useEffect(() => {
+    if (state.customers.length > 0 && !state.customers.some((c) => c.id === customerId)) {
+      setCustomerId(state.customers[0].id);
+    }
+  }, [customerId, state.customers]);
   const [deliveryOptionId, setDeliveryOptionId] = useState(state.deliveryOptions[0]?.id || 'del-reg');
   const [physicallyReceived, setPhysicallyReceived] = useState(true);
   const [orderDiscount, setOrderDiscount] = useState(0);

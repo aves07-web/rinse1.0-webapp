@@ -684,3 +684,59 @@ export interface ErpState {
   notificationRules: NotificationRule[];
   blackBox: BlackBoxEvent[];
 }
+
+export type MaintenanceCategory =
+  | 'Server Maintenance'
+  | 'Database Maintenance'
+  | 'Bug Fixing'
+  | 'Software Update'
+  | 'Security Update'
+  | 'Backup & Data Migration'
+  | 'Performance Optimization'
+  | 'Custom Maintenance';
+
+export type MaintenanceMode = 'off' | 'scheduled' | 'active';
+
+export interface PublicMaintenanceStatus {
+  active: boolean;
+  scheduled: boolean;
+  mode: MaintenanceMode;
+  category: MaintenanceCategory;
+  displayReason: string;
+  publicMessage: string;
+  startedAt: string | null;
+  scheduledStartAt: string | null;
+  estimatedEndAt: string | null;
+  serverTime: string;
+}
+
+export interface DeveloperMaintenanceStatus extends PublicMaintenanceStatus {
+  customCategoryLabel: string;
+  internalNotes: string;
+  durationMinutes: number | null;
+  updatedAt: string;
+}
+
+export interface DeveloperSessionInfo {
+  sessionId: string;
+  userId: string;
+  role: 'Developer';
+  ip: string;
+  issuedAt: string;
+  expiresAt: string;
+  mfaEnabled: boolean;
+}
+
+export interface SecurityAuditEntry {
+  seq: number;
+  id: string;
+  timestamp: string;
+  actor: string;
+  eventType: string;
+  ip: string;
+  summary: string;
+  details?: Record<string, unknown>;
+  prevHash: string;
+  entryHash: string;
+}
+

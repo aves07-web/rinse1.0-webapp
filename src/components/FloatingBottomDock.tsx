@@ -78,11 +78,11 @@ export function FloatingBottomDock({
 
   return (
     <>
-      {/* Minimized Floating Chips & Scroll-to-Top Tray directly above the bottom dock */}
+      {/* Minimized Floating Chips & Scroll-to-Top Tray */}
       {hasUtilityRow && (
         <div
           aria-label="Minimized Windows"
-          className="no-print fixed left-3.5 right-3.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] bottom-[calc(88px+env(safe-area-inset-bottom,0px))] z-40 flex items-center justify-end gap-2 pointer-events-none"
+          className="no-print fixed left-3.5 right-3.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] lg:left-auto lg:right-5 lg:translate-x-0 lg:w-auto bottom-[calc(88px+env(safe-area-inset-bottom,0px))] lg:bottom-5 z-40 flex items-center justify-end gap-2 pointer-events-none"
         >
           {showQuickOrderChip && (
             <button
@@ -138,10 +138,10 @@ export function FloatingBottomDock({
         </div>
       )}
 
-      {/* Detached 5-Button Floating Liquid Glass Bottom Dock */}
+      {/* Compact Mobile & Tablet Floating Bottom Dock (Desktop uses collapsible left sidebar) */}
       <nav
         aria-label="Primary Bottom Navigation"
-        className="no-print fixed left-3.5 right-3.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] bottom-[calc(14px+env(safe-area-inset-bottom,0px))] z-40"
+        className="no-print lg:hidden fixed left-3.5 right-3.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] bottom-[calc(14px+env(safe-area-inset-bottom,0px))] z-40"
       >
         <div
           ref={trackRef}

@@ -6,13 +6,17 @@ import {
   BookOpen,
   Building2,
   CalendarClock,
+  ChevronRight,
   Cloud,
   CloudOff,
   FlaskConical,
   LayoutDashboard,
   LogOut,
+  Menu,
   Package,
+  Plus,
   Printer,
+  QrCode,
   RefreshCw,
   Scale,
   Search,
@@ -22,6 +26,7 @@ import {
   Tag,
   TrendingUp,
   Users,
+  Wallet,
   WalletCards,
   X,
 } from 'lucide-react';
@@ -38,6 +43,11 @@ import {
   type WorkspaceContext,
 } from './services/firestoreSync';
 import {
+  fetchDeveloperSession,
+  fetchPublicMaintenanceStatus,
+  logoutDeveloper,
+} from './services/devApi';
+import {
   clearConfirmedQueue,
   type CloudSyncUiState,
   computeNextRetryDelayMs,
@@ -52,23 +62,34 @@ import {
 } from './services/offlineSyncQueue';
 import { AccountingView } from './components/AccountingView';
 import { AnalyticsView } from './components/AnalyticsView';
+import {
+  AppSidebar,
+  InventoryTabKey,
+  SIDEBAR_COLLAPSED_STORAGE_KEY,
+  SIDEBAR_ITEMS,
+} from './components/AppSidebar';
 import { BlackBoxView } from './components/BlackBoxView';
 import { CatalogueView } from './components/CatalogueView';
 import { ConfirmDeleteModal, DeleteConfirmationRequest } from './components/ConfirmDeleteModal';
 import { CorporateView } from './components/CorporateView';
 import { CustomersView } from './components/CustomersView';
 import { DashboardView } from './components/DashboardView';
+import { DeveloperConsoleView } from './components/DeveloperConsoleView';
 import { DocumentsPrintView } from './components/DocumentsPrintView';
 import { EmployeesExpensesView } from './components/EmployeesExpensesView';
 import { DockTabKey, FloatingBottomDock } from './components/FloatingBottomDock';
 import { InventoryView } from './components/InventoryView';
 import { LoginView } from './components/LoginView';
+import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MenuBottomSheet, NavMenuItem } from './components/MenuBottomSheet';
 import { NotificationCenter } from './components/NotificationCenter';
 import { OpeningBalanceView } from './components/OpeningBalanceView';
 import { OrdersView } from './components/OrdersView';
+import { PrivilegedAccessModal } from './components/PrivilegedAccessModal';
 import { QrScannerModal } from './components/QrScannerModal';
 import { QuickOrderFloatingWindow } from './components/QuickOrderFloatingWindow';
+import { QuickPaymentModal } from './components/QuickPaymentModal';
+import { QuickTaskModal } from './components/QuickTaskModal';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { QuickAddMoneyAccountParams } from './components/SplitPaymentInput';
@@ -96,6 +117,8 @@ import {
   Customer,
   CustomerCategory,
   DeliveryOption,
+  DeveloperMaintenanceStatus,
+  DeveloperSessionInfo,
   Employee,
   ErpState,
   ExpenseRecord,
@@ -118,6 +141,7 @@ import {
   PaymentSplit,
   PayrollRecord,
   Product,
+  PublicMaintenanceStatus,
   QuantityDiscountRule,
   RewashStatus,
   RoleActionPermissions,
@@ -264,6 +288,39 @@ export default function App() {
   }, [colorScheme]);
 
   const [menuSheetOpen, setMenuSheetOpen] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024 && window.innerWidth < 1280) {
+        return true;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return false;
+  });
+
+  const handleToggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const [inventoryTab, setInventoryTab] = useState<InventoryTabKey>('stock');
+  const [selectedOrderTargetId, setSelectedOrderTargetId] = useState<string | undefined>(undefined);
+  const [selectedCorpTargetId, setSelectedCorpTargetId] = useState<string | undefined>(undefined);
+  const [quickPaymentOpen, setQuickPaymentOpen] = useState(false);
+  const [quickTaskOpen, setQuickTaskOpen] = useState(false);
+
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [quickSearchQuery, setQuickSearchQuery] = useState('');
@@ -435,6 +492,19 @@ export default function App() {
   const [githubStatus, setGithubStatus] = useState<GitHubSyncStatus | null>(null);
   const [backendMode, setBackendMode] = useState<'unknown' | 'server' | 'static'>('unknown');
 
+  // Privileged Developer session (memory token + HttpOnly cookie) & Global Maintenance Mode state
+  const [devToken, setDevToken] = useState<string | null>(null);
+  const [devSession, setDevSession] = useState<DeveloperSessionInfo | null>(null);
+  const [maintenanceStatus, setMaintenanceStatus] = useState<PublicMaintenanceStatus | null>(null);
+  const [privAccessModalOpen, setPrivAccessModalOpen] = useState(false);
+  const [settingsPreferredTab, setSettingsPreferredTab] = useState<'business' | 'developer'>('business');
+  const devTokenRef = useRef<string | null>(devToken);
+  devTokenRef.current = devToken;
+  const devSessionRef = useRef<DeveloperSessionInfo | null>(devSession);
+  devSessionRef.current = devSession;
+  const maintenanceStatusRef = useRef<PublicMaintenanceStatus | null>(maintenanceStatus);
+  maintenanceStatusRef.current = maintenanceStatus;
+
   // Firebase Auth & Firestore real-time sync state
   const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -465,9 +535,24 @@ export default function App() {
     throw firestoreFatalError;
   }
 
+  const buildDevAwareHeaders = useCallback((withJson = true): HeadersInit => {
+    const headers: Record<string, string> = {};
+    if (withJson) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (devTokenRef.current) {
+      headers.Authorization = `Bearer ${devTokenRef.current}`;
+      headers['X-Rinse-Dev-CSRF'] = '1';
+    }
+    return headers;
+  }, []);
+
   const refreshGitHubStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/github/status');
+      const res = await fetch('/api/github/status', {
+        credentials: 'include',
+        headers: buildDevAwareHeaders(false),
+      });
       const ct = res.headers.get('content-type') || '';
       if (res.ok && ct.includes('application/json')) {
         const data = (await res.json()) as GitHubSyncStatus;
@@ -476,21 +561,122 @@ export default function App() {
     } catch {
       // ignore offline or static host
     }
+  }, [buildDevAwareHeaders]);
+
+  const refreshOperationalStateFromServer = useCallback(async () => {
+    try {
+      const res = await fetch('/api/state', {
+        credentials: 'include',
+        headers: buildDevAwareHeaders(false),
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) return;
+      if (res.status === 503) {
+        const body = (await res.json()) as { maintenance?: PublicMaintenanceStatus };
+        if (body.maintenance) {
+          setMaintenanceStatus(body.maintenance);
+        }
+        return;
+      }
+      if (!res.ok) return;
+      const data = (await res.json()) as Partial<ErpState>;
+      setBackendMode('server');
+      if (loadPendingQueue().length > 0) return;
+      if (data && data.settings && Array.isArray(data.accounts)) {
+        const migrated = migrateErpState(data);
+        isRemoteUpdateRef.current = true;
+        dirtyForFirestoreRef.current = false;
+        syncedRevisionRef.current = migrated.syncRevision ?? 1;
+        setState(migrated);
+        saveOfflineSnapshot({
+          state: migrated,
+          savedAt: new Date().toISOString(),
+          baselineRevision: migrated.syncRevision ?? 1,
+          baselineBusinessJson: computeBusinessStateHash(migrated),
+          baselineSectionHashes: computeSectionHashes(migrated),
+        });
+      }
+      refreshGitHubStatus();
+    } catch {
+      // ignore offline
+    }
+  }, [buildDevAwareHeaders, refreshGitHubStatus]);
+
+  const applyPublicMaintenanceUpdate = useCallback(
+    (next: PublicMaintenanceStatus) => {
+      const wasActive = Boolean(maintenanceStatusRef.current?.active);
+      setMaintenanceStatus(next);
+      if (next.active && !devSessionRef.current) {
+        safeSessionRemove(SESSION_USER_KEY);
+        setCurrentUserId(null);
+        setMenuSheetOpen(false);
+        setQuickOrderOpen(false);
+        setQuickOrderMinimized(false);
+        setQrScannerOpen(false);
+        setQrMinimized(false);
+        setQuickSearchOpen(false);
+        setNotificationsOpen(false);
+      }
+      if (wasActive && !next.active) {
+        void refreshOperationalStateFromServer();
+      }
+    },
+    [refreshOperationalStateFromServer]
+  );
+
+  // Check maintenance status & existing HttpOnly Developer session on boot
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchPublicMaintenanceStatus(), fetchDeveloperSession(null)]).then(
+      ([pubMaint, sessRes]) => {
+        if (!active) return;
+        if (sessRes.authenticated) {
+          setDevSession(sessRes.session);
+        }
+        if (pubMaint) {
+          setBackendMode('server');
+          if (pubMaint.active && !sessRes.authenticated) {
+            safeSessionRemove(SESSION_USER_KEY);
+            setCurrentUserId(null);
+          }
+          setMaintenanceStatus(pubMaint);
+        }
+      }
+    );
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Load persisted state from server on mount (preserving any unsynced local browser outbox edits!)
   useEffect(() => {
     let active = true;
-    fetch('/api/state')
+    fetch('/api/state', {
+      credentials: 'include',
+      headers: buildDevAwareHeaders(false),
+    })
       .then(async (res) => {
         const ct = res.headers.get('content-type') || '';
-        if (!res.ok || !ct.includes('application/json')) {
+        if (!ct.includes('application/json')) {
           throw new Error('Static host or backend unavailable');
+        }
+        if (res.status === 503) {
+          const body = (await res.json()) as { maintenance?: PublicMaintenanceStatus };
+          if (active) {
+            setBackendMode('server');
+            if (body.maintenance) {
+              applyPublicMaintenanceUpdate(body.maintenance);
+            }
+          }
+          return null;
+        }
+        if (!res.ok) {
+          throw new Error('Backend unavailable');
         }
         return (await res.json()) as Partial<ErpState>;
       })
       .then((data) => {
-        if (!active) return;
+        if (!active || !data) return;
         setBackendMode('server');
         // Never overwrite unsynced local browser outbox edits with older local server state
         if (loadPendingQueue().length > 0) {
@@ -531,7 +717,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [refreshGitHubStatus]);
+  }, [applyPublicMaintenanceUpdate, buildDevAwareHeaders, refreshGitHubStatus]);
 
   // Listen for Firebase Auth session changes
   useEffect(() => {
@@ -901,6 +1087,17 @@ export default function App() {
   }, [currentUser]);
 
   useEffect(() => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && devToken) {
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'dev:auth',
+          token: devToken,
+        })
+      );
+    }
+  }, [devToken]);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || backendMode !== 'server') return;
     let closedByEffect = false;
     let reconnectTimer: number | null = null;
@@ -909,7 +1106,10 @@ export default function App() {
     const connectWs = () => {
       if (closedByEffect) return;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      const tokenQuery = devTokenRef.current
+        ? `?devToken=${encodeURIComponent(devTokenRef.current)}`
+        : '';
+      const wsUrl = `${protocol}//${window.location.host}/ws${tokenQuery}`;
       let ws: WebSocket;
       try {
         ws = new WebSocket(wsUrl);
@@ -920,6 +1120,9 @@ export default function App() {
 
       ws.onopen = () => {
         attempt = 0;
+        if (devTokenRef.current) {
+          ws.send(JSON.stringify({ type: 'dev:auth', token: devTokenRef.current }));
+        }
         const user = currentUserRef.current;
         ws.send(
           JSON.stringify({
@@ -942,9 +1145,18 @@ export default function App() {
             onlineUsers?: OnlinePresenceUser[];
             githubStatus?: GitHubSyncStatus;
             status?: GitHubSyncStatus;
+            maintenance?: PublicMaintenanceStatus;
           };
 
+          if (msg.type === 'maintenance:update' && msg.maintenance) {
+            applyPublicMaintenanceUpdate(msg.maintenance);
+            return;
+          }
+
           if (msg.type === 'sync:init' || msg.type === 'state:updated') {
+            if (msg.maintenance) {
+              applyPublicMaintenanceUpdate(msg.maintenance);
+            }
             if (firebaseUserRef.current && workspaceContextRef.current && lastSyncedJsonRef.current) {
               if (msg.onlineUsers) setOnlineUsers(msg.onlineUsers);
               if (msg.githubStatus) setGithubStatus(msg.githubStatus);
@@ -1001,7 +1213,19 @@ export default function App() {
         wsRef.current = null;
       }
     };
-  }, [backendMode]);
+  }, [backendMode, applyPublicMaintenanceUpdate]);
+
+  // Fallback polling while maintenance is active or scheduled so clients auto-recover even if WebSocket disconnects
+  useEffect(() => {
+    if (backendMode !== 'server') return;
+    if (!maintenanceStatus?.active && !maintenanceStatus?.scheduled) return;
+    const id = window.setInterval(() => {
+      void fetchPublicMaintenanceStatus().then((next) => {
+        if (next) applyPublicMaintenanceUpdate(next);
+      });
+    }, 10000);
+    return () => window.clearInterval(id);
+  }, [backendMode, maintenanceStatus?.active, maintenanceStatus?.scheduled, applyPublicMaintenanceUpdate]);
 
   // Cleanup any pending debounced sync or backoff timers on unmount
   useEffect(() => {
@@ -1064,12 +1288,17 @@ export default function App() {
         (Boolean(lastSyncedJsonRef.current) && currentHash !== lastSyncedJsonRef.current) ||
         queuedOps.length > 0;
 
+      if (maintenanceStatusRef.current?.active && !devSessionRef.current) {
+        return;
+      }
+
       // Also persist to optional local Express server when running in server mode
       if (backendModeRef.current === 'server') {
         try {
           const res = await fetch('/api/state', {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            headers: buildDevAwareHeaders(true),
             body: JSON.stringify({
               state: targetState,
               baseRevision: syncedRevisionRef.current,
@@ -1077,6 +1306,13 @@ export default function App() {
               clientId: clientIdRef.current,
             }),
           });
+          if (res.status === 503) {
+            const body = (await res.json()) as { maintenance?: PublicMaintenanceStatus };
+            if (body.maintenance) {
+              applyPublicMaintenanceUpdate(body.maintenance);
+            }
+            return;
+          }
           if (res.ok) {
             const data = (await res.json()) as { revision?: number };
             if (typeof data.revision === 'number' && (!activeFbUser || !activeWs)) {
@@ -1522,6 +1758,9 @@ export default function App() {
             scheduleExplicitPersist(nextSnap);
           }
         }
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        setPrivAccessModalOpen(true);
       } else if (e.key === 'Escape') {
         setQuickSearchOpen(false);
         setNotificationsOpen(false);
@@ -1604,11 +1843,13 @@ export default function App() {
 
   const handleCreateUser = (user: Omit<UserAccount, 'createdAt' | 'active'>) => {
     if (currentUser?.role !== 'Owner') return;
+    const cleanId = user.id.trim().toLowerCase();
+    if (cleanId === 'dev' || String(user.role).toLowerCase() === 'developer') return;
     commitState((prev) => {
-      if (prev.users.some((u) => u.id.toLowerCase() === user.id.toLowerCase())) return prev;
+      if (prev.users.some((u) => u.id.toLowerCase() === cleanId)) return prev;
       const newUser: UserAccount = {
         ...user,
-        id: user.id.trim().toLowerCase(),
+        id: cleanId,
         active: true,
         createdAt: new Date().toISOString(),
       };
@@ -1626,6 +1867,9 @@ export default function App() {
 
   const handleUpdateUser = (id: string, patch: Partial<UserAccount>) => {
     if (currentUser?.role !== 'Owner') return;
+    if (id.trim().toLowerCase() === 'dev' || String(patch.role || '').toLowerCase() === 'developer') {
+      return;
+    }
     commitState((prev) => {
       const target = prev.users.find((u) => u.id === id);
       if (!target) return prev;
@@ -1645,6 +1889,62 @@ export default function App() {
       return { ...prev, users: nextUsers, blackBox: [bb, ...prev.blackBox] };
     });
   };
+
+  const handleDevAuthenticated = useCallback(
+    (result: { sessionToken: string; session: DeveloperSessionInfo }) => {
+      setDevToken(result.sessionToken);
+      setDevSession(result.session);
+      setPrivAccessModalOpen(false);
+      setSettingsPreferredTab('developer');
+      if (currentUserRef.current) {
+        setActiveSection('settings');
+      }
+      void refreshOperationalStateFromServer();
+      showToast('Developer access verified.');
+    },
+    [refreshOperationalStateFromServer, showToast]
+  );
+
+  const handleLogoutDeveloper = useCallback(async () => {
+    await logoutDeveloper(devTokenRef.current);
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      try {
+        wsRef.current.send(JSON.stringify({ type: 'dev:logout' }));
+      } catch {
+        // ignore
+      }
+    }
+    setDevToken(null);
+    setDevSession(null);
+    setSettingsPreferredTab('business');
+    const pubMaint = await fetchPublicMaintenanceStatus();
+    if (pubMaint) {
+      setMaintenanceStatus(pubMaint);
+      if (pubMaint.active) {
+        safeSessionRemove(SESSION_USER_KEY);
+        setCurrentUserId(null);
+      }
+    }
+    showToast('Developer session ended.');
+  }, [showToast]);
+
+  const handleDevMaintenanceChanged = useCallback(
+    (status: DeveloperMaintenanceStatus) => {
+      setMaintenanceStatus({
+        active: status.active,
+        scheduled: status.scheduled,
+        mode: status.mode,
+        category: status.category,
+        displayReason: status.displayReason,
+        publicMessage: status.publicMessage,
+        scheduledStartAt: status.scheduledStartAt,
+        startedAt: status.startedAt,
+        estimatedEndAt: status.estimatedEndAt,
+        serverTime: status.serverTime,
+      });
+    },
+    []
+  );
 
   const handleToggleRoleSection = (role: Exclude<UserRole, 'Owner'>, section: NavSection) => {
     if (currentUser?.role !== 'Owner' || section === 'blackbox') return;
@@ -4084,12 +4384,17 @@ export default function App() {
 
   const handleToggleTaskStatus = (taskId: string) => {
     if (!requireAction(activePerms.actions.canManageTasks, 'update task status')) return;
+    const target = state.tasks.find((t) => t.id === taskId);
+    const nextStatus = target?.status === 'Completed' ? 'Pending' : 'Completed';
     commitState((prev) => ({
       ...prev,
       tasks: prev.tasks.map((t) =>
         t.id === taskId ? { ...t, status: t.status === 'Completed' ? 'Pending' : 'Completed' } : t
       ),
     }), true);
+    if (target) {
+      showToast(nextStatus === 'Completed' ? `Task completed: ${target.title}` : `Task reopened: ${target.title}`);
+    }
   };
 
   const handleDeleteTask = (taskId: string) => {
@@ -7513,18 +7818,28 @@ export default function App() {
   const searchResults = useMemo(() => {
     const q = quickSearchQuery.trim().toLowerCase();
     if (!q) return [];
-    const results: Array<{ label: string; sub: string; section: NavSection }> = [];
+    const results: Array<{ label: string; sub: string; section: NavSection; recordId?: string }> = [];
     if (allowedSections.includes('orders')) {
       for (const o of state.orders) {
         if (o.id.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q)) {
-          results.push({ label: `${o.id} — ${o.customerName}`, sub: `Order · ${o.stage}`, section: 'orders' });
+          results.push({
+            label: `${o.id} — ${o.customerName}`,
+            sub: `Order · ${o.stage}`,
+            section: 'orders',
+            recordId: o.id,
+          });
         }
       }
     }
     if (allowedSections.includes('customers')) {
       for (const c of state.customers) {
         if (c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || c.phone.includes(q)) {
-          results.push({ label: `${c.name} (${c.id})`, sub: `Customer · ${c.phone}`, section: 'customers' });
+          results.push({
+            label: `${c.name} (${c.id})`,
+            sub: `Customer · ${c.phone}`,
+            section: 'customers',
+            recordId: c.id,
+          });
         }
       }
     }
@@ -7535,6 +7850,7 @@ export default function App() {
             label: `${corp.name}`,
             sub: `Corporate · ${corp.billingBasis}`,
             section: 'corporate',
+            recordId: corp.id,
           });
         }
       }
@@ -7542,7 +7858,7 @@ export default function App() {
     if (allowedSections.includes('tasks')) {
       for (const t of state.tasks) {
         if (t.title.toLowerCase().includes(q)) {
-          results.push({ label: t.title, sub: `Task · ${t.status}`, section: 'tasks' });
+          results.push({ label: t.title, sub: `Task · ${t.status}`, section: 'tasks', recordId: t.id });
         }
       }
     }
@@ -7588,29 +7904,120 @@ export default function App() {
     return 'paused';
   }, [firestoreStatus, firebaseUser, pendingQueue.length, syncNextRetryAt]);
 
-  // Require login when no active user session exists
+  const activeTheme = state.settings.appearanceTheme || 'colorful';
+  const activeSidebarMeta = useMemo(() => {
+    const match = SIDEBAR_ITEMS.find((item) => {
+      if (item.section !== activeSection) return false;
+      if (item.section === 'inventory') {
+        return inventoryTab === 'suppliers'
+          ? item.inventoryTab === 'suppliers'
+          : item.inventoryTab !== 'suppliers';
+      }
+      return true;
+    });
+    return {
+      group: match?.group || 'WORKSPACE',
+      label: match?.label || currentNavLabel,
+    };
+  }, [activeSection, inventoryTab, currentNavLabel]);
+
+  // 1. Global Maintenance Mode Gate (non-Developer traffic sees public Maintenance Screen)
+  if (maintenanceStatus?.active && !devSession) {
+    return (
+      <>
+        <MaintenanceScreen
+          maintenance={maintenanceStatus}
+          companyName={state.settings.companyName}
+          onRefreshStatus={async () => {
+            const next = await fetchPublicMaintenanceStatus();
+            if (next) applyPublicMaintenanceUpdate(next);
+          }}
+          onDevAuthenticated={handleDevAuthenticated}
+        />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
+  // 2. Dedicated Developer Settings Workspace (accessible even during maintenance or without staff login)
+  if (devSession && (!currentUser || maintenanceStatus?.active)) {
+    return (
+      <div
+        data-theme={activeTheme}
+        className="min-h-screen bg-[#F5F7FA] dark:bg-[#090c12] text-[#172033] dark:text-slate-100"
+      >
+        <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0d121c]/95 backdrop-blur-md border-b border-[#E5EAF0] dark:border-white/12 px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={rinseLogo}
+              alt="Rinse logo"
+              className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-slate-200 dark:border-white/20"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                {state.settings.companyName || 'Rinse'} · Settings
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Developer Console (Privileged Access)
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggleSwitch scheme={colorScheme} onToggle={toggleColorScheme} />
+            <button
+              type="button"
+              onClick={() => void handleLogoutDeveloper()}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E5EAF0] dark:border-white/14 bg-white dark:bg-[#111621] text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>{maintenanceStatus?.active ? 'End Dev Session' : 'Return to Sign In'}</span>
+            </button>
+          </div>
+        </header>
+        <main className="max-w-6xl mx-auto p-4 sm:p-6">
+          <DeveloperConsoleView
+            devToken={devToken}
+            devSession={devSession}
+            onMaintenanceChanged={handleDevMaintenanceChanged}
+            onSessionUpdated={(s) => setDevSession(s)}
+            onLogoutDeveloper={handleLogoutDeveloper}
+          />
+        </main>
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
+  // 3. Require login when no active user session exists
   if (!currentUser) {
     return (
-      <LoginView
-        companyName={state.settings.companyName}
-        companyTagline={state.settings.companyTagline}
-        users={state.users}
-        onLoginSuccess={handleLoginSuccess}
-        firebaseAuthReady={firebaseAuthReady}
-        firebaseUser={firebaseUser}
-        firestoreStatus={firestoreStatus}
-        firestoreStatusMessage={firestoreStatusMessage}
-        onGoogleSignIn={handleGoogleSignIn}
-        onGoogleSignOut={handleGoogleSignOut}
-      />
+      <>
+        <LoginView
+          companyName={state.settings.companyName}
+          companyTagline={state.settings.companyTagline}
+          users={state.users}
+          onLoginSuccess={handleLoginSuccess}
+          onDevAuthenticated={handleDevAuthenticated}
+          firebaseAuthReady={firebaseAuthReady}
+          firebaseUser={firebaseUser}
+          firestoreStatus={firestoreStatus}
+          firestoreStatusMessage={firestoreStatusMessage}
+          onGoogleSignIn={handleGoogleSignIn}
+          onGoogleSignOut={handleGoogleSignOut}
+        />
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </>
     );
   }
 
   const canCreateOrders =
     allowedSections.includes('orders') &&
     (currentUser.role === 'Owner' || activePerms.actions.canCreateOrders);
+  const canCollectPayments =
+    currentUser.role === 'Owner' || activePerms.actions.canCollectPayments;
+  const canManageTasks =
+    currentUser.role === 'Owner' || activePerms.actions.canManageTasks;
 
-  const activeTheme = state.settings.appearanceTheme || 'colorful';
   const activeDockKey: DockTabKey =
     quickOrderOpen && !quickOrderMinimized
       ? 'quick-order'
@@ -7627,66 +8034,147 @@ export default function App() {
   return (
     <div
       data-theme={activeTheme}
-      className="min-h-screen flex flex-col text-slate-900 dark:text-slate-100"
+      className="min-h-screen flex bg-[#F5F7FA] dark:bg-[#090c12] text-[#172033] dark:text-slate-100"
     >
-      {/* Slim Single-Row Liquid Glass Top Header */}
-      <header className="no-print sticky top-0 z-30 px-2.5 sm:px-6 pt-2">
-        <div className="liquid-glass rounded-[18px] px-2.5 sm:px-4 h-12 sm:h-14 max-w-[1380px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
-          {/* Left: Brand + Active Module */}
-          <button
-            type="button"
-            onClick={() => {
-              if (allowedSections.includes('dashboard')) {
-                setActiveSection('dashboard');
-              }
-            }}
-            className="flex items-center gap-2.5 min-w-0 text-left group active:scale-[0.98] transition-transform"
-          >
-            <div className="w-8 h-8 rounded-xl bg-white p-0.5 shrink-0 overflow-hidden shadow-xs border border-slate-200/80 dark:border-white/20">
-              <img
-                src={rinseLogo}
-                alt="Rinse logo"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white truncate">
-                  {state.settings.companyName || 'Rinse'}
-                </span>
-                <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">/</span>
-                <span className="text-xs font-semibold text-[#0071E3] dark:text-sky-300 truncate hidden sm:inline">
-                  {currentNavLabel}
-                </span>
-              </div>
-              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate sm:hidden leading-none mt-0.5">
-                {currentNavLabel}
-              </p>
-            </div>
-          </button>
+      {/* Collapsible Desktop Sidebar + Tablet/Mobile Drawer */}
+      <AppSidebar
+        companyName={state.settings.companyName || 'Rinse'}
+        logoSrc={rinseLogo}
+        activeSection={activeSection}
+        activeInventoryTab={inventoryTab}
+        allowedSections={allowedSections}
+        isOwner={currentUser.role === 'Owner'}
+        collapsed={sidebarCollapsed}
+        mobileDrawerOpen={mobileSidebarOpen}
+        currentUser={currentUser}
+        onToggleCollapse={handleToggleSidebarCollapsed}
+        onCloseMobileDrawer={() => setMobileSidebarOpen(false)}
+        onSelectSection={(sec, opts) => {
+          if (opts?.inventoryTab) {
+            setInventoryTab(opts.inventoryTab);
+          } else if (sec === 'inventory') {
+            setInventoryTab('stock');
+          }
+          if (sec === 'accounting') {
+            setAccountingInitialTab('statements');
+          }
+          setActiveSection(sec);
+          setMenuSheetOpen(false);
+        }}
+        onLogout={handleLogout}
+      />
 
-          {/* Center Search Bar (Desktop) */}
+      {/* Main Workspace Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Global Top Bar */}
+        <header className="no-print sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0d121c]/95 backdrop-blur-md border-b border-[#E5EAF0] dark:border-white/12 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left: Mobile Drawer Trigger + Workspace Breadcrumb */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5EAF0] dark:border-white/14 bg-white dark:bg-[#111621] text-[#172033] dark:text-slate-200 hover:border-[#1677E8] shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  if (allowedSections.includes('dashboard')) {
+                    setActiveSection('dashboard');
+                  }
+                }}
+                className="font-semibold text-[#172033] dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[130px] sm:max-w-[180px]"
+              >
+                {state.settings.companyName || 'Rinse'}
+              </button>
+              <ChevronRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-500 shrink-0 hidden sm:inline" />
+              <span className="text-[11px] font-medium text-[#718096] dark:text-slate-400 uppercase tracking-wide shrink-0 hidden md:inline">
+                {activeSidebarMeta.group}
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-500 shrink-0 hidden md:inline" />
+              <span className="font-medium text-[#1677E8] dark:text-sky-300 truncate hidden sm:inline">
+                {activeSidebarMeta.label}
+              </span>
+            </nav>
+          </div>
+
+          {/* Center: Global Search */}
           <button
             type="button"
             onClick={() => setQuickSearchOpen(true)}
-            className="hidden md:flex items-center gap-2 px-3.5 h-10 rounded-xl liquid-glass-subtle text-xs text-slate-500 dark:text-slate-300 hover:border-[#0071E3]/50 transition-colors w-60 lg:w-72 justify-between"
+            className="hidden md:flex items-center justify-between gap-2 px-3 h-9 rounded-[10px] bg-[#F5F7FA] dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs text-[#718096] dark:text-slate-300 hover:border-[#1677E8]/60 transition-colors w-52 lg:w-64 xl:w-72 shrink-0"
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              Search orders, clients, tasks...
+              <Search className="w-3.5 h-3.5 text-[#718096] dark:text-slate-400 shrink-0" />
+              <span className="truncate">Search orders, clients, tasks...</span>
             </span>
-            <kbd className="font-mono text-[10px] text-slate-400 dark:text-slate-400 shrink-0">
+            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-[#182032] border border-[#E5EAF0] dark:border-white/12 text-[#718096] dark:text-slate-400 shrink-0">
               Ctrl K
             </kbd>
           </button>
 
-          {/* Right Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Right: Quick Actions + Sync + Alerts + Theme + Switch Account */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Compact Desktop & Tablet Quick Actions (visible on lg+ where mobile dock is hidden) */}
+            <div className="hidden lg:flex items-center gap-1.5 pr-1.5 mr-0.5 border-r border-[#E5EAF0] dark:border-white/12">
+              {canCreateOrders && (
+                <button
+                  type="button"
+                  onClick={openOrRestoreQuickOrder}
+                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-[#1677E8] hover:bg-[#1264C7] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+                  title="New Order"
+                  aria-label="New Order"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span className="hidden xl:inline">Order</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openOrRestoreQrScanner()}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#1677E8] transition-colors whitespace-nowrap shrink-0"
+                title="Scan Order QR"
+                aria-label="Scan Order QR"
+              >
+                <QrCode className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400" />
+                <span className="hidden xl:inline">QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!requireAction(canCollectPayments, 'collect payments')) return;
+                  setQuickPaymentOpen(true);
+                }}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#0D9B72] transition-colors whitespace-nowrap shrink-0"
+                title="Quick Payment Collection"
+                aria-label="Quick Payment Collection"
+              >
+                <Wallet className="w-3.5 h-3.5 text-[#0D9B72] dark:text-emerald-400" />
+                <span className="hidden xl:inline">Pay</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!requireAction(canManageTasks, 'schedule tasks')) return;
+                  setQuickTaskOpen(true);
+                }}
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#E99A28] transition-colors whitespace-nowrap shrink-0"
+                title="Schedule New Task"
+                aria-label="Schedule New Task"
+              >
+                <CalendarClock className="w-3.5 h-3.5 text-[#E99A28] dark:text-amber-400" />
+                <span className="hidden xl:inline">Task</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setQuickSearchOpen(true)}
-              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full liquid-glass-subtle text-slate-700 dark:text-slate-200 hover:text-[#0071E3] active:scale-[0.96] transition-all"
+              className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5EAF0] dark:border-white/14 bg-white dark:bg-[#111621] text-[#172033] dark:text-slate-200 hover:border-[#1677E8]"
               aria-label="Quick search"
               title="Search"
             >
@@ -7711,22 +8199,22 @@ export default function App() {
                     ? `${pendingQueue.length} change(s) saved locally in browser`
                     : 'Connect Google Cloud Sync'
               }
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 rounded-full border text-xs font-medium transition-all active:scale-[0.97] whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 cloudSyncUiState === 'synced'
-                  ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  ? 'bg-emerald-50 dark:bg-emerald-500/12 border-emerald-200 dark:border-emerald-500/30 text-[#0D9B72] dark:text-emerald-300'
                   : cloudSyncUiState === 'pending'
-                    ? 'bg-sky-500/12 border-sky-500/30 text-sky-700 dark:text-sky-300'
+                    ? 'bg-sky-50 dark:bg-sky-500/12 border-sky-200 dark:border-sky-500/30 text-[#1677E8] dark:text-sky-300'
                     : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                      ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
-                      : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
+                      ? 'bg-amber-50 dark:bg-amber-500/12 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300'
+                      : 'bg-white dark:bg-[#111621] border-[#E5EAF0] dark:border-white/14 text-[#718096] dark:text-slate-300'
               }`}
             >
               {cloudSyncUiState === 'synced' ? (
-                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Cloud className="w-3.5 h-3.5 text-[#0D9B72] dark:text-emerald-400" />
               ) : cloudSyncUiState === 'pending' ? (
-                <RefreshCw className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400 animate-spin" />
               ) : (
-                <CloudOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <CloudOff className="w-3.5 h-3.5 text-[#E99A28] dark:text-amber-400" />
               )}
               <span className="hidden lg:inline">
                 {cloudSyncUiState === 'synced'
@@ -7751,7 +8239,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void handleForceFirestoreSync()}
-                  className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-full bg-[#0071E3] text-white text-xs font-semibold hover:bg-[#0077ED] transition-colors whitespace-nowrap shrink-0 active:scale-[0.97]"
+                  className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg bg-[#1677E8] text-white text-xs font-semibold hover:bg-[#1264C7] transition-colors whitespace-nowrap shrink-0"
                   title="Retry syncing browser outbox to Firestore now"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -7763,12 +8251,13 @@ export default function App() {
               type="button"
               onClick={() => setNotificationsOpen(true)}
               aria-label="Notifications and Alerts"
-              className="relative inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-full liquid-glass-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#0071E3]/50 transition-all active:scale-[0.97] whitespace-nowrap"
+              title="Notifications and Alerts"
+              className="relative inline-flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#1677E8]/60 transition-colors whitespace-nowrap shrink-0"
             >
-              <Bell className="w-4 h-4 text-[#0071E3] dark:text-sky-400" />
-              <span className="hidden xl:inline">Alerts</span>
+              <Bell className="w-4 h-4 text-[#1677E8] dark:text-sky-400" />
+              <span className="hidden 2xl:inline">Alerts</span>
               {unreadNotifCount > 0 && (
-                <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded-full bg-[#0071E3] text-white tabular-nums leading-none">
+                <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded-md bg-[#1677E8] text-white tabular-nums leading-none">
                   {unreadNotifCount}
                 </span>
               )}
@@ -7779,57 +8268,81 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-full liquid-glass-subtle text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-400/40 transition-all active:scale-[0.97] whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:text-[#E5484D] dark:hover:text-rose-400 hover:border-rose-300 dark:hover:border-rose-400/40 transition-colors whitespace-nowrap shrink-0"
               title="Switch Account / Sign Out"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Switch Account</span>
+              <span className="hidden 2xl:inline">Switch Account</span>
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Permission Restriction Banner */}
-      {permissionError && (
-        <div className="no-print px-2.5 sm:px-6 pt-2 max-w-[1380px] w-full mx-auto">
-          <div
-            role="alert"
-            className="p-2.5 sm:p-3 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3"
-          >
-            <span className="inline-flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 shrink-0" />
-              {permissionError}
-            </span>
-            <button
-              onClick={() => setPermissionError('')}
-              className="text-amber-700 dark:text-amber-300 hover:opacity-80"
-              aria-label="Dismiss alert"
+        {/* Permission Restriction Banner */}
+        {permissionError && (
+          <div className="no-print px-3 sm:px-6 pt-3 max-w-[1440px] w-full mx-auto">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/12 border border-amber-200 dark:border-amber-500/30 text-xs font-medium text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              <span className="inline-flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                {permissionError}
+              </span>
+              <button
+                onClick={() => setPermissionError('')}
+                className="text-amber-700 dark:text-amber-300 hover:opacity-80"
+                aria-label="Dismiss alert"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* Main Content Shell with Safe Bottom Dock Clearance */}
-      <main className="flex-1 px-2.5 sm:px-6 pt-2 sm:pt-5 pb-24 max-w-[1380px] w-full mx-auto">
-        {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
-          <DashboardView
-            state={state}
-            onNavigate={(sec) => {
-              if (allowedSections.includes(sec as NavSection)) {
-                setActiveSection(sec as NavSection);
-              } else {
-                requireAction(false, `view ${sec}`);
-              }
-            }}
-            onNewOrder={() => {
-              if (!requireAction(canCreateOrders, 'create retail orders')) return;
-              openOrRestoreQuickOrder();
-            }}
-            onCompleteTask={handleToggleTaskStatus}
-          />
         )}
+
+        {/* Main Content Viewport */}
+        <main className="flex-1 px-3 sm:px-6 pt-4 sm:pt-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
+          {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
+            <DashboardView
+              state={state}
+              onNavigate={(sec) => {
+                if (allowedSections.includes(sec as NavSection)) {
+                  setActiveSection(sec as NavSection);
+                } else {
+                  requireAction(false, `view ${sec}`);
+                }
+              }}
+              onOpenOrder={(orderId) => {
+                if (!allowedSections.includes('orders')) {
+                  requireAction(false, 'view retail orders');
+                  return;
+                }
+                setSelectedOrderTargetId(orderId);
+                setActiveSection('orders');
+              }}
+              onOpenCorporate={(corpId) => {
+                if (!allowedSections.includes('corporate')) {
+                  requireAction(false, 'view corporate accounts');
+                  return;
+                }
+                setSelectedCorpTargetId(corpId);
+                setActiveSection('corporate');
+              }}
+              onNewOrder={() => {
+                if (!requireAction(canCreateOrders, 'create retail orders')) return;
+                openOrRestoreQuickOrder();
+              }}
+              onOpenQrScan={() => openOrRestoreQrScanner()}
+              onOpenQuickPayment={() => {
+                if (!requireAction(canCollectPayments, 'collect payments')) return;
+                setQuickPaymentOpen(true);
+              }}
+              onOpenNewTask={() => {
+                if (!requireAction(canManageTasks, 'schedule tasks')) return;
+                setQuickTaskOpen(true);
+              }}
+              onCompleteTask={handleToggleTaskStatus}
+            />
+          )}
 
         {activeSection === 'analytics' && allowedSections.includes('analytics') && (
           <AnalyticsView
@@ -7881,6 +8394,8 @@ export default function App() {
               state={state}
               isOwner={currentUser.role === 'Owner'}
               initialOpenCreate={openOrderIntakeFlag && canCreateOrders}
+              initialSelectedOrderId={selectedOrderTargetId}
+              onClearInitialSelectedOrder={() => setSelectedOrderTargetId(undefined)}
               canEditIssuedIds={
                 currentUser.role === 'Owner' || activePerms.actions.canPostAccounting
               }
@@ -7893,7 +8408,10 @@ export default function App() {
                 currentUser.role === 'Owner' ? handleOwnerDeleteOrder : handleDeleteOrder
               }
               onOwnerCustomizeOrder={handleOwnerCustomizeOrder}
-              onGoToAccounting={() => setActiveSection('accounting')}
+              onGoToAccounting={() => {
+                setAccountingInitialTab('statements');
+                setActiveSection('accounting');
+              }}
               onRequestDelete={setDeleteRequest}
               onAdvanceStage={handleAdvanceOrderStage}
               onPartialDeliver={handlePartialDeliver}
@@ -7940,6 +8458,8 @@ export default function App() {
             <CorporateView
               state={state}
               isOwner={currentUser.role === 'Owner'}
+              initialSelectedCorpId={selectedCorpTargetId}
+              onClearInitialSelectedCorp={() => setSelectedCorpTargetId(undefined)}
               onCreateCorporate={handleCreateCorporate}
               onUpdateCorporateBillingBasis={handleUpdateCorporateBillingBasis}
               onOwnerUpdateCorporateProfile={handleOwnerUpdateCorporateProfile}
@@ -7969,7 +8489,10 @@ export default function App() {
               onDeleteCorporateProduct={handleDeleteCorporateProduct}
               onDeleteCorporateService={handleDeleteCorporateService}
               onDeleteCorporatePrice={handleDeleteCorporatePrice}
-              onGoToAccounting={() => setActiveSection('accounting')}
+              onGoToAccounting={() => {
+                setAccountingInitialTab('statements');
+                setActiveSection('accounting');
+              }}
               onAddMoneyAccount={handleQuickAddMoneyAccount}
               onRequestDelete={setDeleteRequest}
             />
@@ -7993,6 +8516,8 @@ export default function App() {
           {activeSection === 'inventory' && allowedSections.includes('inventory') && (
             <InventoryView
               state={state}
+              initialSubTab={inventoryTab}
+              onSubTabChange={setInventoryTab}
               onAddChemical={handleAddChemical}
               onDeleteChemical={handleDeleteChemical}
               onDeactivateChemical={handleDeactivateChemical}
@@ -8001,7 +8526,10 @@ export default function App() {
               onDeleteSupplier={handleDeleteSupplier}
               onDeactivateSupplier={handleDeactivateSupplier}
               onPaySupplier={handlePaySupplier}
-              onGoToAccounting={() => setActiveSection('accounting')}
+              onGoToAccounting={() => {
+                setAccountingInitialTab('statements');
+                setActiveSection('accounting');
+              }}
               onRequestDelete={setDeleteRequest}
             />
           )}
@@ -8128,7 +8656,10 @@ export default function App() {
               }}
               onRenameExpenseCategory={handleRenameExpenseCategory}
               onDeleteExpenseCategory={handleDeleteExpenseCategory}
-              onGoToAccounting={() => setActiveSection('accounting')}
+              onGoToAccounting={() => {
+                setAccountingInitialTab('statements');
+                setActiveSection('accounting');
+              }}
               onRequestDelete={setDeleteRequest}
             />
           )}
@@ -8149,7 +8680,10 @@ export default function App() {
               onOwnerCustomizeInvoice={handleOwnerCustomizeInvoice}
               onOwnerDeleteInvoice={handleOwnerDeleteInvoice}
               onRequestDelete={setDeleteRequest}
-              onGoToAccounting={() => setActiveSection('accounting')}
+              onGoToAccounting={() => {
+                setAccountingInitialTab('statements');
+                setActiveSection('accounting');
+              }}
             />
           )}
 
@@ -8165,8 +8699,8 @@ export default function App() {
                   requireAction(false, `open ${sec}`);
                   return;
                 }
-                if (sec === 'accounting' && opts?.accountingTab) {
-                  setAccountingInitialTab(opts.accountingTab);
+                if (sec === 'accounting') {
+                  setAccountingInitialTab(opts?.accountingTab || 'statements');
                 }
                 setActiveSection(sec);
               }}
@@ -8204,7 +8738,8 @@ export default function App() {
                   try {
                     const res = await fetch('/api/backup', {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
+                      credentials: 'include',
+                      headers: buildDevAwareHeaders(true),
                       body: JSON.stringify(state),
                     });
                     if (res.ok) {
@@ -8233,7 +8768,8 @@ export default function App() {
                   try {
                     await fetch('/api/restore', {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
+                      credentials: 'include',
+                      headers: buildDevAwareHeaders(true),
                       body: JSON.stringify({ state: migrated }),
                     });
                   } catch {
@@ -8294,6 +8830,12 @@ export default function App() {
               onGoogleSignIn={handleGoogleSignIn}
               onGoogleSignOut={handleGoogleSignOut}
               onForceFirestoreSync={handleForceFirestoreSync}
+              devSession={devSession}
+              devToken={devToken}
+              initialTab={settingsPreferredTab}
+              onDevMaintenanceChanged={handleDevMaintenanceChanged}
+              onDevSessionUpdated={(s) => setDevSession(s)}
+              onLogoutDeveloper={handleLogoutDeveloper}
             />
           )}
       </main>
@@ -8316,10 +8858,19 @@ export default function App() {
             notifications: prev.notifications.map((n) => ({ ...n, read: true })),
           }))
         }
-        onNavigate={(sec) => {
-          if (allowedSections.includes(sec as NavSection)) {
-            setActiveSection(sec as NavSection);
+        onNavigate={(sec, linkedRecordId) => {
+          if (!allowedSections.includes(sec as NavSection)) {
+            requireAction(false, `view ${sec}`);
+            return;
           }
+          if (sec === 'orders' && linkedRecordId) {
+            setSelectedOrderTargetId(linkedRecordId);
+          } else if (sec === 'corporate' && linkedRecordId) {
+            setSelectedCorpTargetId(linkedRecordId);
+          } else if (sec === 'accounting') {
+            setAccountingInitialTab('statements');
+          }
+          setActiveSection(sec as NavSection);
         }}
         onToggleRule={(ruleId) => {
           if (!requireAction(activePerms.actions.canManageTasks, 'toggle notification rules')) {
@@ -8375,6 +8926,13 @@ export default function App() {
                   <button
                     key={idx}
                     onClick={() => {
+                      if (res.section === 'orders' && res.recordId) {
+                        setSelectedOrderTargetId(res.recordId);
+                      } else if (res.section === 'corporate' && res.recordId) {
+                        setSelectedCorpTargetId(res.recordId);
+                      } else if (res.section === 'accounting') {
+                        setAccountingInitialTab('statements');
+                      }
                       setActiveSection(res.section);
                       setQuickSearchOpen(false);
                       setQuickSearchQuery('');
@@ -8502,6 +9060,9 @@ export default function App() {
         items={navItems}
         onClose={() => setMenuSheetOpen(false)}
         onSelectSection={(sec) => {
+          if (sec === 'accounting') {
+            setAccountingInitialTab('statements');
+          }
           setActiveSection(sec);
           setQuickOrderMinimized(true);
           setQrMinimized(true);
@@ -8552,8 +9113,35 @@ export default function App() {
         onScrollToTop={scrollToTop}
       />
 
+      {/* Quick Payment & Quick Task Modals */}
+      <QuickPaymentModal
+        open={quickPaymentOpen}
+        state={state}
+        onClose={() => setQuickPaymentOpen(false)}
+        onCollectOrderPayment={handleCollectOrderPayment}
+        onCollectCustomerPayment={handleCollectDueOrAdvance}
+        onCollectCorporatePayment={handleCollectCorporatePayment}
+        onAddMoneyAccount={handleQuickAddMoneyAccount}
+        onNotify={showToast}
+      />
+
+      <QuickTaskModal
+        open={quickTaskOpen}
+        state={state}
+        onClose={() => setQuickTaskOpen(false)}
+        onAddTask={handleAddTask}
+      />
+
+      {/* Discreet Privileged Access Modal (Ctrl+Shift+M only) */}
+      <PrivilegedAccessModal
+        open={privAccessModalOpen}
+        onClose={() => setPrivAccessModalOpen(false)}
+        onAuthenticated={handleDevAuthenticated}
+      />
+
       {/* Non-Blocking Top-Right Stacked Toast Notifications */}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </div>
     </div>
   );
 }

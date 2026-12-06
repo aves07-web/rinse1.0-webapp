@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { Cloud, CloudOff, Eye, EyeOff, Lock, Shield, UserCheck } from 'lucide-react';
 import rinseLogo from '../assets/images/rinse_logo_1795028808300.jpg';
-import { UserAccount, UserRole } from '../types/erp';
+import { DeveloperSessionInfo, UserAccount, UserRole } from '../types/erp';
+import { PrivilegedAccessModal } from './PrivilegedAccessModal';
 import {
   applyColorScheme,
   ColorScheme,
@@ -15,6 +16,7 @@ interface LoginViewProps {
   companyTagline: string;
   users: UserAccount[];
   onLoginSuccess: (user: UserAccount) => void;
+  onDevAuthenticated?: (result: { sessionToken: string; session: DeveloperSessionInfo }) => void;
   firebaseAuthReady?: boolean;
   firebaseUser?: User | null;
   firestoreStatus?: 'disconnected' | 'connecting' | 'synced' | 'unauthorized' | 'error';
@@ -30,6 +32,7 @@ export function LoginView({
   companyTagline,
   users,
   onLoginSuccess,
+  onDevAuthenticated,
   firebaseAuthReady = false,
   firebaseUser = null,
   firestoreStatus = 'disconnected',
@@ -45,6 +48,19 @@ export function LoginView({
   const [error, setError] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleError, setGoogleError] = useState('');
+  const [privAccessOpen, setPrivAccessOpen] = useState(false);
+
+  useEffect(() => {
+    if (!onDevAuthenticated) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        setPrivAccessOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onDevAuthenticated]);
 
   const handleToggleScheme = () => {
     setScheme((prev) => {
@@ -296,7 +312,32 @@ export function LoginView({
             </div>
           )}
         </div>
+
+        {onDevAuthenticated && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setPrivAccessOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+              title="System Access"
+            >
+              <Lock className="w-3 h-3" />
+              System Access
+            </button>
+          </div>
+        )}
       </div>
+
+      {onDevAuthenticated && (
+        <PrivilegedAccessModal
+          open={privAccessOpen}
+          onClose={() => setPrivAccessOpen(false)}
+          onAuthenticated={(res) => {
+            setPrivAccessOpen(false);
+            onDevAuthenticated(res);
+          }}
+        />
+      )}
     </div>
   );
 }

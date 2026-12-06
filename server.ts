@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
@@ -8,6 +9,14 @@ import { INITIAL_ERP_STATE } from './src/data/seedData';
 import type { ErpState, OnlinePresenceUser, ScheduledTask, UserRole } from './src/types/erp';
 import { migrateErpState } from './src/utils/migration';
 import { GitHubSyncManager } from './server/githubSync';
+import {
+  DEV_SESSION_COOKIE_NAME,
+  DevAuthManager,
+  extractClientIp,
+  parseCookieHeader,
+} from './server/devAuth';
+import { MaintenanceManager, type MaintenanceCategory } from './server/maintenanceManager';
+import { SecurityAuditLogManager } from './server/securityAuditLog';
 
 const currentDir =
   typeof __dirname !== 'undefined'
@@ -138,6 +147,7 @@ interface WsClientMeta {
   userId?: string;
   displayName?: string;
   role?: UserRole;
+  isDeveloper?: boolean;
   connectedAt: string;
 }
 
@@ -147,6 +157,11 @@ export interface StartServerOptions {
   dataDir?: string;
   distDir?: string;
   forceProd?: boolean;
+  skipFrontend?: boolean;
+  devInitialPassword?: string;
+  devSessionTtlMinutes?: number;
+  devRateLimitMaxAttempts?: number;
+  devLockoutDurationMs?: number;
 }
 
 export async function startServer(options: StartServerOptions = {}) {
@@ -155,6 +170,14 @@ export async function startServer(options: StartServerOptions = {}) {
   const requestedPort = options.port ?? (Number(process.env.PORT) || 3000);
   const host = options.host || '0.0.0.0';
 
+  const securityAudit = new SecurityAuditLogManager(dataDir);
+  const maintenance = new MaintenanceManager(dataDir, securityAudit);
+  const devAuth = new DevAuthManager(dataDir, securityAudit, {
+    devInitialPassword: options.devInitialPassword,
+    sessionTtlMinutes: options.devSessionTtlMinutes,
+    rateLimitMaxAttempts: options.devRateLimitMaxAttempts,
+    lockoutDurationMs: options.devLockoutDurationMs,
+  });
   const githubSync = new GitHubSyncManager(dataDir);
   let currentState: ErpState = loadState(dataDir, backupDir, stateFile);
   const wsClients = new Map<WebSocket, WsClientMeta>();
@@ -190,10 +213,16 @@ export async function startServer(options: StartServerOptions = {}) {
     return list;
   };
 
-  const broadcastJson = (payload: unknown, excludeClientId?: string) => {
+  const broadcastJson = (
+    payload: unknown,
+    opts?: string | { excludeClientId?: string; developerOnly?: boolean }
+  ) => {
+    const excludeClientId = typeof opts === 'string' ? opts : opts?.excludeClientId;
+    const developerOnly = typeof opts === 'object' ? Boolean(opts?.developerOnly) : false;
     const serialized = JSON.stringify(payload);
     for (const [socket, meta] of wsClients.entries()) {
       if (excludeClientId && meta.clientId === excludeClientId) continue;
+      if (developerOnly && !meta.isDeveloper) continue;
       if (socket.readyState === WebSocket.OPEN) {
         try {
           socket.send(serialized);
@@ -229,7 +258,10 @@ export async function startServer(options: StartServerOptions = {}) {
         originClientId: opts.originClientId,
         state: currentState,
       },
-      opts.originClientId
+      {
+        excludeClientId: opts.originClientId,
+        developerOnly: maintenance.getPublicStatus().active,
+      }
     );
 
     if (!opts.skipGitHubPush) {
@@ -248,18 +280,455 @@ export async function startServer(options: StartServerOptions = {}) {
     return currentState;
   };
 
+  const isRequestHttps = (req: express.Request): boolean => {
+    const xfProto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim();
+    return xfProto === 'https' || req.secure || resolveAppUrl(req).startsWith('https://');
+  };
+
+  const setDevSessionCookie = (req: express.Request, res: express.Response, token: string) => {
+    const https = isRequestHttps(req);
+    const maxAgeSec = Math.max(
+      60,
+      Math.round((options.devSessionTtlMinutes || Number(process.env.DEV_SESSION_TTL_MINUTES) || 480) * 60)
+    );
+    const parts = [
+      `${DEV_SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+      'Path=/',
+      'HttpOnly',
+      `Max-Age=${maxAgeSec}`,
+      https ? 'SameSite=None' : 'SameSite=Lax',
+    ];
+    if (https) {
+      parts.push('Secure', 'Partitioned');
+    }
+    res.append('Set-Cookie', parts.join('; '));
+  };
+
+  const clearDevSessionCookie = (req: express.Request, res: express.Response) => {
+    const https = isRequestHttps(req);
+    const parts = [
+      `${DEV_SESSION_COOKIE_NAME}=`,
+      'Path=/',
+      'HttpOnly',
+      'Max-Age=0',
+      https ? 'SameSite=None' : 'SameSite=Lax',
+    ];
+    if (https) {
+      parts.push('Secure', 'Partitioned');
+    }
+    res.append('Set-Cookie', parts.join('; '));
+  };
+
+  const verifyDevCsrf = (req: express.Request, res: express.Response): boolean => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+      return true;
+    }
+    const authHeader = req.headers.authorization;
+    const hasBearer = typeof authHeader === 'string' && authHeader.toLowerCase().startsWith('bearer ');
+    const hasCsrfHeader = req.headers['x-rinse-dev-csrf'] === '1';
+    if (!hasBearer && !hasCsrfHeader) {
+      res.status(403).json({ error: 'Missing required security verification header.' });
+      return false;
+    }
+    const origin = req.headers.origin;
+    if (typeof origin === 'string' && origin.trim()) {
+      const hostHeader = (
+        (req.headers['x-forwarded-host'] as string) ||
+        req.get('host') ||
+        ''
+      )
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+      try {
+        const originHost = new URL(origin).host.toLowerCase();
+        if (hostHeader && originHost !== hostHeader) {
+          res.status(403).json({ error: 'Cross-origin request rejected.' });
+          return false;
+        }
+      } catch {
+        res.status(403).json({ error: 'Invalid origin header.' });
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const requireDeveloper = (
+    req: express.Request,
+    res: express.Response
+  ): ReturnType<typeof devAuth.verifyRequestSession> => {
+    const session = devAuth.verifyRequestSession(req);
+    if (!session) {
+      securityAudit.append({
+        actor: 'Unauthorized',
+        eventType: 'UNAUTHORIZED_DEV_ROUTE_ACCESS',
+        ip: extractClientIp(req),
+        summary: `Blocked unauthorized access attempt to ${req.method} ${req.originalUrl}`,
+      });
+      res.status(401).json({ error: 'Developer authentication required.' });
+      return null;
+    }
+    if (!verifyDevCsrf(req, res)) {
+      return null;
+    }
+    return session;
+  };
+
+  const broadcastMaintenanceUpdate = (justEnded = false) => {
+    const publicStatus = maintenance.getPublicStatus();
+    broadcastJson({
+      type: 'maintenance:update',
+      maintenance: publicStatus,
+    });
+    if (justEnded && !publicStatus.active) {
+      const statusPayload = githubSync.getStatus(`${resolveAppUrl()}/auth/callback`);
+      for (const [socket] of wsClients.entries()) {
+        if (socket.readyState === WebSocket.OPEN) {
+          try {
+            socket.send(
+              JSON.stringify({
+                type: 'sync:init',
+                revision: currentState.syncRevision ?? 1,
+                state: currentState,
+                onlineUsers: getOnlineUsers(),
+                githubStatus: statusPayload,
+                maintenance: publicStatus,
+              })
+            );
+          } catch {
+            // ignore broken socket write
+          }
+        }
+      }
+    }
+  };
+
+  const containsForbiddenDeveloperAssignment = (candidate: Partial<ErpState> | null | undefined): boolean => {
+    if (!candidate || !Array.isArray(candidate.users)) return false;
+    return candidate.users.some((u) => {
+      if (!u || typeof u !== 'object') return false;
+      const rawRole = String((u as { role?: unknown }).role || '').trim().toLowerCase();
+      const rawId = String((u as { id?: unknown }).id || '').trim().toLowerCase();
+      return rawRole === 'developer' || rawId === 'dev';
+    });
+  };
+
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
+    const pub = maintenance.getPublicStatus();
     res.json({
       ok: true,
       mode: 'multi-user-sync',
       revision: currentState.syncRevision ?? 1,
       onlineClients: wsClients.size,
       githubConnected: githubSync.isReadyToSync(),
+      maintenanceActive: pub.active,
       platform: process.platform,
       arch: process.arch,
     });
+  });
+
+  // Public sanitized maintenance status endpoint (strictly excludes internal notes & Dev info)
+  app.get('/api/maintenance/status', (_req, res) => {
+    const transition = maintenance.syncClock();
+    if (transition.changed) {
+      broadcastMaintenanceUpdate(transition.previousMode === 'active' && transition.nextMode === 'off');
+    }
+    res.json(maintenance.getPublicStatus());
+  });
+
+  // ==========================================
+  // Privileged Developer Authentication & Console APIs
+  // ==========================================
+  app.get('/api/dev/auth/status', (_req, res) => {
+    res.json({
+      ...devAuth.getAuthStatus(),
+      maintenance: maintenance.getPublicStatus(),
+    });
+  });
+
+  app.post('/api/dev/auth/setup', (req, res) => {
+    if (!verifyDevCsrf(req, res)) return;
+    const body = (req.body || {}) as {
+      password?: string;
+      ownerUserId?: string;
+      ownerPassword?: string;
+      setupToken?: string;
+    };
+    const result = devAuth.completeOneTimeSetup({
+      password: body.password || '',
+      ownerUserId: body.ownerUserId,
+      ownerPassword: body.ownerPassword,
+      setupToken: body.setupToken,
+      ownerAccounts: currentState.users || [],
+      ip: extractClientIp(req),
+    });
+    if (!result.ok) {
+      if (result.retryAfterSec) {
+        res.setHeader('Retry-After', String(result.retryAfterSec));
+      }
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/dev/auth/login', (req, res) => {
+    if (!verifyDevCsrf(req, res)) return;
+    const body = (req.body || {}) as { userId?: string; password?: string };
+    const result = devAuth.login({
+      userId: body.userId || '',
+      password: body.password || '',
+      ip: extractClientIp(req),
+    });
+    if (result.status === 'error') {
+      if (result.retryAfterSec) {
+        res.setHeader('Retry-After', String(result.retryAfterSec));
+      }
+      res.status(result.httpStatus).json({ error: result.error });
+      return;
+    }
+    if (result.status === 'mfa_required') {
+      res.json({ mfaRequired: true, challengeToken: result.challengeToken });
+      return;
+    }
+    setDevSessionCookie(req, res, result.sessionToken);
+    res.json({
+      ok: true,
+      sessionToken: result.sessionToken,
+      session: result.session,
+    });
+  });
+
+  app.post('/api/dev/auth/verify-mfa', (req, res) => {
+    if (!verifyDevCsrf(req, res)) return;
+    const body = (req.body || {}) as { challengeToken?: string; code?: string };
+    const result = devAuth.verifyMfaChallenge({
+      challengeToken: body.challengeToken || '',
+      code: body.code || '',
+      ip: extractClientIp(req),
+    });
+    if (!result.ok) {
+      if (result.retryAfterSec) {
+        res.setHeader('Retry-After', String(result.retryAfterSec));
+      }
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    setDevSessionCookie(req, res, result.sessionToken);
+    res.json({
+      ok: true,
+      sessionToken: result.sessionToken,
+      session: result.session,
+    });
+  });
+
+  app.get('/api/dev/auth/session', (req, res) => {
+    const session = devAuth.verifyRequestSession(req);
+    if (!session) {
+      res.status(401).json({ authenticated: false });
+      return;
+    }
+    res.json({ authenticated: true, session });
+  });
+
+  app.post('/api/dev/auth/logout', (req, res) => {
+    if (!verifyDevCsrf(req, res)) return;
+    const token = devAuth.extractTokenFromRequest(req);
+    devAuth.revokeSession(token, extractClientIp(req));
+    clearDevSessionCookie(req, res);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/dev/security/change-password', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const body = (req.body || {}) as { currentPassword?: string; newPassword?: string };
+    const result = devAuth.changePassword({
+      currentPassword: body.currentPassword || '',
+      newPassword: body.newPassword || '',
+      ip: extractClientIp(req),
+      keepToken: devAuth.extractTokenFromRequest(req),
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.post('/api/dev/security/mfa/enroll', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const enrollment = devAuth.beginMfaEnrollment(currentState.settings?.companyName || 'Rinse');
+    res.json({ ok: true, ...enrollment });
+  });
+
+  app.post('/api/dev/security/mfa/confirm', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const body = (req.body || {}) as { code?: string };
+    const result = devAuth.confirmMfaEnrollment({
+      code: body.code || '',
+      ip: extractClientIp(req),
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true, recoveryCodes: result.recoveryCodes });
+  });
+
+  app.post('/api/dev/security/mfa/disable', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const body = (req.body || {}) as { password?: string };
+    const result = devAuth.disableMfa({
+      password: body.password || '',
+      ip: extractClientIp(req),
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  app.get('/api/dev/maintenance', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const transition = maintenance.syncClock();
+    if (transition.changed) {
+      broadcastMaintenanceUpdate(transition.previousMode === 'active' && transition.nextMode === 'off');
+    }
+    res.json(maintenance.getDeveloperStatus());
+  });
+
+  app.post('/api/dev/maintenance/start', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as {
+        category?: MaintenanceCategory;
+        customCategoryLabel?: string;
+        publicMessage?: string;
+        internalNotes?: string;
+        durationMinutes?: number | null;
+      };
+      const status = maintenance.startImmediate({
+        category: body.category || 'Server Maintenance',
+        customCategoryLabel: body.customCategoryLabel,
+        publicMessage: body.publicMessage,
+        internalNotes: body.internalNotes,
+        durationMinutes: body.durationMinutes === undefined ? 15 : body.durationMinutes,
+        ip: extractClientIp(req),
+      });
+      broadcastMaintenanceUpdate(false);
+      res.json({ ok: true, status });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid maintenance parameters' });
+    }
+  });
+
+  app.post('/api/dev/maintenance/schedule', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as {
+        scheduledStartAt?: string;
+        category?: MaintenanceCategory;
+        customCategoryLabel?: string;
+        publicMessage?: string;
+        internalNotes?: string;
+        durationMinutes?: number | null;
+      };
+      if (!body.scheduledStartAt) {
+        res.status(400).json({ error: 'Scheduled start time is required.' });
+        return;
+      }
+      const status = maintenance.schedule({
+        scheduledStartAt: body.scheduledStartAt,
+        category: body.category || 'Server Maintenance',
+        customCategoryLabel: body.customCategoryLabel,
+        publicMessage: body.publicMessage,
+        internalNotes: body.internalNotes,
+        durationMinutes: body.durationMinutes === undefined ? 15 : body.durationMinutes,
+        ip: extractClientIp(req),
+      });
+      broadcastMaintenanceUpdate(false);
+      res.json({ ok: true, status });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid schedule parameters' });
+    }
+  });
+
+  app.patch('/api/dev/maintenance', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    try {
+      const body = (req.body || {}) as {
+        category?: MaintenanceCategory;
+        customCategoryLabel?: string;
+        publicMessage?: string;
+        internalNotes?: string;
+        durationMinutes?: number | null;
+      };
+      const status = maintenance.updateConfig({
+        ...body,
+        ip: extractClientIp(req),
+      });
+      broadcastMaintenanceUpdate(false);
+      res.json({ ok: true, status });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid update parameters' });
+    }
+  });
+
+  app.post('/api/dev/maintenance/stop', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const wasActive = maintenance.getPublicStatus().active;
+    const status = maintenance.stop(extractClientIp(req));
+    broadcastMaintenanceUpdate(wasActive);
+    res.json({ ok: true, status });
+  });
+
+  app.get('/api/dev/audit-logs', (req, res) => {
+    const session = requireDeveloper(req, res);
+    if (!session) return;
+    const limit = Number(req.query.limit) || 200;
+    res.json(securityAudit.list(limit));
+  });
+
+  // Authoritative Maintenance Gate for all operational /api/* endpoints
+  app.use('/api', (req, res, next) => {
+    if (
+      req.path === '/health' ||
+      req.path === '/maintenance/status' ||
+      req.path.startsWith('/dev/')
+    ) {
+      next();
+      return;
+    }
+    const transition = maintenance.syncClock();
+    if (transition.changed) {
+      broadcastMaintenanceUpdate(transition.previousMode === 'active' && transition.nextMode === 'off');
+    }
+    const pub = maintenance.getPublicStatus();
+    if (pub.active) {
+      const devSession = devAuth.verifyRequestSession(req);
+      if (!devSession) {
+        res.status(503).json({
+          error: 'service_unavailable',
+          message: pub.publicMessage,
+          maintenance: pub,
+        });
+        return;
+      }
+    }
+    next();
   });
 
   app.get('/api/state', (_req, res) => {
@@ -279,6 +748,17 @@ export async function startServer(options: StartServerOptions = {}) {
 
     if (!nextState || !nextState.settings || !Array.isArray(nextState.accounts)) {
       res.status(400).json({ error: 'Invalid ERP state payload' });
+      return;
+    }
+
+    if (containsForbiddenDeveloperAssignment(nextState)) {
+      securityAudit.append({
+        actor: updatedBy || 'Unknown',
+        eventType: 'FORBIDDEN_ROLE_ASSIGNMENT_ATTEMPT',
+        ip: extractClientIp(req),
+        summary: 'Blocked attempt to inject or assign Developer role via operational state sync.',
+      });
+      res.status(403).json({ error: 'Forbidden role assignment.' });
       return;
     }
 
@@ -361,6 +841,16 @@ export async function startServer(options: StartServerOptions = {}) {
 
     if (!restored) {
       res.status(400).json({ error: 'Invalid restore payload' });
+      return;
+    }
+    if (containsForbiddenDeveloperAssignment(restored)) {
+      securityAudit.append({
+        actor: 'Restore',
+        eventType: 'FORBIDDEN_ROLE_ASSIGNMENT_ATTEMPT',
+        ip: extractClientIp(req),
+        summary: 'Blocked restore payload containing forbidden Developer role assignment.',
+      });
+      res.status(403).json({ error: 'Forbidden role assignment in backup payload.' });
       return;
     }
     const saved = applyAuthoritativeState(restored, { updatedBy: 'Backup Restore' });
@@ -701,7 +1191,11 @@ export async function startServer(options: StartServerOptions = {}) {
     });
   };
 
-  if (!forceProd) {
+  if (options.skipFrontend) {
+    app.get('/', (_req, res) => {
+      res.status(200).send('OK');
+    });
+  } else if (!forceProd) {
     try {
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
@@ -727,6 +1221,7 @@ export async function startServer(options: StartServerOptions = {}) {
     app: express.Express;
     server: ReturnType<express.Express['listen']>;
     port: number;
+    close: () => Promise<void>;
   }>((resolve) => {
     const server = app.listen(requestedPort, host, () => {
       const addr = server.address();
@@ -735,33 +1230,82 @@ export async function startServer(options: StartServerOptions = {}) {
       activePort = actualPort;
 
       const wss = new WebSocketServer({ server, path: '/ws' });
-      wss.on('connection', (socket) => {
+      wss.on('connection', (socket, req) => {
+        const reqUrl = new URL(req.url || '/ws', `http://localhost:${activePort}`);
+        const tokenFromQuery = reqUrl.searchParams.get('devToken');
+        const cookies = parseCookieHeader(req.headers.cookie);
+        const token = tokenFromQuery || cookies[DEV_SESSION_COOKIE_NAME] || null;
+        const verifiedDev = devAuth.verifySessionToken(token);
+
         const meta: WsClientMeta = {
           clientId: crypto.randomUUID(),
+          isDeveloper: Boolean(verifiedDev),
           connectedAt: new Date().toISOString(),
         };
         wsClients.set(socket, meta);
 
-        socket.send(
-          JSON.stringify({
-            type: 'sync:init',
-            revision: currentState.syncRevision ?? 1,
-            state: currentState,
-            onlineUsers: getOnlineUsers(),
-            githubStatus: githubSync.getStatus(`${resolveAppUrl()}/auth/callback`),
-          })
-        );
+        const pubMaint = maintenance.getPublicStatus();
+        if (pubMaint.active && !meta.isDeveloper) {
+          socket.send(
+            JSON.stringify({
+              type: 'maintenance:update',
+              maintenance: pubMaint,
+            })
+          );
+        } else {
+          socket.send(
+            JSON.stringify({
+              type: 'sync:init',
+              revision: currentState.syncRevision ?? 1,
+              state: currentState,
+              onlineUsers: getOnlineUsers(),
+              githubStatus: githubSync.getStatus(`${resolveAppUrl()}/auth/callback`),
+              maintenance: pubMaint,
+            })
+          );
+        }
 
         socket.on('message', (raw) => {
           try {
             const msg = JSON.parse(raw.toString()) as {
               type?: string;
+              token?: string;
               clientId?: string;
               userId?: string;
               displayName?: string;
               role?: UserRole;
             };
+            if (msg.type === 'dev:auth') {
+              const sess = devAuth.verifySessionToken(msg.token);
+              meta.isDeveloper = Boolean(sess);
+              if (meta.isDeveloper) {
+                socket.send(
+                  JSON.stringify({
+                    type: 'sync:init',
+                    revision: currentState.syncRevision ?? 1,
+                    state: currentState,
+                    onlineUsers: getOnlineUsers(),
+                    githubStatus: githubSync.getStatus(`${resolveAppUrl()}/auth/callback`),
+                    maintenance: maintenance.getPublicStatus(),
+                  })
+                );
+              }
+              return;
+            }
+            if (msg.type === 'dev:logout') {
+              meta.isDeveloper = false;
+              return;
+            }
             if (msg.type === 'presence:identify') {
+              // Strictly prevent Developer from appearing in operational presence feeds
+              const rawRole = String(msg.role || '').trim().toLowerCase();
+              const rawUserId = String(msg.userId || '').trim().toLowerCase();
+              if (rawRole === 'developer' || rawUserId === 'dev') {
+                return;
+              }
+              if (maintenance.getPublicStatus().active && !meta.isDeveloper) {
+                return;
+              }
               if (msg.clientId) meta.clientId = msg.clientId;
               meta.userId = msg.userId;
               meta.displayName = msg.displayName;
@@ -785,7 +1329,18 @@ export async function startServer(options: StartServerOptions = {}) {
         });
       });
 
+      const maintenanceClockTimer = setInterval(() => {
+        const transition = maintenance.syncClock();
+        if (transition.changed) {
+          broadcastMaintenanceUpdate(
+            transition.previousMode === 'active' && transition.nextMode === 'off'
+          );
+        }
+      }, 1000);
+      maintenanceClockTimer.unref?.();
+
       const ghPollTimer = setInterval(() => {
+        if (maintenance.getPublicStatus().active) return;
         if (!githubSync.isReadyToSync() || githubSync.hasPendingLocalPush()) return;
         githubSync
           .checkForRemoteUpdate()
@@ -814,8 +1369,31 @@ export async function startServer(options: StartServerOptions = {}) {
             console.warn('[GitHubSync Poll] Error:', err instanceof Error ? err.message : err);
           });
       }, 15000);
+      ghPollTimer.unref?.();
+
+      const shutdown = async () => {
+        clearInterval(maintenanceClockTimer);
+        clearInterval(ghPollTimer);
+        for (const client of wss.clients) {
+          try {
+            client.terminate();
+          } catch {
+            // ignore
+          }
+        }
+        try {
+          wss.close();
+        } catch {
+          // ignore
+        }
+        server.closeAllConnections?.();
+        await new Promise<void>((res) => {
+          server.close(() => res());
+        });
+      };
 
       server.on('close', () => {
+        clearInterval(maintenanceClockTimer);
         clearInterval(ghPollTimer);
         try {
           wss.close();
@@ -827,7 +1405,7 @@ export async function startServer(options: StartServerOptions = {}) {
       console.log(
         `Rinse ERP server running on http://localhost:${actualPort} (${process.platform}/${process.arch})`
       );
-      resolve({ app, server, port: actualPort });
+      resolve({ app, server, port: actualPort, close: shutdown });
     });
   });
 

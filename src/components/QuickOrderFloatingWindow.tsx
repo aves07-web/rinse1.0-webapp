@@ -143,13 +143,13 @@ export function QuickOrderFloatingWindow({
   }, [open, draftLines.length, state.orders.length, state.invoices.length, state.idFormats]);
 
   useEffect(() => {
-    if (!customerId && state.customers.length > 0) {
+    if (state.customers.length > 0 && !state.customers.some((c) => c.id === customerId)) {
       setCustomerId(state.customers[0].id);
     }
   }, [customerId, state.customers]);
 
   useEffect(() => {
-    if (!selectedServiceId && activeServices.length > 0) {
+    if (activeServices.length > 0 && !activeServices.some((s) => s.id === selectedServiceId)) {
       setSelectedServiceId(activeServices[0].id);
     }
   }, [selectedServiceId, activeServices]);

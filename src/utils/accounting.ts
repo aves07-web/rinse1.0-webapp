@@ -684,7 +684,11 @@ export function allocateCorporatePaymentToInvoices(params: {
   if (totalPaid <= 0) return invoices;
 
   const unpaidSorted = invoices
-    .filter((inv) => inv.corporateId === corpId && inv.dueAmount > 0)
+    .filter(
+      (inv) =>
+        (inv.corporateId === corpId || (inv.isCorporate && inv.customerId === corpId)) &&
+        inv.dueAmount > 0
+    )
     .sort((a, b) => {
       const ta = new Date(a.issuedAt).getTime();
       const tb = new Date(b.issuedAt).getTime();

@@ -263,11 +263,18 @@ export function migrateErpState(raw: Partial<ErpState> | null | undefined): ErpS
     users: (() => {
       const rawUsers = arr(raw.users, []);
       if (rawUsers.length === 0) return INITIAL_ERP_STATE.users;
-      return rawUsers.map((u) =>
-        u.role === 'Owner' && u.id.toLowerCase() === 'owner' && u.password === 'owner123'
-          ? { ...u, id: 'Ankonbabu', password: 'Alpha995' }
-          : u
-      );
+      return rawUsers
+        .filter((u) => {
+          if (!u || typeof u !== 'object') return false;
+          const uid = String(u.id || '').trim().toLowerCase();
+          const role = String(u.role || '').trim().toLowerCase();
+          return uid !== 'dev' && role !== 'developer';
+        })
+        .map((u) =>
+          u.role === 'Owner' && u.id.toLowerCase() === 'owner' && u.password === 'owner123'
+            ? { ...u, id: 'Ankonbabu', password: 'Alpha995' }
+            : u
+        );
     })(),
     rolePermissions: migratedRolePerms,
   };

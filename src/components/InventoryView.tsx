@@ -13,6 +13,8 @@ import { SlidingTabs } from './SlidingTabs';
 
 interface InventoryViewProps {
   state: ErpState;
+  initialSubTab?: 'stock' | 'suppliers' | 'movements';
+  onSubTabChange?: (tab: 'stock' | 'suppliers' | 'movements') => void;
   onAddChemical: (chem: Omit<ChemicalItem, 'id'>) => void;
   onDeleteChemical?: (chemId: string) => void;
   onDeactivateChemical?: (chemId: string) => void;
@@ -36,6 +38,8 @@ interface InventoryViewProps {
 
 export function InventoryView({
   state,
+  initialSubTab,
+  onSubTabChange,
   onAddChemical,
   onDeleteChemical,
   onDeactivateChemical,
@@ -48,8 +52,20 @@ export function InventoryView({
   onRequestDelete,
 }: InventoryViewProps) {
   const sym = state.settings.currencySymbol;
-  const [subTab, setSubTab] = useState<'stock' | 'suppliers' | 'movements'>('stock');
+  const [subTab, setSubTab] = useState<'stock' | 'suppliers' | 'movements'>(
+    initialSubTab || 'stock'
+  );
   const { isScrolled } = useScrollMetrics(40, 300);
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
+
+  useEffect(() => {
+    onSubTabChange?.(subTab);
+  }, [subTab, onSubTabChange]);
 
   const moneyAccounts = useMemo(() => getMoneySourceAccounts(state.accounts), [state.accounts]);
   const defaultBankOrFirstCode =
