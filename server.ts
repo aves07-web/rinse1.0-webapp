@@ -5,18 +5,18 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocket, WebSocketServer } from 'ws';
-import { INITIAL_ERP_STATE } from './src/data/seedData';
-import type { ErpState, OnlinePresenceUser, ScheduledTask, UserRole } from './src/types/erp';
-import { migrateErpState } from './src/utils/migration';
-import { GitHubSyncManager } from './server/githubSync';
+import { INITIAL_ERP_STATE } from './src/data/seedData.ts';
+import type { ErpState, OnlinePresenceUser, ScheduledTask, UserRole } from './src/types/erp.ts';
+import { migrateErpState } from './src/utils/migration.ts';
+import { GitHubSyncManager } from './server/githubSync.ts';
 import {
   DEV_SESSION_COOKIE_NAME,
   DevAuthManager,
   extractClientIp,
   parseCookieHeader,
-} from './server/devAuth';
-import { MaintenanceManager, type MaintenanceCategory } from './server/maintenanceManager';
-import { SecurityAuditLogManager } from './server/securityAuditLog';
+} from './server/devAuth.ts';
+import { MaintenanceManager, type MaintenanceCategory } from './server/maintenanceManager.ts';
+import { SecurityAuditLogManager } from './server/securityAuditLog.ts';
 
 const currentDir =
   typeof __dirname !== 'undefined'

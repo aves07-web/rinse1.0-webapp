@@ -2,8 +2,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type express from 'express';
-import type { UserAccount } from '../src/types/erp';
-import type { SecurityAuditLogManager } from './securityAuditLog';
+import type { UserAccount } from '../src/types/erp.ts';
+import type { SecurityAuditLogManager } from './securityAuditLog.ts';
 
 export const DEVELOPER_USER_ID = 'Dev';
 export const DEVELOPER_ROLE = 'Developer' as const;

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import type { ErpState, GitHubSyncStatus } from '../src/types/erp';
-import { migrateErpState } from '../src/utils/migration';
+import type { ErpState, GitHubSyncStatus } from '../src/types/erp.ts';
+import { migrateErpState } from '../src/utils/migration.ts';
 
 export interface GitHubSyncServerConfig {
   accessToken?: string;

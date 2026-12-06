@@ -1,4 +1,4 @@
-import {
+import type {
   Account,
   AccountType,
   BlackBoxEvent,
@@ -8,7 +8,7 @@ import {
   MoneySourceChannel,
   PaymentSplit,
   UserRole,
-} from '../types/erp';
+} from '../types/erp.ts';
 
 export function formatMoney(amount: number, symbol = 'Tk'): string {
   const abs = Math.abs(amount);

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import type { SecurityAuditLogManager } from './securityAuditLog';
+import type { SecurityAuditLogManager } from './securityAuditLog.ts';
 
 export const MAINTENANCE_CATEGORIES = [
   'Server Maintenance',

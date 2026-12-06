@@ -1,7 +1,7 @@
-import { INITIAL_ERP_STATE } from '../data/seedData';
-import { ErpState, NavSection, OpeningBalanceDraft } from '../types/erp';
-import { inferMoneyChannel, isMoneySourceAccount } from './accounting';
-import { DEFAULT_ID_FORMATS } from './smartId';
+import { INITIAL_ERP_STATE } from '../data/seedData.ts';
+import type { ErpState, NavSection, OpeningBalanceDraft } from '../types/erp.ts';
+import { inferMoneyChannel, isMoneySourceAccount } from './accounting.ts';
+import { DEFAULT_ID_FORMATS } from './smartId.ts';
 
 export const CORPORATE_BRAND_PALETTE = [
   '#0071E3', // Apple Blue

@@ -1,4 +1,4 @@
-import { ErpState, IdFormatKey, IdFormatRule } from '../types/erp';
+import type { ErpState, IdFormatKey, IdFormatRule } from '../types/erp.ts';
 
 const nowIso = new Date().toISOString();
 const todayDate = nowIso.slice(0, 10);

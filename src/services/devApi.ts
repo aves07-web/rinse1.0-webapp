@@ -33,33 +33,121 @@ function devHeaders(token: string | null, withJson = true): HeadersInit {
   return headers;
 }
 
+export type BackendReadiness = 'ready' | 'warming' | 'static';
+
+export async function probeBackendReadiness(): Promise<BackendReadiness> {
+  try {
+    const res = await fetch('/api/health', {
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('application/json')) {
+      try {
+        const data = (await res.json()) as { ok?: boolean };
+        if (res.ok && data && data.ok === true) {
+          return 'ready';
+        }
+      } catch {
+        // fall through to status inspection
+      }
+    }
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      return 'warming';
+    }
+    const text = await res.text().catch(() => '');
+    const lower = text.toLowerCase();
+    if (
+      lower.includes('warmup') ||
+      lower.includes('waking') ||
+      lower.includes('starting') ||
+      lower.includes('please wait')
+    ) {
+      return 'warming';
+    }
+    if (res.status === 404 || lower.includes('id="root"') || lower.includes("id='root'")) {
+      return 'static';
+    }
+    return res.status >= 500 ? 'warming' : 'static';
+  } catch {
+    return 'warming';
+  }
+}
+
+class BackendUnavailableError extends Error {
+  readonly readiness: BackendReadiness;
+  readonly httpStatus: number;
+
+  constructor(message: string, readiness: BackendReadiness, httpStatus: number) {
+    super(message);
+    this.name = 'BackendUnavailableError';
+    this.readiness = readiness;
+    this.httpStatus = httpStatus;
+  }
+}
+
 async function fetchDevWithRetry(
   input: RequestInfo | URL,
   init?: RequestInit
 ): Promise<Response> {
-  const retryDelays = [600, 1200];
   let lastRes: Response | null = null;
-  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
-    const res = await fetch(input, init);
-    lastRes = res;
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    const isTransientProxyHtml =
-      !ct.includes('application/json') &&
-      (res.status === 405 || res.status === 502 || res.status === 503 || res.status === 504);
-    if (!isTransientProxyHtml || attempt === retryDelays.length) {
-      return res;
+  let lastStatus = 0;
+
+  try {
+    const firstRes = await fetch(input, init);
+    lastRes = firstRes;
+    lastStatus = firstRes.status;
+    const ct = (firstRes.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('application/json')) {
+      return firstRes;
     }
-    await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+    const isProxyOrFallbackResponse =
+      firstRes.status === 405 ||
+      firstRes.status === 502 ||
+      firstRes.status === 503 ||
+      firstRes.status === 504 ||
+      firstRes.status === 404 ||
+      firstRes.status === 200;
+
+    if (!isProxyOrFallbackResponse) {
+      return firstRes;
+    }
+  } catch {
+    // Network error while server is restarting/warming — probe readiness below
   }
-  return lastRes!;
+
+  const retryDelays = [600, 1000, 1500, 2000, 2500, 3000];
+  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
+    const readiness = await probeBackendReadiness();
+    if (readiness === 'static') {
+      throw new BackendUnavailableError(
+        `Developer authentication requires the Rinse Node backend server (HTTP ${lastStatus || 405} from static host). Please use the active full-stack app URL or restart the server.`,
+        'static',
+        lastStatus || 405
+      );
+    }
+    if (readiness === 'ready') {
+      return fetch(input, init);
+    }
+    if (attempt < retryDelays.length) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+    }
+  }
+
+  if (lastRes) return lastRes;
+  throw new BackendUnavailableError(
+    'Rinse backend server is still starting up. Please wait a few seconds and try again.',
+    'warming',
+    lastStatus || 503
+  );
 }
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   const ct = (res.headers.get('content-type') || '').toLowerCase();
   if (!ct.includes('application/json')) {
-    if (res.status === 405) {
+    if (res.status === 405 || res.status === 502 || res.status === 503 || res.status === 504) {
       throw new Error(
-        'Developer authentication requires the Rinse Node backend server (HTTP 405 from static/proxy host). Please refresh or use the active app server URL.'
+        `Developer authentication could not reach the Rinse Node backend server (HTTP ${res.status}). If the app was just started or refreshed, wait a few seconds and retry.`
       );
     }
     throw new Error(`Unexpected server response (${res.status}).`);

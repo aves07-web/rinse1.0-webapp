@@ -1,9 +1,9 @@
-import {
+import type {
   ErpState,
   IdDateToken,
   IdFormatKey,
   IdFormatRule,
-} from '../types/erp';
+} from '../types/erp.ts';
 
 export const DEFAULT_ID_FORMATS: Record<IdFormatKey, IdFormatRule> = {
   customer: {
