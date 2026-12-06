@@ -109,4 +109,20 @@ export const DIRTY_DOZEN_SCENARIOS: DirtyDozenScenario[] = [
     expectedOutcome: 'PERMISSION_DENIED',
     rationale: 'memberUids is size-bounded (1..50) and element-type validated.',
   },
+  {
+    id: 13,
+    name: 'Non-admin maintenance toggle attempt',
+    path: 'system_control/maintenance',
+    operation: 'update',
+    expectedOutcome: 'PERMISSION_DENIED',
+    rationale: 'Only verified admin accounts may create or update system_control/maintenance.',
+  },
+  {
+    id: 14,
+    name: 'Non-admin developer credential hash read',
+    path: 'system_control/dev_auth',
+    operation: 'get',
+    expectedOutcome: 'PERMISSION_DENIED',
+    rationale: 'system_control/dev_auth is strictly isolated to verified admin accounts.',
+  },
 ];

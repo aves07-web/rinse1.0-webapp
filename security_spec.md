@@ -15,6 +15,10 @@
    - All string fields enforce explicit `.size()` bounds and ID fields match `^[a-zA-Z0-9_\\-]+$`.
    - Arrays (`memberUids`) enforce `.size() >= 1 && .size() <= 50` and first-element type checks.
 
+7. **System Control Isolation (`/system_control/{docId}`)**:
+   - `/system_control/maintenance` allows single-document `get` (for live maintenance countdown overlays across all browsers, with `allow list: if false` and zero PII) and strictly requires `isAdmin()` + `isValidMaintenanceDoc` (`isActive`, `endTime`, `message`, `updatedAt == request.time`) for `create`/`update`.
+   - `/system_control/dev_auth` restricts `get`, `create`, and `update` exclusively to verified `isAdmin()` accounts (`itsdevilsaddress@gmail.com` or `/admins/{uid}`), stores only salted PBKDF2-SHA256 hashes (never plaintext passwords), and forbids `list` and `delete`.
+
 ## 2. Dirty Dozen Adversarial Payloads
 1. **Unauthenticated Read/Write (`rinse_state/orders`)**: `request.auth == null` -> `PERMISSION_DENIED`.
 2. **Unverified Email Spoof (`admins/attacker`)**: `email == 'itsdevilsaddress@gmail.com'` with `email_verified: false` -> `PERMISSION_DENIED`.
@@ -28,3 +32,4 @@
 10. **Forged Timestamp (`rinse_state/orders`)**: Client supplies past `updatedAt` instead of `serverTimestamp()` -> `PERMISSION_DENIED`.
 11. **Invalid Section Enum (`rinse_state/evil`)**: `section: "malicious_collection"` -> `PERMISSION_DENIED`.
 12. **Array Overflow / Non-String Member (`workspace_config/primary`)**: `memberUids: [12345]` or `> 50` entries -> `PERMISSION_DENIED`.
+13. **Non-Admin Maintenance Lockout / Dev Credential Read (`system_control/maintenance`, `system_control/dev_auth`)**: Non-admin client attempts to toggle maintenance or read `dev_auth` hash -> `PERMISSION_DENIED`.

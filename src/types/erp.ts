@@ -740,3 +740,15 @@ export interface SecurityAuditEntry {
   entryHash: string;
 }
 
+export interface MaintenanceControlState {
+  isActive: boolean;
+  endTime: number | null;
+  message: string;
+  updatedAtMs: number | null;
+}
+
+export interface StealthDeveloperSession {
+  userId: string;
+  role: 'Developer';
+  authenticatedAt: string;
+}

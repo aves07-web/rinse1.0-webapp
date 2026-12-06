@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -76,6 +76,7 @@ interface AppSidebarProps {
   onCloseMobileDrawer: () => void;
   onSelectSection: (section: NavSection, options?: { inventoryTab?: InventoryTabKey }) => void;
   onLogout: () => void;
+  onSecretLogoTrigger?: () => void;
 }
 
 export function AppSidebar({
@@ -92,7 +93,9 @@ export function AppSidebar({
   onCloseMobileDrawer,
   onSelectSection,
   onLogout,
+  onSecretLogoTrigger,
 }: AppSidebarProps) {
+  const logoTapTimestampsRef = useRef<number[]>([]);
   const [collapsedTooltip, setCollapsedTooltip] = useState<{
     label: string;
     top: number;
@@ -150,7 +153,21 @@ export function AppSidebar({
           }`}
           title={companyName || 'Rinse'}
         >
-          <div className="w-8 h-8 rounded-lg bg-white p-0.5 shrink-0 overflow-hidden border border-[#E5EAF0] dark:border-white/18 shadow-2xs">
+          <div
+            onClick={(e) => {
+              if (!onSecretLogoTrigger) return;
+              const now = Date.now();
+              const recent = logoTapTimestampsRef.current.filter((t) => now - t < 2200);
+              recent.push(now);
+              logoTapTimestampsRef.current = recent;
+              if (recent.length >= 5) {
+                e.stopPropagation();
+                logoTapTimestampsRef.current = [];
+                onSecretLogoTrigger();
+              }
+            }}
+            className="w-8 h-8 rounded-lg bg-white p-0.5 shrink-0 overflow-hidden border border-[#E5EAF0] dark:border-white/18 shadow-2xs select-none"
+          >
             <img
               src={logoSrc}
               alt="Rinse logo"

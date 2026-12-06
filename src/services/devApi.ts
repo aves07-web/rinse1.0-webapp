@@ -1,406 +1,431 @@
-import type {
-  DeveloperMaintenanceStatus,
-  DeveloperSessionInfo,
-  MaintenanceCategory,
-  PublicMaintenanceStatus,
-  SecurityAuditEntry,
-} from '../types/erp';
+import {
+  doc,
+  getDoc,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  db,
+  handleFirestoreError,
+  OperationType,
+} from '../firebase';
+import type { MaintenanceControlState, StealthDeveloperSession } from '../types/erp';
 
 export const DEFAULT_MAINTENANCE_MESSAGE =
-  'Rinse Web App is currently under maintenance. Please wait while we complete the maintenance. We apologize for the inconvenience.';
+  "Server is currently under scheduled maintenance. Please wait—we'll be back shortly. Sorry for the inconvenience.";
 
-export const MAINTENANCE_CATEGORIES: MaintenanceCategory[] = [
-  'Server Maintenance',
-  'Database Maintenance',
-  'Bug Fixing',
-  'Software Update',
-  'Security Update',
-  'Backup & Data Migration',
-  'Performance Optimization',
-  'Custom Maintenance',
-];
+export const SYSTEM_CONTROL_COLLECTION = 'system_control';
+export const MAINTENANCE_DOC_ID = 'maintenance';
+export const DEV_AUTH_DOC_ID = 'dev_auth';
+export const STEALTH_DEV_SESSION_KEY = 'rinse_stealth_dev_session_v1';
 
-function devHeaders(token: string | null, withJson = true): HeadersInit {
-  const headers: Record<string, string> = {
-    'X-Rinse-Dev-CSRF': '1',
+const PBKDF2_ITERATIONS = 100_000;
+
+export function getDefaultMaintenanceState(): MaintenanceControlState {
+  return {
+    isActive: false,
+    endTime: null,
+    message: DEFAULT_MAINTENANCE_MESSAGE,
+    updatedAtMs: null,
   };
-  if (withJson) {
-    headers['Content-Type'] = 'application/json';
-  }
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  return headers;
 }
 
-export type BackendReadiness = 'ready' | 'warming' | 'static';
+export function isMaintenanceEffectivelyActive(
+  state: MaintenanceControlState | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  if (!state || !state.isActive) return false;
+  if (state.endTime === null || state.endTime === undefined) return true;
+  return nowMs < state.endTime;
+}
 
-export async function probeBackendReadiness(): Promise<BackendReadiness> {
+function parseMaintenanceSnapshot(data: Record<string, unknown> | undefined): MaintenanceControlState {
+  if (!data) return getDefaultMaintenanceState();
+  const rawEnd = data.endTime;
+  const endTime =
+    typeof rawEnd === 'number' && Number.isFinite(rawEnd) && rawEnd >= 0
+      ? Math.trunc(rawEnd)
+      : null;
+  const rawMsg = typeof data.message === 'string' && data.message.trim() ? data.message : DEFAULT_MAINTENANCE_MESSAGE;
+  const updatedAtObj = data.updatedAt as { toMillis?: () => number } | undefined;
+  const updatedAtMs =
+    updatedAtObj && typeof updatedAtObj.toMillis === 'function' ? updatedAtObj.toMillis() : null;
+
+  return {
+    isActive: Boolean(data.isActive),
+    endTime,
+    message: rawMsg,
+    updatedAtMs,
+  };
+}
+
+export function loadStealthDevSession(): StealthDeveloperSession | null {
   try {
-    const res = await fetch('/api/health', {
-      credentials: 'include',
-      cache: 'no-store',
-    });
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('application/json')) {
-      try {
-        const data = (await res.json()) as { ok?: boolean };
-        if (res.ok && data && data.ok === true) {
-          return 'ready';
-        }
-      } catch {
-        // fall through to status inspection
-      }
-    }
-    if (res.status === 502 || res.status === 503 || res.status === 504) {
-      return 'warming';
-    }
-    const text = await res.text().catch(() => '');
-    const lower = text.toLowerCase();
+    if (typeof window === 'undefined') return null;
+    const raw = window.sessionStorage.getItem(STEALTH_DEV_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StealthDeveloperSession>;
     if (
-      lower.includes('warmup') ||
-      lower.includes('waking') ||
-      lower.includes('starting') ||
-      lower.includes('please wait')
+      parsed &&
+      parsed.role === 'Developer' &&
+      typeof parsed.userId === 'string' &&
+      parsed.userId.trim() &&
+      typeof parsed.authenticatedAt === 'string'
     ) {
-      return 'warming';
+      return {
+        userId: parsed.userId,
+        role: 'Developer',
+        authenticatedAt: parsed.authenticatedAt,
+      };
     }
-    if (res.status === 404 || lower.includes('id="root"') || lower.includes("id='root'")) {
-      return 'static';
-    }
-    return res.status >= 500 ? 'warming' : 'static';
-  } catch {
-    return 'warming';
-  }
-}
-
-class BackendUnavailableError extends Error {
-  readonly readiness: BackendReadiness;
-  readonly httpStatus: number;
-
-  constructor(message: string, readiness: BackendReadiness, httpStatus: number) {
-    super(message);
-    this.name = 'BackendUnavailableError';
-    this.readiness = readiness;
-    this.httpStatus = httpStatus;
-  }
-}
-
-async function fetchDevWithRetry(
-  input: RequestInfo | URL,
-  init?: RequestInit
-): Promise<Response> {
-  let lastRes: Response | null = null;
-  let lastStatus = 0;
-
-  try {
-    const firstRes = await fetch(input, init);
-    lastRes = firstRes;
-    lastStatus = firstRes.status;
-    const ct = (firstRes.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('application/json')) {
-      return firstRes;
-    }
-    const isProxyOrFallbackResponse =
-      firstRes.status === 405 ||
-      firstRes.status === 502 ||
-      firstRes.status === 503 ||
-      firstRes.status === 504 ||
-      firstRes.status === 404 ||
-      firstRes.status === 200;
-
-    if (!isProxyOrFallbackResponse) {
-      return firstRes;
-    }
-  } catch {
-    // Network error while server is restarting/warming — probe readiness below
-  }
-
-  const retryDelays = [600, 1000, 1500, 2000, 2500, 3000];
-  for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
-    const readiness = await probeBackendReadiness();
-    if (readiness === 'static') {
-      throw new BackendUnavailableError(
-        `Developer authentication requires the Rinse Node backend server (HTTP ${lastStatus || 405} from static host). Please use the active full-stack app URL or restart the server.`,
-        'static',
-        lastStatus || 405
-      );
-    }
-    if (readiness === 'ready') {
-      return fetch(input, init);
-    }
-    if (attempt < retryDelays.length) {
-      await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
-    }
-  }
-
-  if (lastRes) return lastRes;
-  throw new BackendUnavailableError(
-    'Rinse backend server is still starting up. Please wait a few seconds and try again.',
-    'warming',
-    lastStatus || 503
-  );
-}
-
-async function parseJsonOrThrow<T>(res: Response): Promise<T> {
-  const ct = (res.headers.get('content-type') || '').toLowerCase();
-  if (!ct.includes('application/json')) {
-    if (res.status === 405 || res.status === 502 || res.status === 503 || res.status === 504) {
-      throw new Error(
-        `Developer authentication could not reach the Rinse Node backend server (HTTP ${res.status}). If the app was just started or refreshed, wait a few seconds and retry.`
-      );
-    }
-    throw new Error(`Unexpected server response (${res.status}).`);
-  }
-  const data = (await res.json()) as T & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
-  }
-  return data;
-}
-
-export async function fetchPublicMaintenanceStatus(): Promise<PublicMaintenanceStatus | null> {
-  try {
-    const res = await fetch('/api/maintenance/status', {
-      credentials: 'include',
-    });
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (!res.ok || !ct.includes('application/json')) return null;
-    return (await res.json()) as PublicMaintenanceStatus;
+    return null;
   } catch {
     return null;
   }
 }
 
-export async function fetchDevAuthStatus(): Promise<{
-  configured: boolean;
-  setupRequired: boolean;
-  maintenance: PublicMaintenanceStatus;
-}> {
-  const res = await fetchDevWithRetry('/api/dev/auth/status', { credentials: 'include' });
-  return parseJsonOrThrow(res);
-}
-
-export async function submitDevOneTimeSetup(params: {
-  password: string;
-  ownerUserId?: string;
-  ownerPassword?: string;
-  setupToken?: string;
-}): Promise<{ ok: boolean }> {
-  const res = await fetchDevWithRetry('/api/dev/auth/setup', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(null),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
-}
-
-export async function loginDeveloper(params: {
-  userId: string;
-  password: string;
-}): Promise<
-  | { mfaRequired: true; challengeToken: string }
-  | { mfaRequired?: false; sessionToken: string; session: DeveloperSessionInfo }
-> {
-  const res = await fetchDevWithRetry('/api/dev/auth/login', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(null),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
-}
-
-export async function verifyDeveloperMfa(params: {
-  challengeToken: string;
-  code: string;
-}): Promise<{ sessionToken: string; session: DeveloperSessionInfo }> {
-  const res = await fetchDevWithRetry('/api/dev/auth/verify-mfa', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(null),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
-}
-
-export async function fetchDeveloperSession(
-  token: string | null
-): Promise<{ authenticated: true; session: DeveloperSessionInfo } | { authenticated: false }> {
+export function saveStealthDevSession(session: StealthDeveloperSession): void {
   try {
-    const res = await fetchDevWithRetry('/api/dev/auth/session', {
-      credentials: 'include',
-      headers: devHeaders(token, false),
-    });
-    if (!res.ok) return { authenticated: false };
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('application/json')) return { authenticated: false };
-    const data = (await res.json()) as { authenticated?: boolean; session?: DeveloperSessionInfo };
-    if (data.authenticated && data.session) {
-      return { authenticated: true, session: data.session };
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(STEALTH_DEV_SESSION_KEY, JSON.stringify(session));
     }
-    return { authenticated: false };
   } catch {
-    return { authenticated: false };
+    // ignore storage restriction
   }
 }
 
-export async function logoutDeveloper(token: string | null): Promise<void> {
+export function clearStealthDevSession(): void {
   try {
-    await fetch('/api/dev/auth/logout', {
-      method: 'POST',
-      credentials: 'include',
-      headers: devHeaders(token, false),
-    });
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(STEALTH_DEV_SESSION_KEY);
+    }
   } catch {
-    // ignore network failure on logout
+    // ignore
   }
 }
 
-export async function fetchDeveloperMaintenance(
-  token: string | null
-): Promise<DeveloperMaintenanceStatus> {
-  const res = await fetchDevWithRetry('/api/dev/maintenance', {
-    credentials: 'include',
-    headers: devHeaders(token, false),
-  });
-  return parseJsonOrThrow(res);
+/**
+ * Real-time Firestore listener on system_control/maintenance.
+ * Works on static hosting (GitHub Pages) with zero backend API calls.
+ */
+export function subscribeMaintenanceControl(
+  onChange: (state: MaintenanceControlState) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${MAINTENANCE_DOC_ID}`;
+  const ref = doc(db, SYSTEM_CONTROL_COLLECTION, MAINTENANCE_DOC_ID);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange(getDefaultMaintenanceState());
+        return;
+      }
+      onChange(parseMaintenanceSnapshot(snap.data() as Record<string, unknown>));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    }
+  );
 }
 
-export async function startMaintenanceImmediate(
-  token: string | null,
-  params: {
-    category: MaintenanceCategory;
-    customCategoryLabel?: string;
-    publicMessage?: string;
-    internalNotes?: string;
-    durationMinutes?: number | null;
+export async function fetchMaintenanceControlOnce(): Promise<MaintenanceControlState> {
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${MAINTENANCE_DOC_ID}`;
+  try {
+    const snap = await getDoc(doc(db, SYSTEM_CONTROL_COLLECTION, MAINTENANCE_DOC_ID));
+    if (!snap.exists()) {
+      return getDefaultMaintenanceState();
+    }
+    return parseMaintenanceSnapshot(snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
   }
-): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetchDevWithRetry('/api/dev/maintenance/start', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
 }
 
-export async function scheduleMaintenanceWindow(
-  token: string | null,
-  params: {
-    scheduledStartAt: string;
-    category: MaintenanceCategory;
-    customCategoryLabel?: string;
-    publicMessage?: string;
-    internalNotes?: string;
-    durationMinutes?: number | null;
+export async function saveMaintenanceControl(params: {
+  isActive: boolean;
+  endTime: number | null;
+  message: string;
+}): Promise<MaintenanceControlState> {
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${MAINTENANCE_DOC_ID}`;
+  const cleanMessage =
+    params.message.trim().slice(0, 1000) || DEFAULT_MAINTENANCE_MESSAGE;
+  const cleanEndTime =
+    params.endTime !== null && Number.isFinite(params.endTime) && params.endTime >= 0
+      ? Math.trunc(params.endTime)
+      : null;
+
+  try {
+    await setDoc(doc(db, SYSTEM_CONTROL_COLLECTION, MAINTENANCE_DOC_ID), {
+      isActive: Boolean(params.isActive),
+      endTime: cleanEndTime,
+      message: cleanMessage,
+      updatedAt: serverTimestamp(),
+    });
+    return {
+      isActive: Boolean(params.isActive),
+      endTime: cleanEndTime,
+      message: cleanMessage,
+      updatedAtMs: Date.now(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
-): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetchDevWithRetry('/api/dev/maintenance/schedule', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
 }
 
-export async function updateMaintenanceSettings(
-  token: string | null,
-  params: {
-    category?: MaintenanceCategory;
-    customCategoryLabel?: string;
-    publicMessage?: string;
-    internalNotes?: string;
-    durationMinutes?: number | null;
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.trim();
+  const out = new Uint8Array(Math.floor(clean.length / 2));
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16) || 0;
   }
-): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetchDevWithRetry('/api/dev/maintenance', {
-    method: 'PATCH',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
+  return out;
 }
 
-export async function stopMaintenanceMode(
-  token: string | null
-): Promise<{ ok: true; status: DeveloperMaintenanceStatus }> {
-  const res = await fetchDevWithRetry('/api/dev/maintenance/stop', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify({}),
-  });
-  return parseJsonOrThrow(res);
+function constantTimeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
-export async function fetchSecurityAuditLogs(
-  token: string | null,
-  limit = 200
-): Promise<{
-  valid: boolean;
-  brokenAtSeq: number | null;
-  totalEntries: number;
-  entries: SecurityAuditEntry[];
-}> {
-  const res = await fetchDevWithRetry(`/api/dev/audit-logs?limit=${encodeURIComponent(String(limit))}`, {
-    credentials: 'include',
-    headers: devHeaders(token, false),
-  });
-  return parseJsonOrThrow(res);
+async function derivePasscodeHash(passcode: string, saltHex: string): Promise<string> {
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj?.subtle) {
+    throw new Error('Web Crypto API is required for developer authentication.');
+  }
+  const encoder = new TextEncoder();
+  const keyMaterial = await cryptoObj.subtle.importKey(
+    'raw',
+    encoder.encode(passcode),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const saltBytes = hexToBytes(saltHex);
+  const bits = await cryptoObj.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: saltBytes.buffer as ArrayBuffer,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return bytesToHex(new Uint8Array(bits));
 }
 
-export async function changeDeveloperPassword(
-  token: string | null,
-  params: { currentPassword: string; newPassword: string }
-): Promise<{ ok: true }> {
-  const res = await fetchDevWithRetry('/api/dev/security/change-password', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify(params),
-  });
-  return parseJsonOrThrow(res);
+function generateSaltHex(byteLength = 16): string {
+  const cryptoObj = globalThis.crypto;
+  if (!cryptoObj?.getRandomValues) {
+    throw new Error('Secure random generator is unavailable in this browser.');
+  }
+  const bytes = new Uint8Array(byteLength);
+  cryptoObj.getRandomValues(bytes);
+  return bytesToHex(bytes);
 }
 
-export async function enrollDeveloperMfa(
-  token: string | null
-): Promise<{ ok: true; secret: string; otpauthUrl: string }> {
-  const res = await fetchDevWithRetry('/api/dev/security/mfa/enroll', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify({}),
-  });
-  return parseJsonOrThrow(res);
+export interface DevAuthStatusResult {
+  adminSignedIn: boolean;
+  adminEmail: string | null;
+  configured: boolean;
+  notAdminEmail?: string;
 }
 
-export async function confirmDeveloperMfa(
-  token: string | null,
-  code: string
-): Promise<{ ok: true; recoveryCodes: string[] }> {
-  const res = await fetchDevWithRetry('/api/dev/security/mfa/confirm', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify({ code }),
-  });
-  return parseJsonOrThrow(res);
+export async function checkDeveloperAuthStatus(): Promise<DevAuthStatusResult> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    return {
+      adminSignedIn: false,
+      adminEmail: null,
+      configured: false,
+    };
+  }
+
+  const email = user.email || null;
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${DEV_AUTH_DOC_ID}`;
+
+  try {
+    const snap = await getDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID));
+    return {
+      adminSignedIn: true,
+      adminEmail: email,
+      configured: snap.exists(),
+    };
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code === 'permission-denied') {
+      return {
+        adminSignedIn: false,
+        adminEmail: email,
+        configured: false,
+        notAdminEmail: email || 'Unknown account',
+      };
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 }
 
-export async function disableDeveloperMfa(
-  token: string | null,
-  password: string
-): Promise<{ ok: true }> {
-  const res = await fetchDevWithRetry('/api/dev/security/mfa/disable', {
-    method: 'POST',
-    credentials: 'include',
-    headers: devHeaders(token),
-    body: JSON.stringify({ password }),
-  });
-  return parseJsonOrThrow(res);
+export async function setupDeveloperCredential(params: {
+  developerId: string;
+  passcode: string;
+}): Promise<StealthDeveloperSession> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error(
+      `Sign in with the verified Admin Google account (${BOOTSTRAPPED_ADMIN_EMAIL}) first.`
+    );
+  }
+  const cleanId = params.developerId.trim();
+  if (cleanId.length < 2 || cleanId.length > 64) {
+    throw new Error('Developer ID must be between 2 and 64 characters.');
+  }
+  if (params.passcode.length < 6 || params.passcode.length > 128) {
+    throw new Error('Passcode must be at least 6 characters.');
+  }
+
+  const salt = generateSaltHex(16);
+  const passcodeHash = await derivePasscodeHash(params.passcode, salt);
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${DEV_AUTH_DOC_ID}`;
+
+  try {
+    await setDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID), {
+      developerId: cleanId,
+      salt,
+      passcodeHash,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+
+  const session: StealthDeveloperSession = {
+    userId: cleanId,
+    role: 'Developer',
+    authenticatedAt: new Date().toISOString(),
+  };
+  saveStealthDevSession(session);
+  return session;
+}
+
+export async function verifyDeveloperCredential(params: {
+  developerId: string;
+  passcode: string;
+}): Promise<StealthDeveloperSession> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Verified Admin Google session is required.');
+  }
+
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${DEV_AUTH_DOC_ID}`;
+  let data: Record<string, unknown> | undefined;
+  try {
+    const snap = await getDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID));
+    if (!snap.exists()) {
+      throw new Error('Developer credentials have not been configured yet.');
+    }
+    data = snap.data() as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('not been configured')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+
+  const storedId = String(data?.developerId || '').trim();
+  const salt = String(data?.salt || '');
+  const expectedHash = String(data?.passcodeHash || '');
+  const enteredId = params.developerId.trim();
+
+  if (!storedId || !salt || !expectedHash) {
+    throw new Error('Developer credential record is incomplete. Please reconfigure.');
+  }
+
+  const candidateHash = await derivePasscodeHash(params.passcode, salt);
+  const idMatches = storedId.toLowerCase() === enteredId.toLowerCase();
+  const hashMatches = constantTimeEqualHex(candidateHash, expectedHash);
+
+  if (!idMatches || !hashMatches) {
+    throw new Error('Invalid Developer ID or passcode.');
+  }
+
+  const session: StealthDeveloperSession = {
+    userId: storedId,
+    role: 'Developer',
+    authenticatedAt: new Date().toISOString(),
+  };
+  saveStealthDevSession(session);
+  return session;
+}
+
+export async function rotateDeveloperCredential(params: {
+  currentPasscode: string;
+  newPasscode: string;
+  newDeveloperId?: string;
+}): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Verified Admin Google session is required.');
+  }
+  if (params.newPasscode.length < 6 || params.newPasscode.length > 128) {
+    throw new Error('New passcode must be at least 6 characters.');
+  }
+
+  const path = `${SYSTEM_CONTROL_COLLECTION}/${DEV_AUTH_DOC_ID}`;
+  let data: Record<string, unknown> | undefined;
+  try {
+    const snap = await getDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID));
+    if (!snap.exists()) {
+      throw new Error('Developer credential record not found.');
+    }
+    data = snap.data() as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('not found')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+
+  const storedId = String(data?.developerId || '').trim();
+  const oldSalt = String(data?.salt || '');
+  const oldHash = String(data?.passcodeHash || '');
+  const verifyHash = await derivePasscodeHash(params.currentPasscode, oldSalt);
+  if (!constantTimeEqualHex(verifyHash, oldHash)) {
+    throw new Error('Current passcode is incorrect.');
+  }
+
+  const nextId = (params.newDeveloperId || storedId).trim();
+  if (nextId.length < 2 || nextId.length > 64) {
+    throw new Error('Developer ID must be between 2 and 64 characters.');
+  }
+  const nextSalt = generateSaltHex(16);
+  const nextHash = await derivePasscodeHash(params.newPasscode, nextSalt);
+
+  try {
+    await setDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID), {
+      developerId: nextId,
+      salt: nextSalt,
+      passcodeHash: nextHash,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
 }

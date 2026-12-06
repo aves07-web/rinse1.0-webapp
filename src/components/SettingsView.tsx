@@ -7,8 +7,6 @@ import {
   Copy,
   Download,
   Eye,
-  FolderGit2,
-  GitBranch,
   HardDriveUpload,
   Hash,
   Image as ImageIcon,
@@ -18,7 +16,6 @@ import {
   Printer,
   RefreshCw,
   Shield,
-  Terminal,
   Trash2,
   Undo2,
   Upload,
@@ -39,10 +36,7 @@ import {
   AppearanceTheme,
   AppSettings,
   DeliveryOption,
-  DeveloperMaintenanceStatus,
-  DeveloperSessionInfo,
   ErpState,
-  GitHubSyncStatus,
   IdDateToken,
   IdFormatKey,
   IdFormatRule,
@@ -50,7 +44,6 @@ import {
   Invoice,
   LogoSizePreset,
   NavSection,
-  OnlinePresenceUser,
   RoleActionPermissions,
   UserAccount,
   UserRole,
@@ -60,7 +53,6 @@ import { DEFAULT_ID_FORMATS, formatSmartId } from '../utils/smartId';
 import { getLogoMaxHeightPx, THEME_OPTIONS } from '../utils/theme';
 import { A4InvoiceDocument } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
-import { DeveloperConsoleView } from './DeveloperConsoleView';
 
 interface SettingsViewProps {
   state: ErpState;
@@ -79,10 +71,6 @@ interface SettingsViewProps {
     action: keyof RoleActionPermissions
   ) => void;
   onRequestDelete: (req: DeleteConfirmationRequest) => void;
-  onlineUsers?: OnlinePresenceUser[];
-  githubStatus?: GitHubSyncStatus | null;
-  onRefreshGitHubStatus?: () => Promise<void>;
-  onApplyPulledState?: (pulled: ErpState) => void;
   firebaseUser?: User | null;
   workspaceContext?: WorkspaceContext | null;
   firestoreStatus?: 'disconnected' | 'connecting' | 'synced' | 'unauthorized' | 'error';
@@ -93,12 +81,6 @@ interface SettingsViewProps {
   onGoogleSignIn?: () => Promise<void>;
   onGoogleSignOut?: () => Promise<void>;
   onForceFirestoreSync?: () => Promise<void>;
-  devSession?: DeveloperSessionInfo | null;
-  devToken?: string | null;
-  initialTab?: 'business' | 'developer';
-  onDevMaintenanceChanged?: (status: DeveloperMaintenanceStatus) => void;
-  onDevSessionUpdated?: (session: DeveloperSessionInfo) => void;
-  onLogoutDeveloper?: () => Promise<void>;
 }
 
 const SECTION_OPTIONS: Array<{ id: Exclude<NavSection, 'blackbox'>; label: string }> = [
@@ -205,10 +187,6 @@ export function SettingsView({
   onToggleRoleSection,
   onToggleRoleAction,
   onRequestDelete,
-  onlineUsers = [],
-  githubStatus,
-  onRefreshGitHubStatus,
-  onApplyPulledState,
   firebaseUser = null,
   workspaceContext = null,
   firestoreStatus = 'disconnected',
@@ -219,25 +197,8 @@ export function SettingsView({
   onGoogleSignIn,
   onGoogleSignOut,
   onForceFirestoreSync,
-  devSession = null,
-  devToken = null,
-  initialTab = 'business',
-  onDevMaintenanceChanged,
-  onDevSessionUpdated,
-  onLogoutDeveloper,
 }: SettingsViewProps) {
   const isOwner = currentUserRole === 'Owner';
-  const [settingsTab, setSettingsTab] = useState<'business' | 'developer'>(() =>
-    devSession && initialTab === 'developer' ? 'developer' : 'business'
-  );
-
-  useEffect(() => {
-    if (!devSession) {
-      setSettingsTab('business');
-    } else if (initialTab === 'developer') {
-      setSettingsTab('developer');
-    }
-  }, [devSession, initialTab]);
 
   const [companyName, setCompanyName] = useState(state.settings.companyName);
   const [companyAddress, setCompanyAddress] = useState(state.settings.companyAddress);
@@ -245,47 +206,7 @@ export function SettingsView({
   const [currencyCode, setCurrencyCode] = useState(state.settings.currencyCode);
   const [currencySymbol, setCurrencySymbol] = useState(state.settings.currencySymbol);
   const [invoiceTerms, setInvoiceTerms] = useState(state.settings.invoiceTerms);
-  const [serverBackups, setServerBackups] = useState<
-    Array<{ name: string; sizeBytes: number; createdAt: string }>
-  >([]);
   const [statusMessage, setStatusMessage] = useState('');
-
-  // GitHub Cloud Sync UI State
-  const [ghRepos, setGhRepos] = useState<
-    Array<{ fullName: string; name: string; private: boolean; defaultBranch: string; url: string }>
-  >([]);
-  const [ghRepoInput, setGhRepoInput] = useState(githubStatus?.repoFullName || '');
-  const [ghBranchInput, setGhBranchInput] = useState(githubStatus?.branch || 'main');
-  const [ghPathInput, setGhPathInput] = useState(githubStatus?.filePath || 'data/laundry-erp.json');
-  const [ghNewRepoName, setGhNewRepoName] = useState('rinse-cloud-data');
-  const [ghBusy, setGhBusy] = useState(false);
-  const [ghError, setGhError] = useState('');
-
-  useEffect(() => {
-    if (githubStatus) {
-      if (githubStatus.repoFullName) setGhRepoInput(githubStatus.repoFullName);
-      if (githubStatus.branch) setGhBranchInput(githubStatus.branch);
-      if (githubStatus.filePath) setGhPathInput(githubStatus.filePath);
-    }
-  }, [githubStatus]);
-
-  const loadGitHubRepos = async () => {
-    try {
-      const res = await fetch('/api/github/repos');
-      if (res.ok) {
-        const data = await res.json();
-        setGhRepos(data.repos || []);
-      }
-    } catch {
-      // ignore offline
-    }
-  };
-
-  useEffect(() => {
-    if (githubStatus?.connected) {
-      loadGitHubRepos();
-    }
-  }, [githubStatus?.connected]);
 
   const [teamInvites, setTeamInvites] = useState<WorkspaceInviteRecord[]>([]);
   const [inviteEmailInput, setInviteEmailInput] = useState('');
@@ -308,140 +229,6 @@ export function SettingsView({
   useEffect(() => {
     void loadTeamInvites();
   }, [firebaseUser?.uid, workspaceContext?.isAdmin]);
-
-  useEffect(() => {
-    const handleOAuthMessage = (event: MessageEvent) => {
-      const origin = event.origin;
-      if (!origin.endsWith('.run.app') && !origin.includes('localhost') && origin !== window.location.origin) {
-        return;
-      }
-      if (event.data?.type === 'OAUTH_AUTH_SUCCESS' && event.data?.provider === 'github') {
-        onRefreshGitHubStatus?.();
-        loadGitHubRepos();
-        setStatusMessage(`Connected to GitHub as @${event.data?.user?.login || 'user'}.`);
-      }
-    };
-    window.addEventListener('message', handleOAuthMessage);
-    return () => window.removeEventListener('message', handleOAuthMessage);
-  }, [onRefreshGitHubStatus]);
-
-  const handleConnectGitHub = async () => {
-    setGhError('');
-    setGhBusy(true);
-    try {
-      const res = await fetch('/api/github/auth/url');
-      const data = await res.json();
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || 'Could not start GitHub sign-in.');
-      }
-      const popup = window.open(data.url, 'github_oauth_popup', 'width=620,height=720');
-      if (!popup) {
-        setGhError('Popup blocked by browser. Please allow popups for this site and click again.');
-      }
-    } catch (err) {
-      setGhError(err instanceof Error ? err.message : 'GitHub connection error.');
-    } finally {
-      setGhBusy(false);
-    }
-  };
-
-  const handleCreatePrivateGitHubRepo = async () => {
-    setGhError('');
-    setGhBusy(true);
-    try {
-      const res = await fetch('/api/github/repos/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: ghNewRepoName || 'rinse-cloud-data' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create repository');
-      await loadGitHubRepos();
-      await onRefreshGitHubStatus?.();
-      setStatusMessage(`Created private GitHub repository ${data.repo?.fullName} and enabled auto-sync.`);
-    } catch (err) {
-      setGhError(err instanceof Error ? err.message : 'Could not create GitHub repo.');
-    } finally {
-      setGhBusy(false);
-    }
-  };
-
-  const handleSaveGitHubConfig = async (autoSyncOverride?: boolean) => {
-    setGhError('');
-    setGhBusy(true);
-    try {
-      const res = await fetch('/api/github/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          repoFullName: ghRepoInput,
-          branch: ghBranchInput,
-          filePath: ghPathInput,
-          autoSync: autoSyncOverride ?? githubStatus?.autoSync ?? true,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save GitHub config');
-      await onRefreshGitHubStatus?.();
-      setStatusMessage('GitHub repository sync settings saved.');
-    } catch (err) {
-      setGhError(err instanceof Error ? err.message : 'Failed to update settings.');
-    } finally {
-      setGhBusy(false);
-    }
-  };
-
-  const handlePushToGitHub = async () => {
-    setGhError('');
-    setGhBusy(true);
-    try {
-      const res = await fetch('/api/github/push', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updatedBy: currentUserRole }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to push to GitHub');
-      await onRefreshGitHubStatus?.();
-      setStatusMessage('Shared ERP data pushed to GitHub repository.');
-    } catch (err) {
-      setGhError(err instanceof Error ? err.message : 'GitHub push failed.');
-    } finally {
-      setGhBusy(false);
-    }
-  };
-
-  const handlePullFromGitHub = async () => {
-    setGhError('');
-    setGhBusy(true);
-    try {
-      const res = await fetch('/api/github/pull', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to pull from GitHub');
-      if (data.state && onApplyPulledState) {
-        onApplyPulledState(data.state);
-      }
-      await onRefreshGitHubStatus?.();
-      setStatusMessage('Pulled latest shared data from GitHub and synced to all connected users.');
-    } catch (err) {
-      setGhError(err instanceof Error ? err.message : 'GitHub pull failed.');
-    } finally {
-      setGhBusy(false);
-    }
-  };
-
-  const handleDisconnectGitHub = async () => {
-    setGhError('');
-    setGhBusy(true);
-    try {
-      await fetch('/api/github/disconnect', { method: 'POST' });
-      setGhRepos([]);
-      await onRefreshGitHubStatus?.();
-      setStatusMessage('Disconnected GitHub account sync.');
-    } finally {
-      setGhBusy(false);
-    }
-  };
 
   // Company Branding Upload State
   const logoInputRef = useRef<HTMLInputElement | null>(null);
@@ -470,22 +257,6 @@ export function SettingsView({
       setLogoDiag(null);
     }
   }, [state.settings.companyLogoDataUrl, state.settings.companyLogoMimeType]);
-
-  const loadServerBackups = async () => {
-    try {
-      const res = await fetch('/api/backups');
-      if (res.ok) {
-        const data = await res.json();
-        setServerBackups(data.backups || []);
-      }
-    } catch {
-      // ignore offline
-    }
-  };
-
-  useEffect(() => {
-    loadServerBackups();
-  }, [state.settings.lastBackupAt]);
 
   const handleLogoFile = async (file: File) => {
     setLogoError('');
@@ -652,47 +423,9 @@ export function SettingsView({
             Company logo &amp; branding, UI appearance themes, Smart ID formats, staff accounts, and backups
           </p>
         </div>
-
-        {devSession && onLogoutDeveloper && (
-          <div className="inline-flex items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
-            <button
-              type="button"
-              onClick={() => setSettingsTab('business')}
-              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
-                settingsTab === 'business'
-                  ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              Business Settings
-            </button>
-            <button
-              type="button"
-              onClick={() => setSettingsTab('developer')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold rounded-lg transition-colors ${
-                settingsTab === 'developer'
-                  ? 'bg-slate-900 dark:bg-sky-500/20 text-white dark:text-sky-300 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              Developer Console
-            </button>
-          </div>
-        )}
       </div>
 
-      {devSession && onLogoutDeveloper && settingsTab === 'developer' ? (
-        <DeveloperConsoleView
-          devToken={devToken}
-          devSession={devSession}
-          onMaintenanceChanged={onDevMaintenanceChanged}
-          onSessionUpdated={onDevSessionUpdated}
-          onLogoutDeveloper={onLogoutDeveloper}
-        />
-      ) : (
-        <>
-          {statusMessage && (
+      {statusMessage && (
             <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30 text-xs font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               {statusMessage}
@@ -1480,10 +1213,10 @@ export function SettingsView({
                 <div>
                   <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
                     <Cloud className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8]" />
-                    Multi-User Web Sync &amp; GitHub Data Store
+                    Firebase Cloud Sync &amp; Team Access
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Real-time WebSocket sync shares one live database across all online staff devices, backed up automatically to GitHub.
+                    Real-time Firebase Firestore sync shares one live database across all authorized staff devices with offline outbox protection.
                   </p>
                 </div>
                 <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-[#111621] px-2 py-1 rounded-lg border border-slate-200 dark:border-white/15 shrink-0">
@@ -1691,12 +1424,12 @@ export function SettingsView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
-                    Team Multi-User URL ({onlineUsers.length} online)
+                    Team Multi-User URL
                   </span>
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(window.location.origin);
+                      navigator.clipboard?.writeText(window.location.href.split('#')[0]);
                       setStatusMessage('Copied shared multi-user web app link.');
                     }}
                     className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-secondary"
@@ -1706,230 +1439,9 @@ export function SettingsView({
                   </button>
                 </div>
                 <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 truncate">
-                  {typeof window !== 'undefined' ? window.location.origin : ''}
+                  {typeof window !== 'undefined' ? window.location.href.split('#')[0] : ''}
                 </p>
-                {onlineUsers.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {onlineUsers.map((u) => (
-                      <span
-                        key={u.clientId}
-                        className="text-[11px] px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-sky-500/15 text-[#0071E3] dark:text-[#38BDF8] border border-blue-200/70 dark:border-sky-400/30"
-                      >
-                        {u.displayName} ({u.role})
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
-
-              {/* GitHub Cloud Repository Connection */}
-              {ghError && (
-                <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-400/30 text-xs text-red-700 dark:text-red-300">
-                  {ghError}
-                </div>
-              )}
-
-              {githubStatus?.connected ? (
-                <div className="space-y-3 pt-1">
-                  <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-400/30">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200 inline-flex items-center gap-1.5">
-                        <FolderGit2 className="w-3.5 h-3.5" />
-                        GitHub Connected
-                        {githubStatus.githubUser?.login ? ` (@${githubStatus.githubUser.login})` : ' (Server Env)'}
-                      </p>
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
-                        {githubStatus.lastSyncedAt
-                          ? `Last ${githubStatus.lastSyncDirection || 'sync'}: ${new Date(githubStatus.lastSyncedAt).toLocaleString()}`
-                          : 'Ready — select or create a private repository below.'}
-                      </p>
-                    </div>
-                    {!githubStatus.envTokenConfigured && (
-                      <button
-                        type="button"
-                        onClick={handleDisconnectGitHub}
-                        disabled={ghBusy}
-                        className="text-[11px] font-medium text-red-600 dark:text-red-400 hover:underline shrink-0"
-                      >
-                        Disconnect
-                      </button>
-                    )}
-                  </div>
-
-                  {githubStatus.repoPrivate === false && githubStatus.repoFullName && (
-                    <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-[11px] text-amber-800 dark:text-amber-300">
-                      <strong>Privacy Notice:</strong> <span className="font-mono">{githubStatus.repoFullName}</span> is currently <strong>Public</strong>. Switch it to <strong>Private</strong> in your GitHub repository Settings so business accounts and customer data stay private.
-                    </div>
-                  )}
-
-                  {ghRepos.length > 0 ? (
-                    <div className="space-y-1.5">
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        Select Shared Data Repository
-                      </label>
-                      <select
-                        value={ghRepoInput}
-                        onChange={(e) => {
-                          const selected = ghRepos.find((r) => r.fullName === e.target.value);
-                          setGhRepoInput(e.target.value);
-                          if (selected) setGhBranchInput(selected.defaultBranch || 'main');
-                        }}
-                        className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">-- Choose Repository --</option>
-                        {ghRepoInput && !ghRepos.some((r) => r.fullName === ghRepoInput) && (
-                          <option value={ghRepoInput} disabled>
-                            {ghRepoInput} (Not accessible / 404)
-                          </option>
-                        )}
-                        {ghRepos.map((r) => (
-                          <option key={r.fullName} value={r.fullName}>
-                            {r.fullName} {r.private ? '(Private)' : '(Public)'}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                        GitHub Repository (owner/repo)
-                      </label>
-                      <input
-                        type="text"
-                        value={ghRepoInput}
-                        onChange={(e) => setGhRepoInput(e.target.value)}
-                        placeholder="username/rinse-cloud-data"
-                        className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
-                      />
-                    </div>
-                  )}
-
-                  {(!ghRepoInput || Boolean(githubStatus.lastError)) && (
-                    <div className="p-3 rounded-xl bg-white/60 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
-                      <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                        Create a new Private GitHub Data Repository:
-                      </p>
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={ghNewRepoName}
-                          onChange={(e) => setGhNewRepoName(e.target.value)}
-                          placeholder="rinse-cloud-data"
-                          className="flex-1 min-h-[36px] px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleCreatePrivateGitHubRepo}
-                          disabled={ghBusy}
-                          className="min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary shrink-0"
-                        >
-                          Create Private Repo
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 inline-flex items-center gap-1">
-                        <GitBranch className="w-3 h-3" />
-                        Branch
-                      </label>
-                      <input
-                        type="text"
-                        value={ghBranchInput}
-                        onChange={(e) => setGhBranchInput(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                        JSON Path
-                      </label>
-                      <input
-                        type="text"
-                        value={ghPathInput}
-                        onChange={(e) => setGhPathInput(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={githubStatus.autoSync}
-                        onChange={(e) => handleSaveGitHubConfig(e.target.checked)}
-                      />
-                      Auto-commit changes to GitHub
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => handleSaveGitHubConfig()}
-                      disabled={ghBusy}
-                      className="min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
-                    >
-                      Save Repo
-                    </button>
-                  </div>
-
-                  {githubStatus.lastError && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 rounded-lg px-2.5 py-1.5">
-                      {githubStatus.lastError}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handlePushToGitHub}
-                      disabled={ghBusy || !ghRepoInput}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary disabled:opacity-50"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      Push to GitHub
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handlePullFromGitHub}
-                      disabled={ghBusy || !ghRepoInput}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary disabled:opacity-50"
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 ${ghBusy ? 'animate-spin' : ''}`} />
-                      Pull Latest
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {githubStatus?.oauthConfigured ? (
-                    <button
-                      type="button"
-                      onClick={handleConnectGitHub}
-                      disabled={ghBusy}
-                      className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl btn-primary"
-                    >
-                      <FolderGit2 className="w-4 h-4" />
-                      Connect GitHub Account (OAuth)
-                    </button>
-                  ) : (
-                    <div className="p-3 rounded-xl bg-white/60 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
-                      <p className="font-semibold text-slate-800 dark:text-slate-200">
-                        Enable GitHub Cloud Sync
-                      </p>
-                      <p>
-                        Multi-user real-time WebSocket sync across browsers is already active on this server. To also mirror shared data into a GitHub repository, set either <code className="font-mono text-[11px]">GITHUB_CLIENT_ID</code> + <code className="font-mono text-[11px]">GITHUB_CLIENT_SECRET</code> (for 1-click OAuth) or <code className="font-mono text-[11px]">GITHUB_TOKEN</code> + <code className="font-mono text-[11px]">GITHUB_REPO</code> in your server environment.
-                      </p>
-                      {githubStatus?.callbackUrl && (
-                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
-                          OAuth Callback: {githubStatus.callbackUrl}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           )}
 
@@ -1961,8 +1473,7 @@ export function SettingsView({
                 <button
                   onClick={async () => {
                     await onTriggerBackup();
-                    await loadServerBackups();
-                    setStatusMessage('Verified server snapshot backup saved.');
+                    setStatusMessage('Backup timestamp saved & queued for Firestore cloud sync.');
                   }}
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary"
                 >
@@ -1982,34 +1493,6 @@ export function SettingsView({
                   <input type="file" accept=".json" onChange={handleUploadRestore} className="hidden" />
                 </label>
               </div>
-
-              {serverBackups.length > 0 && (
-                <div className="pt-3 border-t border-slate-200/70 dark:border-white/12 space-y-1.5 text-xs">
-                  <p className="font-semibold text-slate-500 dark:text-slate-400">Recent Server Snapshots</p>
-                  {serverBackups.slice(0, 4).map((b) => (
-                    <div key={b.name} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                      <span className="font-mono truncate max-w-[190px]">{b.name}</span>
-                      <button
-                        onClick={async () => {
-                          const res = await fetch('/api/restore', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ filename: b.name }),
-                          });
-                          if (res.ok) {
-                            const data = await res.json();
-                            await onRestoreState(data.state);
-                            setStatusMessage(`Restored snapshot ${b.name}`);
-                          }
-                        }}
-                        className="text-[#0071E3] dark:text-[#38BDF8] hover:underline font-medium"
-                      >
-                        Restore
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           )}
 
@@ -2082,8 +1565,6 @@ export function SettingsView({
             </div>
           </div>
         </div>
-      )}
-        </>
       )}
     </div>
   );

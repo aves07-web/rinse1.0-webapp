@@ -1,17 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Eye, EyeOff, KeyRound, Lock, Shield, UserCheck, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Cloud, Eye, EyeOff, Lock, Shield, UserCheck, X } from 'lucide-react';
+import { signInWithGoogle } from '../firebase';
 import {
-  fetchDevAuthStatus,
-  loginDeveloper,
-  submitDevOneTimeSetup,
-  verifyDeveloperMfa,
+  checkDeveloperAuthStatus,
+  setupDeveloperCredential,
+  verifyDeveloperCredential,
 } from '../services/devApi';
-import type { DeveloperSessionInfo } from '../types/erp';
+import type { StealthDeveloperSession } from '../types/erp';
 
 interface PrivilegedAccessModalProps {
   open: boolean;
   onClose: () => void;
-  onAuthenticated: (result: { sessionToken: string; session: DeveloperSessionInfo }) => void;
+  onAuthenticated: (session: StealthDeveloperSession) => void;
 }
 
 export function PrivilegedAccessModal({
@@ -19,55 +19,50 @@ export function PrivilegedAccessModal({
   onClose,
   onAuthenticated,
 }: PrivilegedAccessModalProps) {
-  const [setupRequired, setSetupRequired] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [adminSignedIn, setAdminSignedIn] = useState(false);
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [notAdminEmail, setNotAdminEmail] = useState<string | undefined>(undefined);
+  const [configured, setConfigured] = useState(false);
 
   // Sign-in state (never prefilled)
-  const [userId, setUserId] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [challengeToken, setChallengeToken] = useState<string | null>(null);
-  const [mfaCode, setMfaCode] = useState('');
-
-  // Protected one-time initial setup state (only shown if server has no credential configured yet)
-  const [ownerUserId, setOwnerUserId] = useState('');
-  const [ownerPassword, setOwnerPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [developerId, setDeveloperId] = useState('');
+  const [passcode, setPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+
+  const refreshStatus = useCallback(async () => {
+    setCheckingStatus(true);
+    setError('');
+    try {
+      const status = await checkDeveloperAuthStatus();
+      setAdminSignedIn(status.adminSignedIn);
+      setAdminEmail(status.adminEmail);
+      setNotAdminEmail(status.notAdminEmail);
+      setConfigured(status.configured);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to check Firestore developer security configuration.'
+      );
+    } finally {
+      setCheckingStatus(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    setDeveloperId('');
+    setPasscode('');
+    setConfirmPasscode('');
+    setShowPasscode(false);
     setError('');
-    setNotice('');
-    setChallengeToken(null);
-    setMfaCode('');
-    setCheckingStatus(true);
-    let cancelled = false;
-    fetchDevAuthStatus()
-      .then((res) => {
-        if (cancelled) return;
-        setSetupRequired(Boolean(res.setupRequired));
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setSetupRequired(false);
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to reach the Developer authentication service.'
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setCheckingStatus(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+    void refreshStatus();
+  }, [open, refreshStatus]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,86 +75,65 @@ export function PrivilegedAccessModal({
 
   if (!open) return null;
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConnectAdminGoogle = async () => {
     setError('');
-    setNotice('');
     setBusy(true);
     try {
-      const res = await loginDeveloper({
-        userId: userId.trim(),
-        password,
-      });
-      if (res.mfaRequired) {
-        setChallengeToken(res.challengeToken);
-        setPassword('');
-        setNotice('Enter the 6-digit verification code from your authenticator app or a recovery code.');
-        return;
-      }
-      setUserId('');
-      setPassword('');
-      onAuthenticated({
-        sessionToken: res.sessionToken,
-        session: res.session,
-      });
+      await signInWithGoogle();
+      await refreshStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(err instanceof Error ? err.message : 'Google verification failed.');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleVerifyMfa = async (e: React.FormEvent) => {
+  const handleSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!challengeToken) return;
     setError('');
+    if (developerId.trim().length < 2) {
+      setError('Developer ID must be at least 2 characters.');
+      return;
+    }
+    if (passcode.length < 6) {
+      setError('Passcode must be at least 6 characters.');
+      return;
+    }
+    if (passcode !== confirmPasscode) {
+      setError('Passcodes do not match.');
+      return;
+    }
     setBusy(true);
     try {
-      const res = await verifyDeveloperMfa({
-        challengeToken,
-        code: mfaCode.trim(),
+      const session = await setupDeveloperCredential({
+        developerId: developerId.trim(),
+        passcode,
       });
-      setUserId('');
-      setPassword('');
-      setMfaCode('');
-      setChallengeToken(null);
-      onAuthenticated({
-        sessionToken: res.sessionToken,
-        session: res.session,
-      });
+      setDeveloperId('');
+      setPasscode('');
+      setConfirmPasscode('');
+      onAuthenticated(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed.');
+      setError(err instanceof Error ? err.message : 'Could not provision developer access.');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleOneTimeSetup = async (e: React.FormEvent) => {
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (newPassword.trim().length < 10) {
-      setError('Password must be at least 10 characters.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
-      return;
-    }
     setBusy(true);
     try {
-      await submitDevOneTimeSetup({
-        password: newPassword.trim(),
-        ownerUserId: ownerUserId.trim(),
-        ownerPassword,
+      const session = await verifyDeveloperCredential({
+        developerId: developerId.trim(),
+        passcode,
       });
-      setSetupRequired(false);
-      setOwnerUserId('');
-      setOwnerPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setNotice('Initial system credential configured. Please sign in below.');
+      setDeveloperId('');
+      setPasscode('');
+      onAuthenticated(session);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Setup failed.');
+      setError(err instanceof Error ? err.message : 'Invalid Developer ID or passcode.');
     } finally {
       setBusy(false);
     }
@@ -167,11 +141,11 @@ export function PrivilegedAccessModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 dark:bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/55 dark:bg-black/75 backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="System Access Verification"
+      aria-label="Developer Access"
     >
       <div
         className="w-full max-w-md liquid-glass-elevated rounded-3xl p-5 sm:p-6 space-y-4"
@@ -184,18 +158,18 @@ export function PrivilegedAccessModal({
             </div>
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {setupRequired
-                  ? 'Initial System Credential Setup'
-                  : challengeToken
-                    ? 'Two-Factor Verification'
-                    : 'Authorized System Access'}
+                {!adminSignedIn
+                  ? 'Verify Admin Account'
+                  : configured
+                    ? 'Developer Access'
+                    : 'Set Up Developer Passcode'}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {setupRequired
-                  ? 'Verify Business Owner credentials to provision one-time access'
-                  : challengeToken
-                    ? 'Verify your authenticator session to continue'
-                    : 'Server-verified credentials required'}
+                {!adminSignedIn
+                  ? 'Firestore-verified Admin Google account required'
+                  : configured
+                    ? 'Session clears automatically when this tab closes'
+                    : 'One-time setup stored as salted hash in Firestore'}
               </p>
             </div>
           </div>
@@ -211,77 +185,113 @@ export function PrivilegedAccessModal({
 
         {checkingStatus ? (
           <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-            Verifying server configuration...
+            Checking Firestore access...
           </div>
-        ) : setupRequired ? (
-          <form onSubmit={handleOneTimeSetup} className="space-y-3">
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300">
-              No system credential is provisioned in server environment. Confirm an active Business Owner account to set a strong initial password (10+ characters).
-            </div>
+        ) : !adminSignedIn ? (
+          <div className="space-y-3.5">
+            {notAdminEmail ? (
+              <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300 space-y-1">
+                <p className="font-semibold">Admin privileges required</p>
+                <p>
+                  Signed in as <span className="font-mono">{notAdminEmail}</span>. Switch to an Admin Google account to unlock Developer Maintenance Controls.
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Sign in with your verified Admin Google account so Firestore security rules authorize changes to global maintenance state.
+              </p>
+            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Owner User ID
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={ownerUserId}
-                  onChange={(e) => setOwnerUserId(e.target.value)}
-                  placeholder="Owner ID"
-                  className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-                />
+            {error && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-300"
+              >
+                {error}
               </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Owner Password
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={ownerPassword}
-                  onChange={(e) => setOwnerPassword(e.target.value)}
-                  placeholder="Owner password"
-                  className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-                />
-              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleConnectAdminGoogle()}
+              className="w-full min-h-[44px] py-2.5 px-4 text-xs font-semibold rounded-xl btn-primary inline-flex items-center justify-center gap-2 disabled:opacity-60"
+            >
+              <Cloud className="w-4 h-4" />
+              {busy
+                ? 'Connecting Google...'
+                : notAdminEmail
+                  ? 'Switch to Admin Google Account'
+                  : 'Continue with Admin Google'}
+            </button>
+          </div>
+        ) : !configured ? (
+          <form onSubmit={handleSetupSubmit} className="space-y-3">
+            <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-[11px] text-sky-900 dark:text-sky-200">
+              Verified as <span className="font-mono font-semibold">{adminEmail}</span>. Create your Developer ID and Passcode once—stored securely as a salted PBKDF2-SHA256 hash in Firestore.
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                New Privileged Password (min 10 chars)
+              <label
+                htmlFor="stealth-setup-id"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Developer ID
               </label>
               <input
-                type="password"
+                id="stealth-setup-id"
+                type="text"
                 required
-                minLength={10}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter strong password"
-                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                autoFocus
+                value={developerId}
+                onChange={(e) => setDeveloperId(e.target.value)}
+                placeholder="e.g. Dev"
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Confirm Password
+              <label
+                htmlFor="stealth-setup-pass"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Passcode (min 6 characters)
               </label>
               <input
-                type="password"
+                id="stealth-setup-pass"
+                type={showPasscode ? 'text' : 'password'}
                 required
-                minLength={10}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter password"
-                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                minLength={6}
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Enter passcode"
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="stealth-setup-confirm"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Confirm Passcode
+              </label>
+              <input
+                id="stealth-setup-confirm"
+                type={showPasscode ? 'text' : 'password'}
+                required
+                minLength={6}
+                value={confirmPasscode}
+                onChange={(e) => setConfirmPasscode(e.target.value)}
+                placeholder="Re-enter passcode"
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
               />
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300"
+                className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-300"
               >
                 {error}
               </div>
@@ -292,75 +302,17 @@ export function PrivilegedAccessModal({
               disabled={busy}
               className="w-full min-h-[44px] py-2.5 px-4 text-xs font-semibold rounded-xl btn-primary disabled:opacity-60"
             >
-              {busy ? 'Provisioning...' : 'Complete One-Time Setup'}
+              {busy ? 'Saving...' : 'Save & Open Maintenance Control'}
             </button>
           </form>
-        ) : challengeToken ? (
-          <form onSubmit={handleVerifyMfa} className="space-y-3.5">
-            {notice && (
-              <p className="text-xs text-slate-600 dark:text-slate-300">{notice}</p>
-            )}
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Authenticator or Recovery Code
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="6-digit code or XXXX-XXXX"
-                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-2.5 rounded-xl bg-rose-500/12 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300"
-              >
-                {error}
-              </div>
-            )}
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setChallengeToken(null);
-                  setMfaCode('');
-                  setError('');
-                }}
-                className="min-h-[44px] px-4 py-2 text-xs font-medium rounded-xl btn-secondary"
-              >
-                Back
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="flex-1 min-h-[44px] px-4 py-2 text-xs font-semibold rounded-xl btn-primary disabled:opacity-60"
-              >
-                {busy ? 'Verifying...' : 'Verify & Continue'}
-              </button>
-            </div>
-          </form>
         ) : (
-          <form onSubmit={handleLogin} className="space-y-3.5">
-            {notice && (
-              <div className="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300">
-                {notice}
-              </div>
-            )}
+          <form onSubmit={handleSignInSubmit} className="space-y-3.5">
             <div>
               <label
                 htmlFor="priv-access-user"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                User ID
+                Developer ID
               </label>
               <div className="relative">
                 <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -370,9 +322,9 @@ export function PrivilegedAccessModal({
                   required
                   autoFocus
                   autoComplete="off"
-                  value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
-                  placeholder="Enter authorized User ID"
+                  value={developerId}
+                  onChange={(e) => setDeveloperId(e.target.value)}
+                  placeholder="Enter Developer ID"
                   className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -383,27 +335,27 @@ export function PrivilegedAccessModal({
                 htmlFor="priv-access-pass"
                 className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
-                Password
+                Passcode
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="priv-access-pass"
-                  type={showPassword ? 'text' : 'password'}
+                  type={showPasscode ? 'text' : 'password'}
                   required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
+                  autoComplete="off"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                  placeholder="Enter passcode"
                   className="w-full min-h-[44px] pl-10 pr-11 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword((v) => !v)}
+                  onClick={() => setShowPasscode((v) => !v)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPasscode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
@@ -422,7 +374,7 @@ export function PrivilegedAccessModal({
               disabled={busy}
               className="w-full min-h-[44px] py-2.5 px-4 text-xs font-semibold rounded-xl btn-primary disabled:opacity-60"
             >
-              {busy ? 'Verifying...' : 'Verify Access'}
+              {busy ? 'Verifying...' : 'Verify & Open Control Panel'}
             </button>
           </form>
         )}

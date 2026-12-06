@@ -28,6 +28,7 @@ import {
   Users,
   Wallet,
   WalletCards,
+  Wrench,
   X,
 } from 'lucide-react';
 import { auth, signInWithGoogle, signOutFirebase } from './firebase';
@@ -43,9 +44,11 @@ import {
   type WorkspaceContext,
 } from './services/firestoreSync';
 import {
-  fetchDeveloperSession,
-  fetchPublicMaintenanceStatus,
-  logoutDeveloper,
+  clearStealthDevSession,
+  getDefaultMaintenanceState,
+  isMaintenanceEffectivelyActive,
+  loadStealthDevSession,
+  subscribeMaintenanceControl,
 } from './services/devApi';
 import {
   clearConfirmedQueue,
@@ -74,7 +77,7 @@ import { ConfirmDeleteModal, DeleteConfirmationRequest } from './components/Conf
 import { CorporateView } from './components/CorporateView';
 import { CustomersView } from './components/CustomersView';
 import { DashboardView } from './components/DashboardView';
-import { DeveloperConsoleView } from './components/DeveloperConsoleView';
+import { DeveloperMaintenanceModal } from './components/DeveloperMaintenanceModal';
 import { DocumentsPrintView } from './components/DocumentsPrintView';
 import { EmployeesExpensesView } from './components/EmployeesExpensesView';
 import { DockTabKey, FloatingBottomDock } from './components/FloatingBottomDock';
@@ -117,22 +120,19 @@ import {
   Customer,
   CustomerCategory,
   DeliveryOption,
-  DeveloperMaintenanceStatus,
-  DeveloperSessionInfo,
   Employee,
   ErpState,
   ExpenseRecord,
-  GitHubSyncStatus,
   IdFormatKey,
   IdFormatRule,
   Invoice,
   InvoiceLineSnapshot,
   JournalEntry,
   JournalLine,
+  MaintenanceControlState,
   MoneySourceChannel,
   NavSection,
   NotificationItem,
-  OnlinePresenceUser,
   OpeningBalanceDraft,
   Order,
   OrderException,
@@ -141,13 +141,13 @@ import {
   PaymentSplit,
   PayrollRecord,
   Product,
-  PublicMaintenanceStatus,
   QuantityDiscountRule,
   RewashStatus,
   RoleActionPermissions,
   ScheduledTask,
   Service,
   StaffFineRecord,
+  StealthDeveloperSession,
   StockMovement,
   Supplier,
   UserAccount,
@@ -487,23 +487,20 @@ export default function App() {
   const isFlushingQueueRef = useRef<boolean>(false);
   const latestStateRef = useRef<ErpState>(state);
   latestStateRef.current = state;
-  const wsRef = useRef<WebSocket | null>(null);
-  const [onlineUsers, setOnlineUsers] = useState<OnlinePresenceUser[]>([]);
-  const [githubStatus, setGithubStatus] = useState<GitHubSyncStatus | null>(null);
-  const [backendMode, setBackendMode] = useState<'unknown' | 'server' | 'static'>('unknown');
-
-  // Privileged Developer session (memory token + HttpOnly cookie) & Global Maintenance Mode state
-  const [devToken, setDevToken] = useState<string | null>(null);
-  const [devSession, setDevSession] = useState<DeveloperSessionInfo | null>(null);
-  const [maintenanceStatus, setMaintenanceStatus] = useState<PublicMaintenanceStatus | null>(null);
+  // Stealth Developer session (tab-scoped sessionStorage) & Firestore-synced Maintenance Control
+  const [devSession, setDevSession] = useState<StealthDeveloperSession | null>(() =>
+    loadStealthDevSession()
+  );
+  const [maintenanceControl, setMaintenanceControl] = useState<MaintenanceControlState>(() =>
+    getDefaultMaintenanceState()
+  );
   const [privAccessModalOpen, setPrivAccessModalOpen] = useState(false);
-  const [settingsPreferredTab, setSettingsPreferredTab] = useState<'business' | 'developer'>('business');
-  const devTokenRef = useRef<string | null>(devToken);
-  devTokenRef.current = devToken;
-  const devSessionRef = useRef<DeveloperSessionInfo | null>(devSession);
+  const [devControlModalOpen, setDevControlModalOpen] = useState(false);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
+  const devSessionRef = useRef<StealthDeveloperSession | null>(devSession);
   devSessionRef.current = devSession;
-  const maintenanceStatusRef = useRef<PublicMaintenanceStatus | null>(maintenanceStatus);
-  maintenanceStatusRef.current = maintenanceStatus;
+  const maintenanceControlRef = useRef<MaintenanceControlState>(maintenanceControl);
+  maintenanceControlRef.current = maintenanceControl;
 
   // Firebase Auth & Firestore real-time sync state
   const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
@@ -526,198 +523,61 @@ export default function App() {
   workspaceContextRef.current = workspaceContext;
   const activeUserNameRef = useRef<string>(activeUserName);
   activeUserNameRef.current = activeUserName;
-  const backendModeRef = useRef(backendMode);
-  backendModeRef.current = backendMode;
-  const loadedFromServerRef = useRef(loadedFromServer);
-  loadedFromServerRef.current = loadedFromServer;
 
   if (firestoreFatalError) {
     throw firestoreFatalError;
   }
 
-  const buildDevAwareHeaders = useCallback((withJson = true): HeadersInit => {
-    const headers: Record<string, string> = {};
-    if (withJson) {
-      headers['Content-Type'] = 'application/json';
-    }
-    if (devTokenRef.current) {
-      headers.Authorization = `Bearer ${devTokenRef.current}`;
-      headers['X-Rinse-Dev-CSRF'] = '1';
-    }
-    return headers;
-  }, []);
-
-  const refreshGitHubStatus = useCallback(async () => {
-    try {
-      const res = await fetch('/api/github/status', {
-        credentials: 'include',
-        headers: buildDevAwareHeaders(false),
-      });
-      const ct = res.headers.get('content-type') || '';
-      if (res.ok && ct.includes('application/json')) {
-        const data = (await res.json()) as GitHubSyncStatus;
-        setGithubStatus(data);
-      }
-    } catch {
-      // ignore offline or static host
-    }
-  }, [buildDevAwareHeaders]);
-
-  const refreshOperationalStateFromServer = useCallback(async () => {
-    try {
-      const res = await fetch('/api/state', {
-        credentials: 'include',
-        headers: buildDevAwareHeaders(false),
-      });
-      const ct = res.headers.get('content-type') || '';
-      if (!ct.includes('application/json')) return;
-      if (res.status === 503) {
-        const body = (await res.json()) as { maintenance?: PublicMaintenanceStatus };
-        if (body.maintenance) {
-          setMaintenanceStatus(body.maintenance);
-        }
-        return;
-      }
-      if (!res.ok) return;
-      const data = (await res.json()) as Partial<ErpState>;
-      setBackendMode('server');
-      if (loadPendingQueue().length > 0) return;
-      if (data && data.settings && Array.isArray(data.accounts)) {
-        const migrated = migrateErpState(data);
+  // Hydrate initial state purely from browser snapshot on boot (zero backend API calls)
+  useEffect(() => {
+    if (loadPendingQueue().length === 0) {
+      const snap = loadOfflineSnapshot();
+      if (snap) {
         isRemoteUpdateRef.current = true;
         dirtyForFirestoreRef.current = false;
-        syncedRevisionRef.current = migrated.syncRevision ?? 1;
-        setState(migrated);
-        saveOfflineSnapshot({
-          state: migrated,
-          savedAt: new Date().toISOString(),
-          baselineRevision: migrated.syncRevision ?? 1,
-          baselineBusinessJson: computeBusinessStateHash(migrated),
-          baselineSectionHashes: computeSectionHashes(migrated),
-        });
+        setState(snap.state);
       }
-      refreshGitHubStatus();
-    } catch {
-      // ignore offline
     }
-  }, [buildDevAwareHeaders, refreshGitHubStatus]);
-
-  const applyPublicMaintenanceUpdate = useCallback(
-    (next: PublicMaintenanceStatus) => {
-      const wasActive = Boolean(maintenanceStatusRef.current?.active);
-      setMaintenanceStatus(next);
-      if (next.active && !devSessionRef.current) {
-        safeSessionRemove(SESSION_USER_KEY);
-        setCurrentUserId(null);
-        setMenuSheetOpen(false);
-        setQuickOrderOpen(false);
-        setQuickOrderMinimized(false);
-        setQrScannerOpen(false);
-        setQrMinimized(false);
-        setQuickSearchOpen(false);
-        setNotificationsOpen(false);
-      }
-      if (wasActive && !next.active) {
-        void refreshOperationalStateFromServer();
-      }
-    },
-    [refreshOperationalStateFromServer]
-  );
-
-  // Check maintenance status & existing HttpOnly Developer session on boot
-  useEffect(() => {
-    let active = true;
-    Promise.all([fetchPublicMaintenanceStatus(), fetchDeveloperSession(null)]).then(
-      ([pubMaint, sessRes]) => {
-        if (!active) return;
-        if (sessRes.authenticated) {
-          setDevSession(sessRes.session);
-        }
-        if (pubMaint) {
-          setBackendMode('server');
-          if (pubMaint.active && !sessRes.authenticated) {
-            safeSessionRemove(SESSION_USER_KEY);
-            setCurrentUserId(null);
-          }
-          setMaintenanceStatus(pubMaint);
-        }
-      }
-    );
-    return () => {
-      active = false;
-    };
+    setLoadedFromServer(true);
   }, []);
 
-  // Load persisted state from server on mount (preserving any unsynced local browser outbox edits!)
+  // Subscribe all connected browsers in real time to Firestore system_control/maintenance
   useEffect(() => {
-    let active = true;
-    fetch('/api/state', {
-      credentials: 'include',
-      headers: buildDevAwareHeaders(false),
-    })
-      .then(async (res) => {
-        const ct = res.headers.get('content-type') || '';
-        if (!ct.includes('application/json')) {
-          throw new Error('Static host or backend unavailable');
+    const unsubscribe = subscribeMaintenanceControl(
+      (next) => {
+        const wasActive = isMaintenanceEffectivelyActive(maintenanceControlRef.current);
+        const nowActive = isMaintenanceEffectivelyActive(next);
+        setMaintenanceControl(next);
+        if (nowActive && !devSessionRef.current) {
+          safeSessionRemove(SESSION_USER_KEY);
+          setCurrentUserId(null);
+          setMenuSheetOpen(false);
+          setQuickOrderOpen(false);
+          setQuickOrderMinimized(false);
+          setQrScannerOpen(false);
+          setQrMinimized(false);
+          setQuickSearchOpen(false);
+          setNotificationsOpen(false);
         }
-        if (res.status === 503) {
-          const body = (await res.json()) as { maintenance?: PublicMaintenanceStatus };
-          if (active) {
-            setBackendMode('server');
-            if (body.maintenance) {
-              applyPublicMaintenanceUpdate(body.maintenance);
-            }
-          }
-          return null;
+        if (wasActive && !nowActive && firebaseUserRef.current && startFirestoreSyncRef.current) {
+          void startFirestoreSyncRef.current();
         }
-        if (!res.ok) {
-          throw new Error('Backend unavailable');
-        }
-        return (await res.json()) as Partial<ErpState>;
-      })
-      .then((data) => {
-        if (!active || !data) return;
-        setBackendMode('server');
-        // Never overwrite unsynced local browser outbox edits with older local server state
-        if (loadPendingQueue().length > 0) {
-          return;
-        }
-        if (data && data.settings && Array.isArray(data.accounts)) {
-          const migrated = migrateErpState(data);
-          isRemoteUpdateRef.current = true;
-          dirtyForFirestoreRef.current = false;
-          syncedRevisionRef.current = migrated.syncRevision ?? 1;
-          setState(migrated);
-          saveOfflineSnapshot({
-            state: migrated,
-            savedAt: new Date().toISOString(),
-            baselineRevision: migrated.syncRevision ?? 1,
-            baselineBusinessJson: computeBusinessStateHash(migrated),
-            baselineSectionHashes: computeSectionHashes(migrated),
-          });
-        }
-        refreshGitHubStatus();
-      })
-      .catch(() => {
-        if (!active) return;
-        setBackendMode('static');
-        if (loadPendingQueue().length > 0) {
-          return;
-        }
-        const snap = loadOfflineSnapshot();
-        if (snap) {
-          isRemoteUpdateRef.current = true;
-          dirtyForFirestoreRef.current = false;
-          setState(snap.state);
-        }
-      })
-      .finally(() => {
-        if (active) setLoadedFromServer(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [applyPublicMaintenanceUpdate, buildDevAwareHeaders, refreshGitHubStatus]);
+      },
+      (err) => {
+        console.warn('Maintenance listener warning:', err.message);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  // 1-second tick while maintenance is active so auto-expiry lifts client lockout at 00:00
+  useEffect(() => {
+    if (!maintenanceControl.isActive) return;
+    const id = window.setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [maintenanceControl.isActive]);
 
   // Listen for Firebase Auth session changes
   useEffect(() => {
@@ -1069,164 +929,6 @@ export default function App() {
     };
   }, [firebaseAuthReady, firebaseUser?.uid, showToast]);
 
-  // Connect WebSocket for live multi-user sync across connected browsers
-  const currentUserRef = useRef(currentUser);
-  useEffect(() => {
-    currentUserRef.current = currentUser;
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({
-          type: 'presence:identify',
-          clientId: clientIdRef.current,
-          userId: currentUser?.id,
-          displayName: currentUser?.displayName,
-          role: currentUser?.role,
-        })
-      );
-    }
-  }, [currentUser]);
-
-  useEffect(() => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && devToken) {
-      wsRef.current.send(
-        JSON.stringify({
-          type: 'dev:auth',
-          token: devToken,
-        })
-      );
-    }
-  }, [devToken]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || backendMode !== 'server') return;
-    let closedByEffect = false;
-    let reconnectTimer: number | null = null;
-    let attempt = 0;
-
-    const connectWs = () => {
-      if (closedByEffect) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const tokenQuery = devTokenRef.current
-        ? `?devToken=${encodeURIComponent(devTokenRef.current)}`
-        : '';
-      const wsUrl = `${protocol}//${window.location.host}/ws${tokenQuery}`;
-      let ws: WebSocket;
-      try {
-        ws = new WebSocket(wsUrl);
-      } catch {
-        return;
-      }
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        attempt = 0;
-        if (devTokenRef.current) {
-          ws.send(JSON.stringify({ type: 'dev:auth', token: devTokenRef.current }));
-        }
-        const user = currentUserRef.current;
-        ws.send(
-          JSON.stringify({
-            type: 'presence:identify',
-            clientId: clientIdRef.current,
-            userId: user?.id,
-            displayName: user?.displayName,
-            role: user?.role,
-          })
-        );
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data) as {
-            type?: string;
-            revision?: number;
-            originClientId?: string;
-            state?: Partial<ErpState>;
-            onlineUsers?: OnlinePresenceUser[];
-            githubStatus?: GitHubSyncStatus;
-            status?: GitHubSyncStatus;
-            maintenance?: PublicMaintenanceStatus;
-          };
-
-          if (msg.type === 'maintenance:update' && msg.maintenance) {
-            applyPublicMaintenanceUpdate(msg.maintenance);
-            return;
-          }
-
-          if (msg.type === 'sync:init' || msg.type === 'state:updated') {
-            if (msg.maintenance) {
-              applyPublicMaintenanceUpdate(msg.maintenance);
-            }
-            if (firebaseUserRef.current && workspaceContextRef.current && lastSyncedJsonRef.current) {
-              if (msg.onlineUsers) setOnlineUsers(msg.onlineUsers);
-              if (msg.githubStatus) setGithubStatus(msg.githubStatus);
-              return;
-            }
-            if (msg.originClientId && msg.originClientId === clientIdRef.current) {
-              if (typeof msg.revision === 'number') {
-                syncedRevisionRef.current = Math.max(syncedRevisionRef.current, msg.revision);
-              }
-              return;
-            }
-            if (msg.state && msg.state.settings && Array.isArray(msg.state.accounts)) {
-              const incomingRev = msg.revision ?? msg.state.syncRevision ?? 1;
-              if (msg.type === 'sync:init' && incomingRev < syncedRevisionRef.current) {
-                return;
-              }
-              const migrated = migrateErpState(msg.state);
-              isRemoteUpdateRef.current = true;
-              syncedRevisionRef.current = Math.max(syncedRevisionRef.current, incomingRev);
-              setState(migrated);
-              setLoadedFromServer(true);
-            }
-            if (msg.onlineUsers) setOnlineUsers(msg.onlineUsers);
-            if (msg.githubStatus) setGithubStatus(msg.githubStatus);
-          } else if (msg.type === 'presence:update' && msg.onlineUsers) {
-            setOnlineUsers(msg.onlineUsers);
-          } else if (msg.type === 'github:status' && msg.status) {
-            setGithubStatus(msg.status);
-          }
-        } catch {
-          // ignore malformed ws message
-        }
-      };
-
-      ws.onclose = () => {
-        if (closedByEffect) return;
-        const delayMs = Math.min(10000, 1000 * Math.pow(1.5, Math.min(attempt, 6)));
-        attempt += 1;
-        reconnectTimer = window.setTimeout(connectWs, delayMs);
-      };
-    };
-
-    connectWs();
-
-    return () => {
-      closedByEffect = true;
-      if (reconnectTimer) window.clearTimeout(reconnectTimer);
-      if (wsRef.current) {
-        try {
-          wsRef.current.close();
-        } catch {
-          // ignore
-        }
-        wsRef.current = null;
-      }
-    };
-  }, [backendMode, applyPublicMaintenanceUpdate]);
-
-  // Fallback polling while maintenance is active or scheduled so clients auto-recover even if WebSocket disconnects
-  useEffect(() => {
-    if (backendMode !== 'server') return;
-    if (!maintenanceStatus?.active && !maintenanceStatus?.scheduled) return;
-    const id = window.setInterval(() => {
-      void fetchPublicMaintenanceStatus().then((next) => {
-        if (next) applyPublicMaintenanceUpdate(next);
-      });
-    }, 10000);
-    return () => window.clearInterval(id);
-  }, [backendMode, maintenanceStatus?.active, maintenanceStatus?.scheduled, applyPublicMaintenanceUpdate]);
-
   // Cleanup any pending debounced sync or backoff timers on unmount
   useEffect(() => {
     return () => {
@@ -1288,51 +990,8 @@ export default function App() {
         (Boolean(lastSyncedJsonRef.current) && currentHash !== lastSyncedJsonRef.current) ||
         queuedOps.length > 0;
 
-      if (maintenanceStatusRef.current?.active && !devSessionRef.current) {
+      if (isMaintenanceEffectivelyActive(maintenanceControlRef.current) && !devSessionRef.current) {
         return;
-      }
-
-      // Also persist to optional local Express server when running in server mode
-      if (backendModeRef.current === 'server') {
-        try {
-          const res = await fetch('/api/state', {
-            method: 'PUT',
-            credentials: 'include',
-            headers: buildDevAwareHeaders(true),
-            body: JSON.stringify({
-              state: targetState,
-              baseRevision: syncedRevisionRef.current,
-              updatedBy: activeUserNameRef.current,
-              clientId: clientIdRef.current,
-            }),
-          });
-          if (res.status === 503) {
-            const body = (await res.json()) as { maintenance?: PublicMaintenanceStatus };
-            if (body.maintenance) {
-              applyPublicMaintenanceUpdate(body.maintenance);
-            }
-            return;
-          }
-          if (res.ok) {
-            const data = (await res.json()) as { revision?: number };
-            if (typeof data.revision === 'number' && (!activeFbUser || !activeWs)) {
-              syncedRevisionRef.current = Math.max(syncedRevisionRef.current, data.revision);
-            }
-          } else if (res.status === 409 && (!activeFbUser || !activeWs)) {
-            const conflict = (await res.json()) as {
-              currentRevision?: number;
-              latestState?: Partial<ErpState>;
-            };
-            if (conflict.latestState && conflict.latestState.settings) {
-              isRemoteUpdateRef.current = true;
-              syncedRevisionRef.current = conflict.currentRevision ?? syncedRevisionRef.current;
-              setState(migrateErpState(conflict.latestState));
-              showToast('Another team member saved a newer update. Synced to latest shared data.');
-            }
-          }
-        } catch {
-          // ignore local Express network hiccup; browser storage already holds state
-        }
       }
 
       if (!activeFbUser) return;
@@ -1758,9 +1417,13 @@ export default function App() {
             scheduleExplicitPersist(nextSnap);
           }
         }
-      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
-        setPrivAccessModalOpen(true);
+        if (devSessionRef.current) {
+          setDevControlModalOpen(true);
+        } else {
+          setPrivAccessModalOpen(true);
+        }
       } else if (e.key === 'Escape') {
         setQuickSearchOpen(false);
         setNotificationsOpen(false);
@@ -1890,61 +1553,34 @@ export default function App() {
     });
   };
 
+  const handleSecretDevTrigger = useCallback(() => {
+    if (devSessionRef.current) {
+      setDevControlModalOpen(true);
+    } else {
+      setPrivAccessModalOpen(true);
+    }
+  }, []);
+
   const handleDevAuthenticated = useCallback(
-    (result: { sessionToken: string; session: DeveloperSessionInfo }) => {
-      setDevToken(result.sessionToken);
-      setDevSession(result.session);
+    (session: StealthDeveloperSession) => {
+      setDevSession(session);
       setPrivAccessModalOpen(false);
-      setSettingsPreferredTab('developer');
-      if (currentUserRef.current) {
-        setActiveSection('settings');
-      }
-      void refreshOperationalStateFromServer();
-      showToast('Developer access verified.');
+      setDevControlModalOpen(true);
+      showToast('Stealth Developer session active.');
     },
-    [refreshOperationalStateFromServer, showToast]
+    [showToast]
   );
 
-  const handleLogoutDeveloper = useCallback(async () => {
-    await logoutDeveloper(devTokenRef.current);
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      try {
-        wsRef.current.send(JSON.stringify({ type: 'dev:logout' }));
-      } catch {
-        // ignore
-      }
-    }
-    setDevToken(null);
+  const handleLogoutDeveloper = useCallback(() => {
+    clearStealthDevSession();
     setDevSession(null);
-    setSettingsPreferredTab('business');
-    const pubMaint = await fetchPublicMaintenanceStatus();
-    if (pubMaint) {
-      setMaintenanceStatus(pubMaint);
-      if (pubMaint.active) {
-        safeSessionRemove(SESSION_USER_KEY);
-        setCurrentUserId(null);
-      }
+    setDevControlModalOpen(false);
+    if (isMaintenanceEffectivelyActive(maintenanceControlRef.current)) {
+      safeSessionRemove(SESSION_USER_KEY);
+      setCurrentUserId(null);
     }
-    showToast('Developer session ended.');
+    showToast('Stealth Developer session ended.');
   }, [showToast]);
-
-  const handleDevMaintenanceChanged = useCallback(
-    (status: DeveloperMaintenanceStatus) => {
-      setMaintenanceStatus({
-        active: status.active,
-        scheduled: status.scheduled,
-        mode: status.mode,
-        category: status.category,
-        displayReason: status.displayReason,
-        publicMessage: status.publicMessage,
-        scheduledStartAt: status.scheduledStartAt,
-        startedAt: status.startedAt,
-        estimatedEndAt: status.estimatedEndAt,
-        serverTime: status.serverTime,
-      });
-    },
-    []
-  );
 
   const handleToggleRoleSection = (role: Exclude<UserRole, 'Owner'>, section: NavSection) => {
     if (currentUser?.role !== 'Owner' || section === 'blackbox') return;
@@ -7921,17 +7557,15 @@ export default function App() {
     };
   }, [activeSection, inventoryTab, currentNavLabel]);
 
-  // 1. Global Maintenance Mode Gate (non-Developer traffic sees public Maintenance Screen)
-  if (maintenanceStatus?.active && !devSession) {
+  const maintenanceLocked = isMaintenanceEffectivelyActive(maintenanceControl, nowTickMs);
+
+  // 1. Global Maintenance Mode Gate (clients blocked while active; stealth Developer keeps full access)
+  if (maintenanceLocked && !devSession) {
     return (
       <>
         <MaintenanceScreen
-          maintenance={maintenanceStatus}
+          maintenance={maintenanceControl}
           companyName={state.settings.companyName}
-          onRefreshStatus={async () => {
-            const next = await fetchPublicMaintenanceStatus();
-            if (next) applyPublicMaintenanceUpdate(next);
-          }}
           onDevAuthenticated={handleDevAuthenticated}
         />
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
@@ -7939,56 +7573,7 @@ export default function App() {
     );
   }
 
-  // 2. Dedicated Developer Settings Workspace (accessible even during maintenance or without staff login)
-  if (devSession && (!currentUser || maintenanceStatus?.active)) {
-    return (
-      <div
-        data-theme={activeTheme}
-        className="min-h-screen bg-[#F5F7FA] dark:bg-[#090c12] text-[#172033] dark:text-slate-100"
-      >
-        <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0d121c]/95 backdrop-blur-md border-b border-[#E5EAF0] dark:border-white/12 px-4 sm:px-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={rinseLogo}
-              alt="Rinse logo"
-              className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 border border-slate-200 dark:border-white/20"
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                {state.settings.companyName || 'Rinse'} · Settings
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Developer Console (Privileged Access)
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <ThemeToggleSwitch scheme={colorScheme} onToggle={toggleColorScheme} />
-            <button
-              type="button"
-              onClick={() => void handleLogoutDeveloper()}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E5EAF0] dark:border-white/14 bg-white dark:bg-[#111621] text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>{maintenanceStatus?.active ? 'End Dev Session' : 'Return to Sign In'}</span>
-            </button>
-          </div>
-        </header>
-        <main className="max-w-6xl mx-auto p-4 sm:p-6">
-          <DeveloperConsoleView
-            devToken={devToken}
-            devSession={devSession}
-            onMaintenanceChanged={handleDevMaintenanceChanged}
-            onSessionUpdated={(s) => setDevSession(s)}
-            onLogoutDeveloper={handleLogoutDeveloper}
-          />
-        </main>
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
-      </div>
-    );
-  }
-
-  // 3. Require login when no active user session exists
+  // 2. Require staff login when no active user session exists (Stealth Developer keeps full Login + Control access)
   if (!currentUser) {
     return (
       <>
@@ -8005,6 +7590,31 @@ export default function App() {
           onGoogleSignIn={handleGoogleSignIn}
           onGoogleSignOut={handleGoogleSignOut}
         />
+        {devSession && (
+          <>
+            <button
+              type="button"
+              onClick={() => setDevControlModalOpen(true)}
+              className={`no-print fixed bottom-4 left-4 z-[65] inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border backdrop-blur-md transition-colors ${
+                maintenanceLocked
+                  ? 'bg-rose-600/95 text-white border-rose-400/50 hover:bg-rose-700'
+                  : 'bg-slate-900/90 text-white border-white/15 hover:bg-slate-800'
+              }`}
+              title="Open Developer Maintenance Control (Ctrl+Shift+D)"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>{maintenanceLocked ? 'Dev · Maintenance ON' : 'Dev Controls'}</span>
+            </button>
+            <DeveloperMaintenanceModal
+              open={devControlModalOpen}
+              session={devSession}
+              maintenance={maintenanceControl}
+              onClose={() => setDevControlModalOpen(false)}
+              onEndSession={handleLogoutDeveloper}
+              onMaintenanceSaved={(next) => setMaintenanceControl(next)}
+            />
+          </>
+        )}
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
       </>
     );
@@ -8062,6 +7672,7 @@ export default function App() {
           setMenuSheetOpen(false);
         }}
         onLogout={handleLogout}
+        onSecretLogoTrigger={handleSecretDevTrigger}
       />
 
       {/* Main Workspace Column */}
@@ -8734,29 +8345,10 @@ export default function App() {
                 if (!requireAction(activePerms.actions.canManageBackups, 'trigger system backups')) {
                   return;
                 }
-                if (backendMode === 'server') {
-                  try {
-                    const res = await fetch('/api/backup', {
-                      method: 'POST',
-                      credentials: 'include',
-                      headers: buildDevAwareHeaders(true),
-                      body: JSON.stringify(state),
-                    });
-                    if (res.ok) {
-                      const data = await res.json();
-                      setState((prev) => ({
-                        ...prev,
-                        settings: { ...prev.settings, lastBackupAt: data.lastBackupAt },
-                      }));
-                      return;
-                    }
-                  } catch {
-                    // fallback to updating backup timestamp locally without triggering Firestore sync
-                  }
-                }
-                setState((prev) => ({
+                const nowIso = new Date().toISOString();
+                commitState((prev) => ({
                   ...prev,
-                  settings: { ...prev.settings, lastBackupAt: new Date().toISOString() },
+                  settings: { ...prev.settings, lastBackupAt: nowIso },
                 }));
               }}
               onRestoreState={async (restored: ErpState) => {
@@ -8764,18 +8356,6 @@ export default function App() {
                   return;
                 }
                 const migrated = migrateErpState(restored);
-                if (backendMode === 'server') {
-                  try {
-                    await fetch('/api/restore', {
-                      method: 'POST',
-                      credentials: 'include',
-                      headers: buildDevAwareHeaders(true),
-                      body: JSON.stringify({ state: migrated }),
-                    });
-                  } catch {
-                    // continue restoring to local/Firestore state
-                  }
-                }
                 const prevSnap = latestStateRef.current;
                 latestStateRef.current = migrated;
                 dirtyForFirestoreRef.current = true;
@@ -8795,31 +8375,6 @@ export default function App() {
               onToggleRoleSection={handleToggleRoleSection}
               onToggleRoleAction={handleToggleRoleAction}
               onRequestDelete={setDeleteRequest}
-              onlineUsers={onlineUsers}
-              githubStatus={githubStatus}
-              onRefreshGitHubStatus={refreshGitHubStatus}
-              onApplyPulledState={(pulledState) => {
-                const prevSnap = latestStateRef.current;
-                const migrated = migrateErpState(pulledState);
-                latestStateRef.current = migrated;
-                dirtyForFirestoreRef.current = true;
-                if (typeof migrated.syncRevision === 'number') {
-                  syncedRevisionRef.current = Math.max(
-                    syncedRevisionRef.current,
-                    migrated.syncRevision
-                  );
-                }
-                setState(migrated);
-                const { queue } = saveLocalAndQueueSync({
-                  prevState: prevSnap,
-                  nextState: migrated,
-                  baselineRevision: syncedRevisionRef.current,
-                  baselineBusinessJson: lastSyncedJsonRef.current,
-                  baselineSectionHashes: lastSyncedDocsRef.current,
-                });
-                setPendingQueue(queue);
-                scheduleExplicitPersist(migrated);
-              }}
               firebaseUser={firebaseUser}
               workspaceContext={workspaceContext}
               firestoreStatus={firestoreStatus}
@@ -8830,12 +8385,6 @@ export default function App() {
               onGoogleSignIn={handleGoogleSignIn}
               onGoogleSignOut={handleGoogleSignOut}
               onForceFirestoreSync={handleForceFirestoreSync}
-              devSession={devSession}
-              devToken={devToken}
-              initialTab={settingsPreferredTab}
-              onDevMaintenanceChanged={handleDevMaintenanceChanged}
-              onDevSessionUpdated={(s) => setDevSession(s)}
-              onLogoutDeveloper={handleLogoutDeveloper}
             />
           )}
       </main>
@@ -9132,12 +8681,38 @@ export default function App() {
         onAddTask={handleAddTask}
       />
 
-      {/* Discreet Privileged Access Modal (Ctrl+Shift+M only) */}
+      {/* Stealth Developer Access Modal (Ctrl+Shift+D or 5 rapid logo clicks) */}
       <PrivilegedAccessModal
         open={privAccessModalOpen}
         onClose={() => setPrivAccessModalOpen(false)}
         onAuthenticated={handleDevAuthenticated}
       />
+
+      {devSession && (
+        <>
+          <button
+            type="button"
+            onClick={() => setDevControlModalOpen(true)}
+            className={`no-print fixed bottom-20 lg:bottom-4 left-4 z-[65] inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border backdrop-blur-md transition-colors ${
+              maintenanceLocked
+                ? 'bg-rose-600/95 text-white border-rose-400/50 hover:bg-rose-700'
+                : 'bg-slate-900/90 text-white border-white/15 hover:bg-slate-800'
+            }`}
+            title="Open Developer Maintenance Control (Ctrl+Shift+D)"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>{maintenanceLocked ? 'Dev · Maintenance ON' : 'Dev Controls'}</span>
+          </button>
+          <DeveloperMaintenanceModal
+            open={devControlModalOpen}
+            session={devSession}
+            maintenance={maintenanceControl}
+            onClose={() => setDevControlModalOpen(false)}
+            onEndSession={handleLogoutDeveloper}
+            onMaintenanceSaved={(next) => setMaintenanceControl(next)}
+          />
+        </>
+      )}
 
       {/* Non-Blocking Top-Right Stacked Toast Notifications */}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

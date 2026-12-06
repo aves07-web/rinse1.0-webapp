@@ -60,10 +60,88 @@ export function TasksCalendarView({
   const [reminderMinutesBefore, setReminderMinutesBefore] = useState(60);
   const [assignee, setAssignee] = useState('Owner');
 
-  const feedUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/api/calendar/feed.ics` : '/api/calendar/feed.ics';
-  const jsonApiUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/api/calendar/events` : '/api/calendar/events';
+  const formatIcsStamp = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '20261118T120000Z';
+    return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  };
+
+  const escapeIcs = (text: string) =>
+    text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+
+  const downloadAllTasksIcs = () => {
+    const lines: string[] = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Rinse//Laundry Operations & Task Calendar//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      `X-WR-CALNAME:${escapeIcs(state.settings.companyName || 'Rinse')} Operations`,
+    ];
+    for (const task of state.tasks) {
+      const start = formatIcsStamp(task.dueAt);
+      const end = formatIcsStamp(new Date(new Date(task.dueAt).getTime() + 30 * 60000).toISOString());
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${task.id}@rinse.local`,
+        `DTSTAMP:${formatIcsStamp(new Date().toISOString())}`,
+        `DTSTART:${start}`,
+        `DTEND:${end}`,
+        `SUMMARY:${escapeIcs(`[${task.priority}] ${task.title}`)}`,
+        `DESCRIPTION:${escapeIcs(`${task.description} | Assignee: ${task.assignee} | Status: ${task.status}`)}`,
+        `CATEGORIES:${escapeIcs(task.category)}`,
+        `STATUS:${task.status === 'Completed' ? 'COMPLETED' : 'CONFIRMED'}`,
+        'END:VEVENT'
+      );
+    }
+    for (const order of state.orders) {
+      if (order.stage === 'Delivered') continue;
+      const start = formatIcsStamp(order.expectedDeliveryAt);
+      const end = formatIcsStamp(
+        new Date(new Date(order.expectedDeliveryAt).getTime() + 30 * 60000).toISOString()
+      );
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:ORDER-${order.id}@rinse.local`,
+        `DTSTAMP:${formatIcsStamp(order.createdAt)}`,
+        `DTSTART:${start}`,
+        `DTEND:${end}`,
+        `SUMMARY:${escapeIcs(`Delivery Due: ${order.id} (${order.customerName})`)}`,
+        `DESCRIPTION:${escapeIcs(`Stage: ${order.stage} | Tier: ${order.deliveryOptionName}`)}`,
+        'END:VEVENT'
+      );
+    }
+    lines.push('END:VCALENDAR');
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rinse-calendar.ics';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadCalendarJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      tasks: state.tasks,
+      upcomingDeliveries: state.orders
+        .filter((o) => o.stage !== 'Delivered')
+        .map((o) => ({
+          orderId: o.id,
+          customerName: o.customerName,
+          stage: o.stage,
+          expectedDeliveryAt: o.expectedDeliveryAt,
+        })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rinse-calendar-events.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +194,8 @@ export function TasksCalendarView({
   };
 
   const copyFeedUrl = () => {
-    navigator.clipboard.writeText(feedUrl);
+    const summary = `${state.tasks.length} task(s), ${state.orders.filter((o) => o.stage !== 'Delivered').length} active delivery deadline(s)`;
+    navigator.clipboard?.writeText(summary);
     setCopiedFeed(true);
     setTimeout(() => setCopiedFeed(false), 2000);
   };
@@ -437,14 +516,14 @@ export function TasksCalendarView({
                       Delete Selected ({selectedTaskIds.length})
                     </button>
                   )}
-                  <a
-                    href={feedUrl}
-                    download="rinse-calendar.ics"
+                  <button
+                    type="button"
+                    onClick={downloadAllTasksIcs}
                     className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Export All (.ics)
-                  </a>
+                  </button>
                 </div>
               </div>
 
@@ -572,31 +651,46 @@ export function TasksCalendarView({
                 <div className="space-y-3">
                   <div className="p-3.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Live iCalendar Subscription URL (.ics)</span>
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">iCalendar Export (.ics)</span>
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
                           onClick={copyFeedUrl}
                           className="inline-flex items-center gap-1 text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
                         >
                           <Copy className="w-3.5 h-3.5" />
-                          {copiedFeed ? 'Copied' : 'Copy URL'}
+                          {copiedFeed ? 'Copied Summary' : 'Copy Summary'}
                         </button>
-                        <a
-                          href={feedUrl}
-                          download="rinse-calendar.ics"
+                        <button
+                          type="button"
+                          onClick={downloadAllTasksIcs}
                           className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white"
                         >
                           <Download className="w-3.5 h-3.5" />
-                          Download
-                        </a>
+                          Download .ics
+                        </button>
                       </div>
                     </div>
-                    <p className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-1.5 break-all">{feedUrl}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
+                      Generates an offline RFC 5545 calendar file for Apple Calendar, Outlook, or Google Calendar directly in your browser.
+                    </p>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">REST Calendar Events Endpoint (GET / POST)</span>
-                    <p className="font-mono text-xs text-slate-600 dark:text-slate-300 mt-1.5 break-all">{jsonApiUrl}</p>
+                  <div className="p-3.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Calendar Schedule JSON Export</span>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Export scheduled tasks and order delivery deadlines as JSON.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={downloadCalendarJson}
+                      className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Export JSON
+                    </button>
                   </div>
                 </div>
               </div>

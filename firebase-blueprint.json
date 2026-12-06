@@ -206,6 +206,58 @@
         "updatedByUid",
         "updatedAt"
       ]
+    },
+    "SystemMaintenanceControl": {
+      "title": "SystemMaintenanceControl",
+      "description": "Serverless global maintenance mode banner state synced via Firestore onSnapshot",
+      "type": "object",
+      "properties": {
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether scheduled maintenance overlay is enabled"
+        },
+        "endTime": {
+          "type": "integer",
+          "description": "Epoch milliseconds when maintenance countdown finishes, or null for manual stop"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["isActive", "endTime", "message", "updatedAt"]
+    },
+    "DeveloperAuthRecord": {
+      "title": "DeveloperAuthRecord",
+      "description": "Salted PBKDF2-SHA256 credential hash for stealth developer access verification",
+      "type": "object",
+      "properties": {
+        "developerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "salt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "passcodeHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["developerId", "salt", "passcodeHash", "updatedAt"]
     }
   },
   "firestore": {
@@ -228,6 +280,10 @@
     "/rinse_state/{docId}": {
       "schema": { "$ref": "#/entities/RinseStateSection" },
       "description": "Partitioned ERP state sections synced via writeBatch and onSnapshot"
+    },
+    "/system_control/{docId}": {
+      "schema": { "$ref": "#/entities/SystemMaintenanceControl" },
+      "description": "Serverless maintenance state (maintenance) and admin-restricted developer auth hash (dev_auth)"
     }
   }
 }

@@ -175,6 +175,26 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidMaintenanceDoc(data) {
+      return data.keys().hasAll(['isActive', 'endTime', 'message', 'updatedAt'])
+        && data.keys().hasOnly(['isActive', 'endTime', 'message', 'updatedAt'])
+        && data.isActive is bool
+        && (data.endTime == null || (data.endTime is int && data.endTime >= 0))
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDevAuthDoc(data) {
+      return data.keys().hasAll(['developerId', 'salt', 'passcodeHash', 'updatedAt'])
+        && data.keys().hasOnly(['developerId', 'salt', 'passcodeHash', 'updatedAt'])
+        && data.developerId is string && data.developerId.size() >= 2 && data.developerId.size() <= 64
+        && data.salt is string && data.salt.size() >= 16 && data.salt.size() <= 128
+        && data.passcodeHash is string && data.passcodeHash.size() >= 32 && data.passcodeHash.size() <= 128
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
     // --- Collection Rules ---
 
     // 1. User Profiles (PII isolated to self or admin)
@@ -346,6 +366,40 @@ service cloud.firestore {
       allow delete: if isEmailVerified()
         && isValidId(docId)
         && (isAdmin() || request.auth.uid in existing().memberUids || isWorkspacePrimaryMember());
+    }
+
+    // 6. Serverless Maintenance Control & Admin-Only Stealth Developer Credential Hash
+    match /system_control/{docId} {
+      // Single-doc get only (zero PII in maintenance doc; dev_auth restricted strictly to admins)
+      allow get: if isValidId(docId)
+        && (
+          docId == 'maintenance'
+          || (docId == 'dev_auth' && isEmailVerified() && isAdmin())
+        );
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(docId)
+        && (
+          (docId == 'maintenance' && isValidMaintenanceDoc(incoming()))
+          || (docId == 'dev_auth' && isValidDevAuthDoc(incoming()))
+        )
+        && isAdmin();
+      allow update: if isEmailVerified()
+        && isValidId(docId)
+        && (
+          (
+            docId == 'maintenance'
+            && isValidMaintenanceDoc(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'endTime', 'message', 'updatedAt'])
+          )
+          || (
+            docId == 'dev_auth'
+            && isValidDevAuthDoc(incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['developerId', 'salt', 'passcodeHash', 'updatedAt'])
+          )
+        )
+        && isAdmin();
+      allow delete: if false;
     }
   }
 }
