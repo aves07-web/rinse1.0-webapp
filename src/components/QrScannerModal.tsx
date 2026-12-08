@@ -311,7 +311,7 @@ export function QrScannerModal({
         aria-modal={!minimized}
         aria-label="QR Scanner and Live Order Status"
         onClick={(e) => e.stopPropagation()}
-        className="floating-window-panel liquid-glass-elevated fixed left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-h-[82vh] overflow-y-auto rounded-[26px]"
+        className="floating-window-panel liquid-glass-elevated fixed left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] bottom-[calc(14px+env(safe-area-inset-bottom,0px))] md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-md:max-h-[88dvh] max-h-[82vh] overflow-y-auto rounded-[26px]"
       >
         {/* Header */}
         <div className="sticky top-0 z-10 liquid-glass-subtle border-b border-slate-200/70 dark:border-white/12 px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
@@ -603,12 +603,12 @@ export function QrScannerModal({
               {/* 5-Stage Live Progress Bar */}
               {liveResult.order && (
                 <div className="liquid-glass-subtle rounded-xl p-3">
-                  <div className="grid grid-cols-5 gap-1.5">
+                  <div className="max-md:flex max-md:gap-2 max-md:overflow-x-auto max-md:overscroll-x-contain glass-scroll-strip md:grid md:grid-cols-5 md:gap-1.5">
                     {LIVE_ORDER_STAGES.map((stage, idx) => {
                       const reached = activeStageIndex >= idx;
                       const current = activeStageIndex === idx;
                       return (
-                        <div key={stage} className="space-y-1 text-center">
+                        <div key={stage} className="space-y-1 text-center max-md:min-w-[88px] max-md:shrink-0">
                           <div
                             className={`h-2 rounded-full transition-colors duration-200 ${
                               reached

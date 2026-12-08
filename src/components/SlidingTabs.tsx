@@ -65,51 +65,55 @@ export function SlidingTabs<T extends string>({
 
   return (
     <div
-      ref={containerRef}
-      role="tablist"
-      aria-label={ariaLabel}
-      className={`liquid-glass-subtle relative inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full ${className}`}
+      className={`liquid-glass-subtle inline-flex max-md:flex max-md:w-full max-md:overflow-x-auto max-md:overscroll-x-contain glass-scroll-strip p-1 rounded-xl max-w-full ${className}`}
     >
-      {indicator.ready && indicator.width > 0 && (
-        <span
-          aria-hidden="true"
-          className="sliding-tab-indicator pointer-events-none absolute top-0 left-0 rounded-lg bg-white/65 dark:bg-white/14 border border-white/60 dark:border-white/25 shadow-[0_2px_10px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
-          style={{
-            width: `${indicator.width}px`,
-            height: `${indicator.height}px`,
-            transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
-          }}
-        />
-      )}
-      {options.map((opt) => {
-        const isActive = opt.id === value;
-        return (
-          <button
-            key={opt.id}
-            ref={(el) => {
-              if (el) btnRefs.current.set(opt.id, el);
-              else btnRefs.current.delete(opt.id);
+      <div
+        ref={containerRef}
+        role="tablist"
+        aria-label={ariaLabel}
+        className="relative inline-flex items-center gap-1 min-w-max md:min-w-0 md:flex-wrap"
+      >
+        {indicator.ready && indicator.width > 0 && (
+          <span
+            aria-hidden="true"
+            className="sliding-tab-indicator pointer-events-none absolute top-0 left-0 rounded-lg bg-white/65 dark:bg-white/14 border border-white/60 dark:border-white/25 shadow-[0_2px_10px_rgba(15,23,42,0.08)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
+            style={{
+              width: `${indicator.width}px`,
+              height: `${indicator.height}px`,
+              transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
             }}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChange(opt.id)}
-            className={`relative z-10 inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 active:scale-[0.97] ${
-              isActive
-                ? 'text-slate-950 dark:text-white font-semibold'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-            }`}
-          >
-            {opt.icon}
-            <span>{opt.label}</span>
-            {typeof opt.count === 'number' && (
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                ({opt.count})
-              </span>
-            )}
-          </button>
-        );
-      })}
+          />
+        )}
+        {options.map((opt) => {
+          const isActive = opt.id === value;
+          return (
+            <button
+              key={opt.id}
+              ref={(el) => {
+                if (el) btnRefs.current.set(opt.id, el);
+                else btnRefs.current.delete(opt.id);
+              }}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onChange(opt.id)}
+              className={`relative z-10 inline-flex items-center gap-1.5 min-h-[36px] md:min-h-[32px] px-2.5 py-1 text-xs font-medium rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 active:scale-[0.97] ${
+                isActive
+                  ? 'text-slate-950 dark:text-white font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+              }`}
+            >
+              {opt.icon}
+              <span>{opt.label}</span>
+              {typeof opt.count === 'number' && (
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  ({opt.count})
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

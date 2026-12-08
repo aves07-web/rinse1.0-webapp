@@ -546,41 +546,45 @@ export function ReportsView({
           ariaLabel="Report category tabs"
         />
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {(['Daily', 'Weekly', 'Monthly', 'Yearly', 'All'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => applyPreset(p)}
-              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl transition-all ${
-                rangePreset === p
-                  ? 'btn-primary'
-                  : 'btn-secondary'
-              }`}
-            >
-              {p}
-            </button>
-          ))}
-          <input
-            type="date"
-            aria-label="From Date"
-            value={fromDate}
-            onChange={(e) => {
-              setRangePreset('Custom');
-              setFromDate(e.target.value);
-            }}
-            className="min-h-[38px] px-2.5 py-1 rounded-xl border font-mono text-slate-900 dark:text-slate-100"
-          />
-          <span className="text-slate-400">to</span>
-          <input
-            type="date"
-            aria-label="To Date"
-            value={toDate}
-            onChange={(e) => {
-              setRangePreset('Custom');
-              setToDate(e.target.value);
-            }}
-            className="min-h-[38px] px-2.5 py-1 rounded-xl border font-mono text-slate-900 dark:text-slate-100"
-          />
+        <div className="flex flex-wrap items-center gap-2 text-xs max-md:w-full">
+          <div className="flex items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:flex-nowrap glass-scroll-strip pb-0.5 md:pb-0">
+            {(['Daily', 'Weekly', 'Monthly', 'Yearly', 'All'] as const).map((p) => (
+              <button
+                key={p}
+                onClick={() => applyPreset(p)}
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                  rangePreset === p
+                    ? 'btn-primary'
+                    : 'btn-secondary'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+            <input
+              type="date"
+              aria-label="From Date"
+              value={fromDate}
+              onChange={(e) => {
+                setRangePreset('Custom');
+                setFromDate(e.target.value);
+              }}
+              className="min-h-[38px] px-2.5 py-1 rounded-xl border font-mono text-slate-900 dark:text-slate-100 flex-1 min-w-[130px] md:flex-none md:min-w-0"
+            />
+            <span className="text-slate-400 shrink-0">to</span>
+            <input
+              type="date"
+              aria-label="To Date"
+              value={toDate}
+              onChange={(e) => {
+                setRangePreset('Custom');
+                setToDate(e.target.value);
+              }}
+              className="min-h-[38px] px-2.5 py-1 rounded-xl border font-mono text-slate-900 dark:text-slate-100 flex-1 min-w-[130px] md:flex-none md:min-w-0"
+            />
+          </div>
         </div>
       </div>
 

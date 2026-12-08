@@ -1295,8 +1295,8 @@ export function OrdersView({
                     </div>
 
                     {/* Compact Row 2: Total / Due + Date + 1-Tap Stage Advance */}
-                    <div className="flex items-center justify-between gap-2 pl-5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                      <div className="flex items-center gap-2 min-w-0 truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pl-5 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(o.totalAmount, sym)}
                         </span>
@@ -1321,7 +1321,7 @@ export function OrdersView({
                             setSelectedOrderId(o.id);
                             quickAdvance.onRun();
                           }}
-                          className="shrink-0 min-h-[28px] px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-[#0071E3]/12 dark:bg-sky-500/20 text-[#0071E3] dark:text-sky-300 border border-[#0071E3]/30 dark:border-sky-400/35 hover:bg-[#0071E3] hover:text-white dark:hover:bg-sky-500 dark:hover:text-white transition-colors whitespace-nowrap"
+                          className="shrink-0 min-h-[38px] md:min-h-[28px] px-2.5 py-1 md:py-0.5 rounded-lg text-[11px] font-semibold bg-[#0071E3]/12 dark:bg-sky-500/20 text-[#0071E3] dark:text-sky-300 border border-[#0071E3]/30 dark:border-sky-400/35 hover:bg-[#0071E3] hover:text-white dark:hover:bg-sky-500 dark:hover:text-white transition-colors whitespace-nowrap"
                         >
                           {quickAdvance.label} →
                         </button>
@@ -1489,7 +1489,7 @@ export function OrdersView({
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     {isOwner && onOwnerCustomizeOrder && (
                       <button
                         type="button"
@@ -1525,27 +1525,27 @@ export function OrdersView({
                           setCustNotes(activeOrder.notes || '');
                           setCustomizeOrderOpen(true);
                         }}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 active:scale-[0.97]"
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25 active:scale-[0.97] whitespace-nowrap"
                         title="Owner Customize Order, Items, Dates & Payments"
                       >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                         Customize
                       </button>
                     )}
                     {activeOrder.invoiceId && (
                       <button
                         onClick={() => onOpenDocument('invoice', activeOrder.invoiceId!)}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl btn-secondary active:scale-[0.97]"
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl btn-secondary active:scale-[0.97] whitespace-nowrap"
                       >
-                        <FileText className="w-3.5 h-3.5" />
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
                         Invoice {activeOrder.invoiceId}
                       </button>
                     )}
                     <button
                       onClick={() => onOpenDocument('token', activeOrder.id)}
-                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl btn-secondary active:scale-[0.97]"
+                      className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl btn-secondary active:scale-[0.97] whitespace-nowrap"
                     >
-                      <Tag className="w-3.5 h-3.5" />
+                      <Tag className="w-3.5 h-3.5 shrink-0" />
                       Print Token / QR
                     </button>
                     {onRequestDelete && (

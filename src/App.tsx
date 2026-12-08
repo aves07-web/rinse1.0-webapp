@@ -7646,7 +7646,7 @@ export default function App() {
   return (
     <div
       data-theme={activeTheme}
-      className="min-h-screen flex bg-transparent text-slate-900 dark:text-slate-100"
+      className="min-h-screen flex bg-transparent text-slate-900 dark:text-slate-100 max-w-[100vw] overflow-x-clip relative"
     >
       {/* Collapsible Desktop Sidebar + Tablet/Mobile Drawer */}
       <AppSidebar
@@ -7678,7 +7678,7 @@ export default function App() {
       />
 
       {/* Main Workspace Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col overflow-x-clip">
         {/* Global Top Bar — Pure Optical Glass with Mobile Scroll-Collapse */}
         <header
           className={`no-print sticky top-0 z-30 h-14 liquid-glass-elevated border-x-0 border-t-0 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 transition-[transform,opacity,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -7708,7 +7708,7 @@ export default function App() {
                     setActiveSection('dashboard');
                   }
                 }}
-                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[110px] sm:max-w-[180px]"
+                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[92px] sm:max-w-[180px]"
               >
                 {state.settings.companyName || 'Rinse'}
               </button>
@@ -7727,7 +7727,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setQuickSearchOpen(true)}
-            className="md:hidden flex-1 min-w-0 max-w-[190px] flex items-center gap-1.5 px-3 h-9 rounded-full liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300"
+            className="md:hidden flex-1 min-w-0 max-w-[160px] flex items-center gap-1.5 px-2.5 h-9 rounded-full liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300"
             aria-label="Search orders, clients, tasks"
           >
             <Search className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-300 shrink-0" />
@@ -7922,7 +7922,7 @@ export default function App() {
         )}
 
         {/* Main Content Viewport */}
-        <main className="flex-1 px-3 sm:px-6 pt-4 sm:pt-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
+        <main className="relative z-[1] flex-1 px-3 sm:px-6 pt-4 sm:pt-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
           {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
             <DashboardView
               state={state}
@@ -8724,14 +8724,14 @@ export default function App() {
           <button
             type="button"
             onClick={() => setDevControlModalOpen(true)}
-            className={`no-print fixed bottom-20 lg:bottom-4 left-4 z-[65] inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border backdrop-blur-md transition-colors ${
+            className={`no-print fixed max-md:right-4 max-md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] md:bottom-20 lg:bottom-4 md:left-4 z-40 inline-flex items-center gap-2 min-h-[38px] px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border backdrop-blur-md transition-colors whitespace-nowrap ${
               maintenanceLocked
                 ? 'bg-rose-600/95 text-white border-rose-400/50 hover:bg-rose-700'
                 : 'bg-slate-900/90 text-white border-white/15 hover:bg-slate-800'
             }`}
             title="Open Developer Maintenance Control (Ctrl+Shift+D)"
           >
-            <Wrench className="w-3.5 h-3.5" />
+            <Wrench className="w-3.5 h-3.5 shrink-0" />
             <span>{maintenanceLocked ? 'Dev · Maintenance ON' : 'Dev Controls'}</span>
           </button>
           <DeveloperMaintenanceModal

@@ -621,7 +621,7 @@ export function DocumentsPrintView({
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                   Thermal Paper Size
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setTokenWidthMm(58)}
@@ -735,7 +735,7 @@ export function DocumentsPrintView({
               )}
             </div>
 
-            <div className="lg:col-span-7 flex items-center justify-center p-6 liquid-glass rounded-2xl overflow-x-auto">
+            <div className="lg:col-span-7 flex items-center justify-center p-3 sm:p-6 liquid-glass rounded-2xl overflow-x-auto">
               {order ? (
                 <div
                   className="print-only-container thermal-token-sheet bg-white border border-slate-300 rounded-md p-3.5 text-black font-mono shadow-sm flex flex-col gap-2.5"

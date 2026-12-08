@@ -694,6 +694,110 @@ button:not(:disabled):active,
   print-color-adjust: exact;
 }
 
+/* ============================================================================
+   MOBILE VIEWPORT OPTIMIZATION (STRICTLY SCOPED <= 767px — DESKTOP UNTOUCHED)
+   ============================================================================ */
+@media (max-width: 767px) {
+  body {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  h1:not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) {
+    font-size: clamp(18px, 5vw, 22px);
+    line-height: 1.25;
+  }
+
+  /* Pure Optical Liquid Glass refraction & crisp high-contrast mobile legibility */
+  .liquid-glass,
+  .liquid-glass-elevated,
+  .liquid-glass-subtle,
+  .liquid-glass-popover,
+  .liquid-glass-dock {
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+  }
+
+  .dark :is(p, span, td, th, label, li):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *),
+  [data-theme="dark"] :is(p, span, td, th, label, li):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+
+  .dark :is(h1, h2, h3, strong, .text-slate-900, .text-slate-800, .text-\[\#172033\]):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *),
+  [data-theme="dark"] :is(h1, h2, h3, strong, .text-slate-900, .text-slate-800, .text-\[\#172033\]):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) {
+    color: #ffffff;
+  }
+
+  /* Readable minimum 13px–14px inputs & table cells (prevent iOS zoom & squished tables) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *),
+  textarea:not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *),
+  select:not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) {
+    font-size: 14px;
+    min-height: 40px;
+  }
+
+  /* Dedicated horizontal scroll containers (tables, filter strips, tab bars) */
+  .overflow-x-auto:not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *),
+  .glass-scroll-strip {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar,
+  .glass-scroll-strip::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar-track,
+  .glass-scroll-strip::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .overflow-x-auto::-webkit-scrollbar-thumb,
+  .glass-scroll-strip::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 9999px;
+  }
+
+  .dark .overflow-x-auto::-webkit-scrollbar-thumb,
+  .dark .glass-scroll-strip::-webkit-scrollbar-thumb,
+  [data-theme="dark"] .overflow-x-auto::-webkit-scrollbar-thumb,
+  [data-theme="dark"] .glass-scroll-strip::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  /* Subtle right-edge scroll hint on horizontal tab & chip strips */
+  .glass-scroll-strip {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 10px), rgba(0, 0, 0, 0.65) 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 10px), rgba(0, 0, 0, 0.65) 100%);
+  }
+
+  /* Preserve multi-column table geometry inside scroll containers */
+  .erp-table,
+  table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) {
+    min-width: 640px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) :is(th, td) {
+    font-size: 13px;
+  }
+
+  table:not(.a4-invoice-table):not(.a4-invoice-sheet *):not(.thermal-token-sheet *):not(.print-only-container *) :is(button, a) {
+    white-space: nowrap;
+  }
+
+  /* Clean mobile touch targets & non-wrapping labels for primary/secondary/danger action buttons */
+  :is(.btn-primary, .btn-secondary, .btn-danger):not(.a4-invoice-sheet *):not(.thermal-token-sheet *) {
+    min-height: 38px;
+    padding: 8px 14px;
+    white-space: nowrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

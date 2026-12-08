@@ -1370,7 +1370,7 @@ export function AnalyticsView({
             </span>
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {moneySources.map((acc) => (
             <div
               key={acc.code}
@@ -1398,31 +1398,33 @@ export function AnalyticsView({
           isScrolled ? 'py-2.5 px-3.5 liquid-glass-elevated' : 'p-3.5 liquid-glass'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-slate-300 pr-1">
-            <Filter className="w-3.5 h-3.5 text-[#1677E8] dark:text-[#38BDF8]" />
-            Range
-          </span>
-          {(['Today', 'Weekly', 'Monthly', 'Yearly'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => applyPreset(p)}
-              className={`h-8 px-2.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap ${
-                preset === p
-                  ? 'btn-primary'
-                  : 'btn-secondary'
-              }`}
-            >
-              {p}
-            </button>
-          ))}
-          {preset === 'Custom' && (
-            <span className="h-8 inline-flex items-center px-2.5 text-[11px] font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 border border-[#1677E8]/30 dark:border-sky-400/30">
-              Custom
+        <div className="flex flex-wrap items-center gap-1.5 max-md:w-full">
+          <div className="flex items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:flex-nowrap glass-scroll-strip pb-0.5 md:pb-0">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-slate-300 pr-1 shrink-0">
+              <Filter className="w-3.5 h-3.5 text-[#1677E8] dark:text-[#38BDF8]" />
+              Range
             </span>
-          )}
-          <div className="flex items-center gap-1.5 pl-0.5">
+            {(['Today', 'Weekly', 'Monthly', 'Yearly'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => applyPreset(p)}
+                className={`h-8 px-2.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                  preset === p
+                    ? 'btn-primary'
+                    : 'btn-secondary'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+            {preset === 'Custom' && (
+              <span className="h-8 inline-flex items-center px-2.5 text-[11px] font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 border border-[#1677E8]/30 dark:border-sky-400/30 whitespace-nowrap shrink-0">
+                Custom
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pl-0.5 max-md:w-full">
             <input
               type="date"
               aria-label="Start date"
@@ -1431,9 +1433,9 @@ export function AnalyticsView({
                 setPreset('Custom');
                 setFromDate(e.target.value);
               }}
-              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100"
+              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100 flex-1 min-w-[130px] md:flex-none md:min-w-0"
             />
-            <span className="text-[11px] text-[#718096] dark:text-slate-400">to</span>
+            <span className="text-[11px] text-[#718096] dark:text-slate-400 shrink-0">to</span>
             <input
               type="date"
               aria-label="End date"
@@ -1442,7 +1444,7 @@ export function AnalyticsView({
                 setPreset('Custom');
                 setToDate(e.target.value);
               }}
-              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100"
+              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100 flex-1 min-w-[130px] md:flex-none md:min-w-0"
             />
           </div>
         </div>
@@ -1539,14 +1541,14 @@ export function AnalyticsView({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8] shrink-0" />
                 <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100">
                   Sales Share (Corporate vs Retail)
                 </h2>
                 {totalSalesShare > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-lg liquid-glass-subtle text-[#172033] dark:text-slate-200 tabular-nums">
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-lg liquid-glass-subtle text-[#172033] dark:text-slate-200 tabular-nums shrink-0">
                     {formatMoney(totalSalesShare, sym)}
                   </span>
                 )}
@@ -1555,7 +1557,7 @@ export function AnalyticsView({
                 Delivered-wise or Received-wise basis · Click any slice to inspect entries
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => exportPng(salesPieRef.current, 'sales-share.png')}
@@ -1654,14 +1656,14 @@ export function AnalyticsView({
         {/* Chart 2: Expense Category Donut */}
         <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8] shrink-0" />
                 <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100">
                   Expense Breakdown by Category
                 </h2>
                 {totalExpensePie > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-lg liquid-glass-subtle text-[#172033] dark:text-slate-200 tabular-nums">
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-lg liquid-glass-subtle text-[#172033] dark:text-slate-200 tabular-nums shrink-0">
                     {formatMoney(totalExpensePie, sym)}
                   </span>
                 )}
@@ -1670,7 +1672,7 @@ export function AnalyticsView({
                 Expenses, chemicals used &amp; payroll · Excludes Owner Draw &amp; Opening Balance · Click slice to inspect
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => exportPng(expensePieRef.current, 'expense-breakdown.png')}
@@ -1766,16 +1768,16 @@ export function AnalyticsView({
         {/* Chart 3: Cash Flow Candlestick */}
         <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100 flex items-center gap-2">
-                <CandlestickChart className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
-                Cash Flow Candlestick (Cash + Bank OHLC)
+                <CandlestickChart className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8] shrink-0" />
+                <span>Cash Flow Candlestick (Cash + Bank OHLC)</span>
               </h2>
               <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
                 Green = net inflow (close ≥ open) · Red = net outflow (close &lt; open) · From opening balance
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -1839,16 +1841,16 @@ export function AnalyticsView({
         {/* Chart 4: Sales Credit/Debit Candlestick */}
         <section className={`${effectiveCardClass} p-4 sm:p-5 space-y-3`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-[15px] font-semibold text-[#172033] dark:text-slate-100 flex items-center gap-2">
-                <CandlestickChart className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8]" />
-                Sales Credit / Debit Candlestick (Customer Dues OHLC)
+                <CandlestickChart className="w-4 h-4 text-[#1677E8] dark:text-[#38BDF8] shrink-0" />
+                <span>Sales Credit / Debit Candlestick (Customer Dues OHLC)</span>
               </h2>
               <p className="text-xs text-[#718096] dark:text-slate-400 mt-0.5">
                 Green = dues collected/reduced (close ≤ open) · Red = new credit dues added (close &gt; open)
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -2007,7 +2009,7 @@ export function AnalyticsView({
         )}
 
         {/* Mean & Median Stats */}
-        <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 grid grid-cols-3 gap-2.5 text-xs">
+        <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div className="p-3 rounded-xl liquid-glass-subtle">
             <span className="text-[#718096] dark:text-slate-400">Samples</span>
             <p className="text-base font-mono font-semibold text-[#172033] dark:text-slate-100 mt-0.5 tabular-nums">

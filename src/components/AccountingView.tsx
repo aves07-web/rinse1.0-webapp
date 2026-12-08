@@ -2022,7 +2022,7 @@ export function AccountingView({
                 </div>
 
                 {editAccTarget.type === 'Asset' && eaChannel === 'E-Wallet' && (
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Wallet Type</label>
                       <input

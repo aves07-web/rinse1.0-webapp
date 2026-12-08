@@ -1496,7 +1496,7 @@ export function OpeningBalanceView({
                   <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                     Add Retail Customer Inline
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
                       value={inlineCustName}
                       onChange={(e) => setInlineCustName(e.target.value)}
@@ -1960,7 +1960,7 @@ export function OpeningBalanceView({
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 Add Supplier Inline
               </p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input
                   value={inlineSupName}
                   onChange={(e) => setInlineSupName(e.target.value)}

@@ -141,9 +141,9 @@ export function FloatingBottomDock({
       {hasUtilityRow && (
         <div
           aria-label="Minimized Windows"
-          className={`no-print fixed left-3.5 right-3.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] lg:left-auto lg:right-5 lg:translate-x-0 lg:w-auto lg:bottom-5 z-40 flex items-center justify-end gap-2 pointer-events-none transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`no-print fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] lg:left-auto lg:right-5 lg:translate-x-0 lg:w-auto lg:bottom-5 z-40 flex items-center justify-end gap-2 max-md:flex-wrap pointer-events-none transition-[bottom] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             mobileCollapsed
-              ? 'max-md:bottom-[calc(20px+env(safe-area-inset-bottom,0px))] md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]'
+              ? 'max-md:left-[116px] max-md:bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:bottom-[calc(88px+env(safe-area-inset-bottom,0px))]'
               : 'bottom-[calc(88px+env(safe-area-inset-bottom,0px))]'
           }`}
         >
@@ -151,20 +151,20 @@ export function FloatingBottomDock({
             <button
               type="button"
               onClick={onOpenQuickOrder}
-              className="floating-dock-chip pointer-events-auto inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-full liquid-glass-elevated text-slate-900 dark:text-slate-100 text-xs font-semibold active:scale-[0.96] whitespace-nowrap"
+              className="floating-dock-chip pointer-events-auto inline-flex items-center gap-2 min-h-[44px] max-md:max-w-[155px] px-3.5 py-2 rounded-full liquid-glass-elevated text-slate-900 dark:text-slate-100 text-xs font-semibold active:scale-[0.96] whitespace-nowrap"
               title="Expand Draft Order"
             >
               <span
                 aria-hidden="true"
-                className={`w-2 h-2 rounded-full ${
+                className={`w-2 h-2 rounded-full shrink-0 ${
                   quickOrderDraftCount > 0 ? 'bg-[#1677E8] dark:bg-sky-400' : 'bg-emerald-500'
                 }`}
               />
-              <Plus className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400" />
-              <span>
+              <Plus className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400 shrink-0" />
+              <span className="truncate">
                 {quickOrderDraftCount > 0
-                  ? `Draft Order · ${quickOrderDraftCount} ${quickOrderDraftCount === 1 ? 'item' : 'items'}`
-                  : 'New Order Draft'}
+                  ? `Draft · ${quickOrderDraftCount} ${quickOrderDraftCount === 1 ? 'item' : 'items'}`
+                  : 'New Draft'}
               </span>
             </button>
           )}
@@ -173,17 +173,17 @@ export function FloatingBottomDock({
             <button
               type="button"
               onClick={onOpenQrScan}
-              className="floating-dock-chip pointer-events-auto inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-full liquid-glass-elevated text-slate-900 dark:text-slate-100 text-xs font-semibold active:scale-[0.96] whitespace-nowrap"
+              className="floating-dock-chip pointer-events-auto inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-full liquid-glass-elevated text-slate-900 dark:text-slate-100 text-xs font-semibold active:scale-[0.96] whitespace-nowrap shrink-0"
               title="Expand Live QR Scanner"
             >
               <span
                 aria-hidden="true"
-                className={`w-2 h-2 rounded-full ${
+                className={`w-2 h-2 rounded-full shrink-0 ${
                   qrHasLiveMatch ? 'bg-emerald-500' : 'bg-sky-400'
                 }`}
               />
-              <QrCode className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400" />
-              <span>QR Scanner</span>
+              <QrCode className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400 shrink-0" />
+              <span>QR Scan</span>
             </button>
           )}
 
@@ -204,7 +204,7 @@ export function FloatingBottomDock({
       {/* Standard 5-Button Floating Liquid Glass Bottom Dock (Always visible 768px-1023px; collapses below 768px on scroll down) */}
       <nav
         aria-label="Primary Bottom Navigation"
-        className={`no-print lg:hidden fixed left-3.5 right-3.5 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] bottom-[calc(14px+env(safe-area-inset-bottom,0px))] z-40 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`no-print lg:hidden fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[540px] bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:bottom-[calc(14px+env(safe-area-inset-bottom,0px))] z-40 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           mobileCollapsed || quickSheetOpen
             ? 'max-md:translate-y-24 max-md:opacity-0 max-md:pointer-events-none'
             : 'translate-y-0 opacity-100'
@@ -338,7 +338,7 @@ export function FloatingBottomDock({
           onClick={() => onQuickSheetOpenChange(true)}
           aria-label="Open quick search and navigation actions"
           aria-expanded={quickSheetOpen}
-          className={`no-print md:hidden fixed left-4 bottom-[calc(20px+env(safe-area-inset-bottom,0px))] z-50 h-12 px-3.5 rounded-full liquid-glass-dock inline-flex items-center gap-2 text-slate-900 dark:text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] ${
+          className={`no-print md:hidden fixed left-4 bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-40 h-12 px-3.5 rounded-full liquid-glass-dock inline-flex items-center gap-2 text-slate-900 dark:text-white transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.95] whitespace-nowrap ${
             mobileCollapsed
               ? 'scale-100 opacity-100 pointer-events-auto'
               : 'scale-75 opacity-0 pointer-events-none'
@@ -378,7 +378,7 @@ export function FloatingBottomDock({
 
           <div
             onClick={(e) => e.stopPropagation()}
-            className="liquid-orb-sheet-enter liquid-glass-popover fixed left-4 right-4 max-w-[368px] bottom-[calc(20px+env(safe-area-inset-bottom,0px))] z-10 rounded-[26px] p-3.5 space-y-3"
+            className="liquid-orb-sheet-enter liquid-glass-popover fixed left-4 right-4 max-w-[368px] bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-10 rounded-[26px] p-3.5 space-y-3"
           >
             {/* Header + Restore */}
             <div className="flex items-center justify-between gap-2 px-0.5">

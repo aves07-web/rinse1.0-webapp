@@ -309,73 +309,77 @@ export function TasksCalendarView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
-                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                  <div key={d} className="py-1">
-                    {d}
+              <div className="max-md:overflow-x-auto max-md:overscroll-x-contain">
+                <div className="max-md:min-w-[640px]">
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                      <div key={d} className="py-1">
+                        {d}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
-                {calendarCells.map((cell, idx) => {
-                  if (!cell) {
-                    return <div key={`empty-${idx}`} className="h-20 sm:h-24 rounded-xl bg-white/10 dark:bg-white/[0.02] border border-white/15 dark:border-white/[0.05]" />;
-                  }
-                  const { tasksOnDate, ordersOnDate } = getEventsForDate(cell.dateStr);
-                  const isSelected = cell.dateStr === selectedDateStr;
-                  const isToday = cell.dateStr === new Date().toISOString().slice(0, 10);
-                  const totalEvents = tasksOnDate.length + ordersOnDate.length;
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {calendarCells.map((cell, idx) => {
+                      if (!cell) {
+                        return <div key={`empty-${idx}`} className="h-20 sm:h-24 rounded-xl bg-white/10 dark:bg-white/[0.02] border border-white/15 dark:border-white/[0.05]" />;
+                      }
+                      const { tasksOnDate, ordersOnDate } = getEventsForDate(cell.dateStr);
+                      const isSelected = cell.dateStr === selectedDateStr;
+                      const isToday = cell.dateStr === new Date().toISOString().slice(0, 10);
+                      const totalEvents = tasksOnDate.length + ordersOnDate.length;
 
-                  return (
-                    <button
-                      key={cell.dateStr}
-                      onClick={() => setSelectedDateStr(cell.dateStr)}
-                      className={`h-20 sm:h-24 p-1.5 sm:p-2 rounded-xl text-left flex flex-col justify-between transition-all border ${
-                        isSelected
-                          ? 'bg-[#1677E8]/15 dark:bg-sky-500/20 border-[#0071E3] dark:border-[#38BDF8] shadow-sm'
-                          : 'liquid-glass-subtle hover:bg-white/35 dark:hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span
-                          className={`text-xs font-mono tabular-nums font-semibold ${
-                            isToday ? 'text-[#0071E3] dark:text-[#38BDF8]' : 'text-slate-700 dark:text-slate-200'
+                      return (
+                        <button
+                          key={cell.dateStr}
+                          onClick={() => setSelectedDateStr(cell.dateStr)}
+                          className={`h-20 sm:h-24 p-1.5 sm:p-2 rounded-xl text-left flex flex-col justify-between transition-all border ${
+                            isSelected
+                              ? 'bg-[#1677E8]/15 dark:bg-sky-500/20 border-[#0071E3] dark:border-[#38BDF8] shadow-sm'
+                              : 'liquid-glass-subtle hover:bg-white/35 dark:hover:bg-white/10'
                           }`}
                         >
-                          {cell.day}
-                        </span>
-                        {totalEvents > 0 && (
-                          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                            {totalEvents}
-                          </span>
-                        )}
-                      </div>
+                          <div className="flex items-center justify-between w-full">
+                            <span
+                              className={`text-xs font-mono tabular-nums font-semibold ${
+                                isToday ? 'text-[#0071E3] dark:text-[#38BDF8]' : 'text-slate-700 dark:text-slate-200'
+                              }`}
+                            >
+                              {cell.day}
+                            </span>
+                            {totalEvents > 0 && (
+                              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                                {totalEvents}
+                              </span>
+                            )}
+                          </div>
 
-                      <div className="space-y-1 overflow-hidden w-full">
-                        {tasksOnDate.slice(0, 2).map((t) => (
-                          <div
-                            key={t.id}
-                            className={`text-[10px] truncate font-medium ${
-                              t.status === 'Completed'
-                                ? 'text-slate-400 dark:text-slate-400 line-through'
-                                : t.priority === 'Urgent'
-                                ? 'text-red-600 dark:text-red-400'
-                                : 'text-[#0071E3] dark:text-[#38BDF8]'
-                            }`}
-                          >
-                            {t.title}
+                          <div className="space-y-1 overflow-hidden w-full">
+                            {tasksOnDate.slice(0, 2).map((t) => (
+                              <div
+                                key={t.id}
+                                className={`text-[10px] truncate font-medium ${
+                                  t.status === 'Completed'
+                                    ? 'text-slate-400 dark:text-slate-400 line-through'
+                                    : t.priority === 'Urgent'
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : 'text-[#0071E3] dark:text-[#38BDF8]'
+                                }`}
+                              >
+                                {t.title}
+                              </div>
+                            ))}
+                            {ordersOnDate.slice(0, 1).map((o) => (
+                              <div key={o.id} className="text-[10px] truncate text-emerald-700 dark:text-emerald-400 font-medium">
+                                Due: {o.id}
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                        {ordersOnDate.slice(0, 1).map((o) => (
-                          <div key={o.id} className="text-[10px] truncate text-emerald-700 dark:text-emerald-400 font-medium">
-                            Due: {o.id}
-                          </div>
-                        ))}
-                      </div>
-                    </button>
-                  );
-                })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Selected Date Breakdown */}
@@ -437,7 +441,7 @@ export function TasksCalendarView({
                     {selectedEvents.ordersOnDate.map((o) => (
                       <div
                         key={o.id}
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl liquid-glass-subtle"
+                        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl liquid-glass-subtle"
                       >
                         <div className="min-w-0">
                           <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">

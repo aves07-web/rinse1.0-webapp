@@ -502,7 +502,7 @@ export function QuickOrderFloatingWindow({
         aria-modal={!minimized}
         aria-label="New Quick Order"
         onClick={(e) => e.stopPropagation()}
-        className="floating-window-panel liquid-glass-elevated fixed left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-h-[82vh] flex flex-col rounded-[26px] overflow-hidden"
+        className="floating-window-panel liquid-glass-elevated fixed left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] bottom-[calc(14px+env(safe-area-inset-bottom,0px))] md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-md:max-h-[88dvh] max-h-[82vh] flex flex-col rounded-[26px] overflow-hidden"
       >
         {/* Top Bar */}
         <div className="px-4 sm:px-5 py-3 border-b border-slate-200/70 dark:border-white/12 flex items-center justify-between gap-3 shrink-0">
@@ -581,7 +581,7 @@ export function QuickOrderFloatingWindow({
               />
             </div>
 
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex gap-2 overflow-x-auto pb-1 glass-scroll-strip">
               {filteredCustomers.map((c) => {
                 const active = c.id === customerId;
                 return (
@@ -675,7 +675,7 @@ export function QuickOrderFloatingWindow({
             </div>
 
             {/* Active Service Strip */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 glass-scroll-strip">
               {activeServices.map((srv) => {
                 const active = srv.id === selectedServiceId;
                 return (
