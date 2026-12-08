@@ -26,6 +26,7 @@ import {
 import { getCorporateBrandColor } from '../utils/migration';
 import { useScrollMetrics } from '../hooks/useScrollMetrics';
 import { SlidingTabs } from './SlidingTabs';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 interface AnalyticsViewProps {
   state: ErpState;
@@ -202,14 +203,16 @@ export function AnalyticsView({
 
   const chartColors = useMemo(
     () => ({
-      tooltipBg: isDarkMode ? 'rgba(17, 22, 33, 0.96)' : '#ffffff',
-      tooltipBorder: isDarkMode ? 'rgba(255,255,255,0.14)' : '#E5EAF0',
-      tooltipText: isDarkMode ? '#F8FAFC' : '#172033',
-      mutedText: isDarkMode ? '#94A3B8' : '#718096',
-      legendText: isDarkMode ? '#CBD5E1' : '#475569',
-      pieBorder: isDarkMode ? '#111621' : '#ffffff',
-      splitLine: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
-      axisLine: isDarkMode ? 'rgba(255,255,255,0.18)' : '#CBD5E1',
+      tooltipBg: isDarkMode ? 'rgba(12, 18, 32, 0.78)' : 'rgba(246, 250, 255, 0.78)',
+      tooltipBorder: isDarkMode ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.65)',
+      tooltipExtraCss:
+        'backdrop-filter: blur(20px) saturate(190%); -webkit-backdrop-filter: blur(20px) saturate(190%); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);',
+      tooltipText: isDarkMode ? '#F8FAFC' : '#0F172A',
+      mutedText: isDarkMode ? '#94A3B8' : '#475569',
+      legendText: isDarkMode ? '#CBD5E1' : '#334155',
+      pieBorder: isDarkMode ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255, 255, 255, 0.65)',
+      splitLine: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.07)',
+      axisLine: isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.16)',
       bullish: isDarkMode ? '#10B981' : '#0D9B72',
       bearish: isDarkMode ? '#F43F5E' : '#E5484D',
       primary: isDarkMode ? '#38BDF8' : '#1677E8',
@@ -403,6 +406,7 @@ export function AnalyticsView({
         trigger: 'item',
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
+        extraCssText: chartColors.tooltipExtraCss,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
         formatter: (params: unknown) => {
           const p = params as { name: string; value: number; percent: number };
@@ -641,6 +645,7 @@ export function AnalyticsView({
         trigger: 'item',
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
+        extraCssText: chartColors.tooltipExtraCss,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
         formatter: (params: unknown) => {
           const p = params as { name: string; value: number; percent: number };
@@ -806,6 +811,7 @@ export function AnalyticsView({
         axisPointer: { type: 'cross' },
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
+        extraCssText: chartColors.tooltipExtraCss,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
         formatter: (params: unknown) => {
           const list = params as Array<{ dataIndex: number }>;
@@ -1021,6 +1027,7 @@ export function AnalyticsView({
         axisPointer: { type: 'cross' },
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
+        extraCssText: chartColors.tooltipExtraCss,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
         formatter: (params: unknown) => {
           const list = params as Array<{ dataIndex: number }>;
@@ -1269,6 +1276,7 @@ export function AnalyticsView({
         trigger: 'axis',
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
+        extraCssText: chartColors.tooltipExtraCss,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
         formatter: (params: unknown) => {
           const arr = params as Array<{ name: string; value: number }>;
@@ -1303,8 +1311,7 @@ export function AnalyticsView({
   );
 
   const netSalesRevenue = periodPnlSummary.totalRevenue || periodPnlSummary.netSalesBilled;
-  const effectiveCardClass =
-    'bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 rounded-[12px] shadow-[0_1px_2px_rgba(23,32,51,0.04)]';
+  const effectiveCardClass = 'liquid-glass rounded-2xl';
 
   return (
     <div className="space-y-4">
@@ -1340,7 +1347,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-[10px] bg-[#EFF6FF] dark:bg-sky-500/15 border border-[#BFDBFE] dark:border-sky-400/30 text-[#1677E8] dark:text-[#38BDF8] hover:bg-[#DBEAFE] dark:hover:bg-sky-500/25 active:scale-[0.98] transition-all"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/35 dark:border-sky-400/35 text-[#1677E8] dark:text-[#38BDF8] hover:bg-[#1677E8]/20 dark:hover:bg-sky-500/28 transition-all"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -1367,7 +1374,7 @@ export function AnalyticsView({
           {moneySources.map((acc) => (
             <div
               key={acc.code}
-              className="px-3 py-2.5 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10 flex items-center justify-between gap-2"
+              className="px-3 py-2.5 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
                 <p className="text-xs font-medium text-[#172033] dark:text-slate-100 truncate">
@@ -1387,10 +1394,8 @@ export function AnalyticsView({
 
       {/* Date Range, Aggregation & Customer Scope Bar */}
       <section
-        className={`sticky-filter-bar md:sticky md:top-[4.15rem] z-10 rounded-[12px] bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 ${
-          isScrolled
-            ? 'py-2.5 px-3.5 shadow-[0_6px_20px_rgba(23,32,51,0.08)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
-            : 'p-3.5 shadow-[0_1px_2px_rgba(23,32,51,0.04)]'
+        className={`sticky-filter-bar md:sticky md:top-[4.15rem] z-10 rounded-2xl flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 ${
+          isScrolled ? 'py-2.5 px-3.5 liquid-glass-elevated' : 'p-3.5 liquid-glass'
         }`}
       >
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1403,17 +1408,17 @@ export function AnalyticsView({
               key={p}
               type="button"
               onClick={() => applyPreset(p)}
-              className={`h-8 px-2.5 text-xs font-medium rounded-[8px] border transition-colors whitespace-nowrap ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap ${
                 preset === p
-                  ? 'bg-[#1677E8] border-[#1677E8] text-white'
-                  : 'bg-white dark:bg-[#0D111A] border-[#D7E0EA] dark:border-white/14 text-[#475569] dark:text-slate-200 hover:border-[#1677E8] hover:text-[#1677E8] dark:hover:text-[#38BDF8]'
+                  ? 'btn-primary'
+                  : 'btn-secondary'
               }`}
             >
               {p}
             </button>
           ))}
           {preset === 'Custom' && (
-            <span className="h-8 inline-flex items-center px-2.5 text-[11px] font-medium rounded-[8px] bg-[#EFF6FF] dark:bg-sky-500/15 text-[#1677E8] dark:text-sky-300 border border-[#BFDBFE] dark:border-sky-400/30">
+            <span className="h-8 inline-flex items-center px-2.5 text-[11px] font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 border border-[#1677E8]/30 dark:border-sky-400/30">
               Custom
             </span>
           )}
@@ -1426,7 +1431,7 @@ export function AnalyticsView({
                 setPreset('Custom');
                 setFromDate(e.target.value);
               }}
-              className="h-8 px-2 text-xs font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100"
             />
             <span className="text-[11px] text-[#718096] dark:text-slate-400">to</span>
             <input
@@ -1437,7 +1442,7 @@ export function AnalyticsView({
                 setPreset('Custom');
                 setToDate(e.target.value);
               }}
-              className="h-8 px-2 text-xs font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100"
             />
           </div>
         </div>
@@ -1453,14 +1458,14 @@ export function AnalyticsView({
             ariaLabel="Chart time grouping"
           />
 
-          <select
+          <LiquidGlassSelect
             aria-label="Customer scope"
             value={customerScope}
             onChange={(e) => {
               setCustomerScope(e.target.value);
               setDrillSlice(null);
             }}
-            className="h-9 px-2.5 text-xs font-medium rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+            className="h-9 px-2.5 text-xs font-medium rounded-[8px] text-[#172033] dark:text-slate-100"
           >
             <option value="ALL">All Customers (Retail + Corporate)</option>
             <option value="RETAIL">Retail Customers Only</option>
@@ -1469,7 +1474,7 @@ export function AnalyticsView({
                 {c.name} ({c.billingBasis})
               </option>
             ))}
-          </select>
+          </LiquidGlassSelect>
 
           {hasCustomFilters && (
             <button
@@ -1541,7 +1546,7 @@ export function AnalyticsView({
                   Sales Share (Corporate vs Retail)
                 </h2>
                 {totalSalesShare > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-[6px] bg-[#F1F5F9] dark:bg-white/[0.06] text-[#172033] dark:text-slate-200 tabular-nums">
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-lg liquid-glass-subtle text-[#172033] dark:text-slate-200 tabular-nums">
                     {formatMoney(totalSalesShare, sym)}
                   </span>
                 )}
@@ -1656,7 +1661,7 @@ export function AnalyticsView({
                   Expense Breakdown by Category
                 </h2>
                 {totalExpensePie > 0 && (
-                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-[6px] bg-[#F1F5F9] dark:bg-white/[0.06] text-[#172033] dark:text-slate-200 tabular-nums">
+                  <span className="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-lg liquid-glass-subtle text-[#172033] dark:text-slate-200 tabular-nums">
                     {formatMoney(totalExpensePie, sym)}
                   </span>
                 )}
@@ -1931,7 +1936,7 @@ export function AnalyticsView({
                     setHistBinStep('');
                     setHistBinCount(Math.max(3, Math.min(16, Number(e.target.value) || 6)));
                   }}
-                  className="w-14 h-8 px-2 font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                  className="w-14 h-8 px-2 font-mono rounded-xl border text-[#172033] dark:text-slate-100"
                 />
                 <label className="text-[#718096] dark:text-slate-400">or Step:</label>
                 <input
@@ -1940,7 +1945,7 @@ export function AnalyticsView({
                   placeholder="Auto"
                   value={histBinStep}
                   onChange={(e) => setHistBinStep(e.target.value)}
-                  className="w-20 h-8 px-2 font-mono rounded-[8px] bg-white dark:bg-[#0D111A] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                  className="w-20 h-8 px-2 font-mono rounded-xl border text-[#172033] dark:text-slate-100"
                 />
               </div>
             )}
@@ -2002,14 +2007,14 @@ export function AnalyticsView({
         )}
 
         {/* Mean & Median Stats */}
-        <div className="pt-3 border-t border-[#E5EAF0] dark:border-white/10 grid grid-cols-3 gap-2.5 text-xs">
-          <div className="p-3 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10">
+        <div className="pt-3 border-t border-slate-200/60 dark:border-white/10 grid grid-cols-3 gap-2.5 text-xs">
+          <div className="p-3 rounded-xl liquid-glass-subtle">
             <span className="text-[#718096] dark:text-slate-400">Samples</span>
             <p className="text-base font-mono font-semibold text-[#172033] dark:text-slate-100 mt-0.5 tabular-nums">
               {histogramData.sampleCount}
             </p>
           </div>
-          <div className="p-3 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10">
+          <div className="p-3 rounded-xl liquid-glass-subtle">
             <span className="text-[#718096] dark:text-slate-400">Mean (Average)</span>
             <p className="text-base font-mono font-semibold text-[#1677E8] dark:text-[#38BDF8] mt-0.5 tabular-nums">
               {histTab === 'hourOfDay'
@@ -2019,7 +2024,7 @@ export function AnalyticsView({
                 : formatMoney(histogramData.stats.mean, sym)}
             </p>
           </div>
-          <div className="p-3 rounded-[10px] bg-[#F8FAFC] dark:bg-white/[0.03] border border-[#E5EAF0] dark:border-white/10">
+          <div className="p-3 rounded-xl liquid-glass-subtle">
             <span className="text-[#718096] dark:text-slate-400">Median (Middle Value)</span>
             <p className="text-base font-mono font-semibold text-[#172033] dark:text-slate-100 mt-0.5 tabular-nums">
               {histTab === 'hourOfDay'

@@ -31,6 +31,7 @@ import {
   toDateInputValue,
 } from '../utils/accounting';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 interface OpeningBalanceViewProps {
   state: ErpState;
@@ -336,7 +337,7 @@ export function OpeningBalanceView({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs tabular-nums">
-            <div className="p-4 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-1.5">
+            <div className="p-4 rounded-xl liquid-glass-subtle space-y-1.5">
               <p className="font-semibold text-slate-500 dark:text-slate-400">Opening Assets</p>
               <p className="text-xl font-mono font-semibold text-slate-900 dark:text-slate-100">
                 {formatMoney(totals.totalAssets, sym)}
@@ -346,7 +347,7 @@ export function OpeningBalanceView({
                 {formatMoney(totals.retailAR + totals.corpAR, sym)}
               </p>
             </div>
-            <div className="p-4 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-1.5">
+            <div className="p-4 rounded-xl liquid-glass-subtle space-y-1.5">
               <p className="font-semibold text-slate-500 dark:text-slate-400">Opening Liabilities</p>
               <p className="text-xl font-mono font-semibold text-slate-900 dark:text-slate-100">
                 {formatMoney(totals.totalLiabilities, sym)}
@@ -355,7 +356,7 @@ export function OpeningBalanceView({
                 Suppliers {formatMoney(totals.supPayables, sym)} · Loans {formatMoney(totals.loans, sym)}
               </p>
             </div>
-            <div className="p-4 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-1.5">
+            <div className="p-4 rounded-xl liquid-glass-subtle space-y-1.5">
               <p className="font-semibold text-slate-500 dark:text-slate-400">Opening Capital &amp; Equity</p>
               <p className="text-xl font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8]">
                 {formatMoney(totals.ownerCap + totals.difference, sym)}
@@ -497,36 +498,36 @@ export function OpeningBalanceView({
                   type="date"
                   value={adjDate}
                   onChange={(e) => setAdjDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Debit Account</label>
-                <select
+                <LiquidGlassSelect
                   value={adjDebit}
                   onChange={(e) => setAdjDebit(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.accounts.map((a) => (
                     <option key={a.code} value={a.code}>
                       {a.code} · {a.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Credit Account</label>
-                <select
+                <LiquidGlassSelect
                   value={adjCredit}
                   onChange={(e) => setAdjCredit(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.accounts.map((a) => (
                     <option key={a.code} value={a.code}>
                       {a.code} · {a.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Amount ({sym})</label>
@@ -538,12 +539,12 @@ export function OpeningBalanceView({
                   value={adjAmount}
                   onChange={(e) => setAdjAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <button
                 type="submit"
-                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] whitespace-nowrap active:scale-[0.97]"
+                className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-semibold rounded-xl btn-primary whitespace-nowrap active:scale-[0.97]"
               >
                 Post Adjustment
               </button>
@@ -554,7 +555,7 @@ export function OpeningBalanceView({
               value={adjReason}
               onChange={(e) => setAdjReason(e.target.value)}
               placeholder="Reason / audit note for adjustment..."
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
             />
           </form>
         )}
@@ -617,28 +618,28 @@ export function OpeningBalanceView({
                     required
                     value={ejDate}
                     onChange={(e) => setEjDate(e.target.value)}
-                    className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                    className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Category</label>
-                  <select
+                  <LiquidGlassSelect
                     value={ejCategory}
                     onChange={(e) => setEjCategory(e.target.value as JournalEntry['category'])}
-                    className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full min-h-[38px] px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     <option value="Opening Balance">Opening Balance</option>
                     <option value="Opening Adjustment">Opening Adjustment</option>
                     <option value="Sudden Adjustment">Sudden Adjustment</option>
                     <option value="Transfer">Transfer</option>
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Reference</label>
                   <input
                     value={ejRef}
                     onChange={(e) => setEjRef(e.target.value)}
-                    className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                    className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -649,7 +650,7 @@ export function OpeningBalanceView({
                   required
                   value={ejDesc}
                   onChange={(e) => setEjDesc(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
 
@@ -657,9 +658,9 @@ export function OpeningBalanceView({
                 {ejLines.map((line, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
+                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl liquid-glass-subtle"
                   >
-                    <select
+                    <LiquidGlassSelect
                       value={line.accountCode}
                       onChange={(e) => {
                         const code = e.target.value;
@@ -672,14 +673,14 @@ export function OpeningBalanceView({
                           )
                         );
                       }}
-                      className="col-span-6 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-6 min-h-[36px] px-2.5 py-1.5 rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {state.accounts.map((a) => (
                         <option key={a.code} value={a.code}>
                           {a.code} · {a.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                     <input
                       type="number"
                       min={0}
@@ -693,7 +694,7 @@ export function OpeningBalanceView({
                           )
                         );
                       }}
-                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                     <input
                       type="number"
@@ -708,7 +709,7 @@ export function OpeningBalanceView({
                           )
                         );
                       }}
-                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                     <div className="col-span-2 flex justify-end">
                       <button
@@ -831,7 +832,7 @@ export function OpeningBalanceView({
             {Math.round((step / STEPS.length) * 100)}%
           </span>
         </div>
-        <div className="h-2 rounded-full bg-slate-200/80 dark:bg-[#182032] overflow-hidden">
+        <div className="h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
           <div
             className="h-full bg-[#0071E3] dark:bg-[#38BDF8] transition-all duration-200"
             style={{ width: `${(step / STEPS.length) * 100}%` }}
@@ -843,10 +844,10 @@ export function OpeningBalanceView({
               key={s.id}
               type="button"
               onClick={() => setStep(s.id)}
-              className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap active:scale-[0.97] ${
+              className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-colors whitespace-nowrap active:scale-[0.97] ${
                 step === s.id
-                  ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                  : 'bg-white/80 dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  ? 'btn-primary'
+                  : 'liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {s.id}. {s.title}
@@ -907,7 +908,7 @@ export function OpeningBalanceView({
                 type="date"
                 value={draft.asOfDate}
                 onChange={(e) => setDraft({ ...draft, asOfDate: e.target.value })}
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
@@ -995,7 +996,7 @@ export function OpeningBalanceView({
                     max={20}
                     value={countCashInput}
                     onChange={(e) => setCountCashInput(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-24 px-2.5 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-24 px-2.5 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -1008,7 +1009,7 @@ export function OpeningBalanceView({
                     max={20}
                     value={countBankInput}
                     onChange={(e) => setCountBankInput(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-24 px-2.5 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-24 px-2.5 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -1021,7 +1022,7 @@ export function OpeningBalanceView({
                     max={20}
                     value={countWalletInput}
                     onChange={(e) => setCountWalletInput(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-24 px-2.5 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-24 px-2.5 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <button
@@ -1099,10 +1100,10 @@ export function OpeningBalanceView({
                   return (
                     <div
                       key={acc.accountCode}
-                      className={`p-3 rounded-xl border space-y-2.5 ${
+                      className={`p-3 rounded-xl space-y-2.5 ${
                         isMaintained
-                          ? 'bg-white/80 dark:bg-[#111621] border-slate-200/80 dark:border-white/12'
-                          : 'bg-slate-50/75 dark:bg-[#0d121c] border-slate-200/60 dark:border-white/12 opacity-75'
+                          ? 'liquid-glass-subtle'
+                          : 'liquid-glass-subtle opacity-65'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1119,9 +1120,9 @@ export function OpeningBalanceView({
                               }));
                             }}
                             placeholder="Account name..."
-                            className="px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 min-w-[160px] flex-1"
+                            className="px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 rounded-lg border min-w-[160px] flex-1"
                           />
-                          <select
+                          <LiquidGlassSelect
                             value={rowChannel}
                             onChange={(e) => {
                               const ch = e.target.value as MoneySourceChannel;
@@ -1138,14 +1139,14 @@ export function OpeningBalanceView({
                                 ),
                               }));
                             }}
-                            className="px-2 py-1.5 text-[11px] rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200"
+                            className="px-2 py-1.5 text-[11px] rounded-lg text-slate-700 dark:text-slate-200"
                           >
                             <option value="Cash">Cash</option>
                             <option value="Bank">Bank</option>
                             <option value="E-Wallet">Wallet</option>
                             <option value="Other">Other</option>
-                          </select>
-                          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
+                          </LiquidGlassSelect>
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-300 cursor-pointer px-2 py-1 rounded-lg liquid-glass-subtle">
                             <input
                               type="checkbox"
                               checked={isMaintained}
@@ -1181,7 +1182,7 @@ export function OpeningBalanceView({
                                 ),
                               }));
                             }}
-                            className="w-36 px-3 py-1.5 text-xs font-mono text-right rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-36 px-3 py-1.5 text-xs font-mono text-right rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                           <button
                             type="button"
@@ -1229,7 +1230,7 @@ export function OpeningBalanceView({
                                 }));
                               }}
                               placeholder="Enter your wallet type..."
-                              className="w-full px-2.5 py-1 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                              className="w-full px-2.5 py-1 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                             />
                           </div>
                           <div>
@@ -1251,7 +1252,7 @@ export function OpeningBalanceView({
                                 }));
                               }}
                               placeholder="0.00"
-                              className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                              className="w-full px-2.5 py-1 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                             />
                           </div>
                           <div>
@@ -1273,7 +1274,7 @@ export function OpeningBalanceView({
                                 }));
                               }}
                               placeholder="0.00"
-                              className="w-full px-2.5 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                              className="w-full px-2.5 py-1 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                             />
                           </div>
                         </div>
@@ -1301,23 +1302,23 @@ export function OpeningBalanceView({
                       setNewBankChannel(inferMoneyChannel(v, newBankChannel));
                     }}
                     placeholder="Enter account name..."
-                    className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-56"
+                    className="px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-56"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                     Type
                   </label>
-                  <select
+                  <LiquidGlassSelect
                     value={newBankChannel}
                     onChange={(e) => setNewBankChannel(e.target.value as MoneySourceChannel)}
-                    className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     <option value="Bank">Bank</option>
                     <option value="E-Wallet">Wallet</option>
                     <option value="Cash">Cash</option>
                     <option value="Other">Other</option>
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
@@ -1330,7 +1331,7 @@ export function OpeningBalanceView({
                     value={newBankBal}
                     onChange={(e) => setNewBankBal(e.target.value)}
                     placeholder="0.00"
-                    className="px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-32"
+                    className="px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-32"
                   />
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 pb-2 cursor-pointer">
@@ -1351,7 +1352,7 @@ export function OpeningBalanceView({
                         value={newWalletType}
                         onChange={(e) => setNewWalletType(e.target.value)}
                         placeholder="Wallet type..."
-                        className="px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-40"
+                        className="px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-40"
                       />
                     </div>
                     <div>
@@ -1365,7 +1366,7 @@ export function OpeningBalanceView({
                         value={newWalletChargePct}
                         onChange={(e) => setNewWalletChargePct(e.target.value)}
                         placeholder="0.00"
-                        className="px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-28"
+                        className="px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-28"
                       />
                     </div>
                     <div>
@@ -1379,7 +1380,7 @@ export function OpeningBalanceView({
                         value={newWalletChargeFlat}
                         onChange={(e) => setNewWalletChargeFlat(e.target.value)}
                         placeholder="0.00"
-                        className="px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-24"
+                        className="px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-24"
                       />
                     </div>
                   </>
@@ -1422,7 +1423,7 @@ export function OpeningBalanceView({
                     setNewWalletChargePct('');
                     setNewWalletChargeFlat('');
                   }}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97]"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary active:scale-[0.97]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Account
@@ -1456,7 +1457,7 @@ export function OpeningBalanceView({
                     return (
                       <div
                         key={c.id}
-                        className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-2 text-xs"
+                        className="p-2.5 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -1484,14 +1485,14 @@ export function OpeningBalanceView({
                               };
                             });
                           }}
-                          className="w-28 px-2.5 py-1 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="w-28 px-2.5 py-1 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                         />
                       </div>
                     );
                   })}
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
+                <div className="p-3 rounded-xl liquid-glass-subtle space-y-2">
                   <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                     Add Retail Customer Inline
                   </p>
@@ -1500,13 +1501,13 @@ export function OpeningBalanceView({
                       value={inlineCustName}
                       onChange={(e) => setInlineCustName(e.target.value)}
                       placeholder="Full name"
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                     <input
                       value={inlineCustPhone}
                       onChange={(e) => setInlineCustPhone(e.target.value)}
                       placeholder="Phone"
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                     <input
                       type="number"
@@ -1514,7 +1515,7 @@ export function OpeningBalanceView({
                       value={inlineCustDue}
                       onChange={(e) => setInlineCustDue(e.target.value)}
                       placeholder={`Due (${sym})`}
-                      className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="px-2.5 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                   </div>
                   <button
@@ -1560,7 +1561,7 @@ export function OpeningBalanceView({
                     return (
                       <div
                         key={corp.id}
-                        className="p-2.5 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-2 text-xs"
+                        className="p-2.5 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -1590,14 +1591,14 @@ export function OpeningBalanceView({
                               };
                             });
                           }}
-                          className="w-28 px-2.5 py-1 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="w-28 px-2.5 py-1 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                         />
                       </div>
                     );
                   })}
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
+                <div className="p-3 rounded-xl liquid-glass-subtle space-y-2">
                   <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                     Add Corporate Client Inline
                   </p>
@@ -1606,28 +1607,28 @@ export function OpeningBalanceView({
                       value={inlineCorpName}
                       onChange={(e) => setInlineCorpName(e.target.value)}
                       placeholder="Company name"
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                     <input
                       value={inlineCorpContact}
                       onChange={(e) => setInlineCorpContact(e.target.value)}
                       placeholder="Contact person"
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                     <input
                       value={inlineCorpPhone}
                       onChange={(e) => setInlineCorpPhone(e.target.value)}
                       placeholder="Phone"
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
-                    <select
+                    <LiquidGlassSelect
                       value={inlineCorpBasis}
                       onChange={(e) => setInlineCorpBasis(e.target.value as BillingBasis)}
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       <option value="Delivered-wise">Delivered-wise</option>
                       <option value="Received-wise">Received-wise</option>
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <button
                     type="button"
@@ -1644,7 +1645,7 @@ export function OpeningBalanceView({
                       setInlineCorpContact('');
                       setInlineCorpPhone('');
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97]"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-primary active:scale-[0.97]"
                   >
                     <Plus className="w-3 h-3" />
                     Add Corporate Client
@@ -1672,12 +1673,12 @@ export function OpeningBalanceView({
               </p>
             ) : (
               <>
-                <div className="p-4 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 grid grid-cols-1 md:grid-cols-8 gap-2.5 items-end">
+                <div className="p-4 rounded-xl liquid-glass-subtle grid grid-cols-1 md:grid-cols-8 gap-2.5 items-end">
                   <div className="md:col-span-2">
                     <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                       Corporate Client
                     </label>
-                    <select
+                    <LiquidGlassSelect
                       value={activeCpCorp?.id || ''}
                       onChange={(e) => {
                         const c = state.corporateCustomers.find((x) => x.id === e.target.value);
@@ -1685,46 +1686,46 @@ export function OpeningBalanceView({
                         setCpProdId(c?.products[0]?.id || '');
                         setCpSrvId(c?.services[0]?.id || '');
                       }}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {state.corporateCustomers.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <div>
                     <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                       Private Product
                     </label>
-                    <select
+                    <LiquidGlassSelect
                       value={cpProdId || activeCpCorp?.products[0]?.id || ''}
                       onChange={(e) => setCpProdId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {(activeCpCorp?.products || []).map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <div>
                     <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                       Private Service
                     </label>
-                    <select
+                    <LiquidGlassSelect
                       value={cpSrvId || activeCpCorp?.services[0]?.id || ''}
                       onChange={(e) => setCpSrvId(e.target.value)}
-                      className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {(activeCpCorp?.services || []).map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <div>
                     <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
@@ -1735,7 +1736,7 @@ export function OpeningBalanceView({
                       min={0}
                       value={cpPendingQty}
                       onChange={(e) => setCpPendingQty(Math.max(0, Number(e.target.value)))}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -1747,7 +1748,7 @@ export function OpeningBalanceView({
                       min={0}
                       value={cpAlreadyRecv}
                       onChange={(e) => setCpAlreadyRecv(Math.max(0, Number(e.target.value)))}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -1759,7 +1760,7 @@ export function OpeningBalanceView({
                       min={0}
                       value={cpAlreadyDeliv}
                       onChange={(e) => setCpAlreadyDeliv(Math.max(0, Number(e.target.value)))}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -1771,7 +1772,7 @@ export function OpeningBalanceView({
                       min={0}
                       value={cpAlreadyBilled}
                       onChange={(e) => setCpAlreadyBilled(Math.max(0, Number(e.target.value)))}
-                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -1878,7 +1879,7 @@ export function OpeningBalanceView({
                 return (
                   <div
                     key={c.id}
-                    className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between text-xs"
+                    className="p-3 rounded-xl liquid-glass-subtle flex items-center justify-between text-xs"
                   >
                     <span>
                       <strong className="text-slate-900 dark:text-slate-100">{c.name}</strong>{' '}
@@ -1902,7 +1903,7 @@ export function OpeningBalanceView({
                           };
                         });
                       }}
-                      className="w-32 px-2.5 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-32 px-2.5 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 );
@@ -1922,7 +1923,7 @@ export function OpeningBalanceView({
                 return (
                   <div
                     key={sup.id}
-                    className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between text-xs"
+                    className="p-3 rounded-xl liquid-glass-subtle flex items-center justify-between text-xs"
                   >
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-slate-100">{sup.name}</p>
@@ -1948,14 +1949,14 @@ export function OpeningBalanceView({
                           };
                         });
                       }}
-                      className="w-32 px-2.5 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-32 px-2.5 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 );
               })}
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 max-w-xl space-y-2">
+            <div className="p-3 rounded-xl liquid-glass-subtle max-w-xl space-y-2">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 Add Supplier Inline
               </p>
@@ -1964,19 +1965,19 @@ export function OpeningBalanceView({
                   value={inlineSupName}
                   onChange={(e) => setInlineSupName(e.target.value)}
                   placeholder="Supplier name"
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   value={inlineSupPhone}
                   onChange={(e) => setInlineSupPhone(e.target.value)}
                   placeholder="Phone"
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   value={inlineSupItems}
                   onChange={(e) => setInlineSupItems(e.target.value)}
                   placeholder="Products supplied"
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <button
@@ -1992,7 +1993,7 @@ export function OpeningBalanceView({
                   setInlineSupPhone('');
                   setInlineSupItems('');
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97]"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-primary active:scale-[0.97]"
               >
                 <Plus className="w-3 h-3" />
                 Add Supplier
@@ -2010,7 +2011,7 @@ export function OpeningBalanceView({
               {draft.chemicalStocks.map((ch, idx) => (
                 <div
                   key={ch.chemicalId}
-                  className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center text-xs"
+                  className="p-3 rounded-xl liquid-glass-subtle grid grid-cols-1 sm:grid-cols-12 gap-3 items-center text-xs"
                 >
                   <div className="sm:col-span-5">
                     <p className="font-semibold text-slate-900 dark:text-slate-100">{ch.name}</p>
@@ -2036,7 +2037,7 @@ export function OpeningBalanceView({
                           ),
                         }));
                       }}
-                      className="w-full px-2.5 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -2057,7 +2058,7 @@ export function OpeningBalanceView({
                           ),
                         }));
                       }}
-                      className="w-full px-2.5 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="sm:col-span-2 text-right font-mono font-semibold text-slate-900 dark:text-slate-100">
@@ -2091,7 +2092,7 @@ export function OpeningBalanceView({
                     ],
                   }))
                 }
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97]"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-primary active:scale-[0.97]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Liability
@@ -2101,7 +2102,7 @@ export function OpeningBalanceView({
               {draft.loansAndLiabilities.map((l, idx) => (
                 <div
                   key={l.id}
-                  className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex flex-wrap items-center gap-3 text-xs"
+                  className="p-3 rounded-xl liquid-glass-subtle flex flex-wrap items-center gap-3 text-xs"
                 >
                   <input
                     value={l.lenderOrName}
@@ -2113,7 +2114,7 @@ export function OpeningBalanceView({
                         ),
                       }))
                     }
-                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                   <input
                     type="number"
@@ -2128,7 +2129,7 @@ export function OpeningBalanceView({
                         ),
                       }))
                     }
-                    className="w-36 px-2.5 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-36 px-2.5 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                   <button
                     type="button"
@@ -2179,7 +2180,7 @@ export function OpeningBalanceView({
                     ownerCapitalAmount: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
-                className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[38px]"
+                className="w-full px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 min-h-[38px]"
               />
             </div>
 
@@ -2199,7 +2200,7 @@ export function OpeningBalanceView({
                       ],
                     }))
                   }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97] min-h-[36px]"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-primary active:scale-[0.97] min-h-[36px]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Asset
@@ -2208,7 +2209,7 @@ export function OpeningBalanceView({
               {draft.otherAssets.map((oa, idx) => (
                 <div
                   key={oa.id}
-                  className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex flex-wrap items-center gap-3 text-xs"
+                  className="p-3 rounded-xl liquid-glass-subtle flex flex-wrap items-center gap-3 text-xs"
                 >
                   <input
                     value={oa.name}
@@ -2220,7 +2221,7 @@ export function OpeningBalanceView({
                         ),
                       }))
                     }
-                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                   <input
                     type="number"
@@ -2234,7 +2235,7 @@ export function OpeningBalanceView({
                         ),
                       }))
                     }
-                    className="w-36 px-2.5 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                    className="w-36 px-2.5 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                   <button
                     type="button"
@@ -2274,7 +2275,7 @@ export function OpeningBalanceView({
               {draft.employeeBalances.map((emp, idx) => (
                 <div
                   key={emp.employeeId}
-                  className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs"
+                  className="p-3 rounded-xl liquid-glass-subtle grid grid-cols-1 sm:grid-cols-3 gap-3 items-center text-xs"
                 >
                   <span className="font-semibold text-slate-900 dark:text-slate-100">{emp.name}</span>
                   <div>
@@ -2293,7 +2294,7 @@ export function OpeningBalanceView({
                           ),
                         }))
                       }
-                      className="w-full px-2.5 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                      className="w-full px-2.5 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                     />
                   </div>
                   <div>
@@ -2314,7 +2315,7 @@ export function OpeningBalanceView({
                           ),
                         }))
                       }
-                      className="w-full px-2.5 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                      className="w-full px-2.5 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                     />
                   </div>
                 </div>
@@ -2352,7 +2353,7 @@ export function OpeningBalanceView({
                     ],
                   }))
                 }
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97] min-h-[36px]"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg btn-primary active:scale-[0.97] min-h-[36px]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Pending Order
@@ -2368,7 +2369,7 @@ export function OpeningBalanceView({
                 {draft.pendingRetailOrders.map((po, idx) => (
                   <div
                     key={po.id}
-                    className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end text-xs"
+                    className="p-3 rounded-xl liquid-glass-subtle grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end text-xs"
                   >
                     <div>
                       <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
@@ -2384,14 +2385,14 @@ export function OpeningBalanceView({
                             ),
                           }))
                         }
-                        className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                        className="w-full px-2 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                       />
                     </div>
                     <div className="md:col-span-2">
                       <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
                         Customer
                       </label>
-                      <select
+                      <LiquidGlassSelect
                         value={po.customerId}
                         onChange={(e) =>
                           setDraft((prev) => ({
@@ -2401,20 +2402,20 @@ export function OpeningBalanceView({
                             ),
                           }))
                         }
-                        className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                        className="w-full px-2 py-1.5 rounded-lg text-slate-900 dark:text-slate-100 min-h-[36px]"
                       >
                         {state.customers.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.name}
                           </option>
                         ))}
-                      </select>
+                      </LiquidGlassSelect>
                     </div>
                     <div>
                       <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
                         Stage
                       </label>
-                      <select
+                      <LiquidGlassSelect
                         value={po.stage}
                         onChange={(e) =>
                           setDraft((prev) => ({
@@ -2424,12 +2425,12 @@ export function OpeningBalanceView({
                             ),
                           }))
                         }
-                        className="w-full px-2 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                        className="w-full px-2 py-1.5 rounded-lg text-slate-900 dark:text-slate-100 min-h-[36px]"
                       >
                         <option value="Received">Received</option>
                         <option value="Processing">Processing</option>
                         <option value="Ready to deliver">Ready to deliver</option>
-                      </select>
+                      </LiquidGlassSelect>
                     </div>
                     <div>
                       <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-1">
@@ -2449,7 +2450,7 @@ export function OpeningBalanceView({
                             ),
                           }))
                         }
-                        className="w-full px-2 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                        className="w-full px-2 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                       />
                     </div>
                     <div className="flex justify-end">
@@ -2504,7 +2505,7 @@ export function OpeningBalanceView({
               ).map((f) => (
                 <div
                   key={f.key}
-                  className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
+                  className="p-3 rounded-xl liquid-glass-subtle"
                 >
                   <label className="block font-medium text-slate-700 dark:text-slate-200 mb-1">
                     {f.label}
@@ -2522,7 +2523,7 @@ export function OpeningBalanceView({
                         },
                       }))
                     }
-                    className="w-full px-3 py-1.5 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-h-[36px]"
+                    className="w-full px-3 py-1.5 font-mono rounded-lg border text-slate-900 dark:text-slate-100 min-h-[36px]"
                   />
                 </div>
               ))}
@@ -2542,7 +2543,7 @@ export function OpeningBalanceView({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 text-xs">
-              <div className="p-4 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2 tabular-nums text-slate-700 dark:text-slate-300">
+              <div className="p-4 rounded-xl liquid-glass-subtle space-y-2 tabular-nums text-slate-700 dark:text-slate-300">
                 <p className="font-semibold text-slate-800 dark:text-slate-100 border-b border-slate-200/70 dark:border-white/12 pb-1.5">
                   Assets Breakdown
                 </p>
@@ -2576,7 +2577,7 @@ export function OpeningBalanceView({
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2 tabular-nums text-slate-700 dark:text-slate-300">
+              <div className="p-4 rounded-xl liquid-glass-subtle space-y-2 tabular-nums text-slate-700 dark:text-slate-300">
                 <p className="font-semibold text-slate-800 dark:text-slate-100 border-b border-slate-200/70 dark:border-white/12 pb-1.5">
                   Liabilities &amp; Equity Breakdown
                 </p>

@@ -101,8 +101,8 @@ export function MaintenanceScreen({
         </div>
 
         <div className="liquid-glass-elevated rounded-3xl p-6 sm:p-8 space-y-5 text-center">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#0071E3]/10 dark:bg-sky-500/15 border border-[#0071E3]/20 dark:border-sky-400/25 flex items-center justify-center text-[#0071E3] dark:text-sky-400">
-            <Wrench className="w-7 h-7 animate-pulse" />
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/25 dark:border-sky-400/30 flex items-center justify-center text-[#1677E8] dark:text-sky-400">
+            <Wrench className="w-7 h-7" />
           </div>
 
           <div className="space-y-2">
@@ -115,24 +115,24 @@ export function MaintenanceScreen({
             </h1>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white/75 dark:bg-[#111621]/90 border border-slate-200/80 dark:border-white/12">
-            <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+          <div className="p-4 rounded-2xl liquid-glass-subtle">
+            <p className="text-sm text-slate-800 dark:text-slate-100 leading-relaxed">
               {maintenance.message}
             </p>
           </div>
 
           {maintenance.endTime !== null && remainingMs !== null && (
-            <div className="p-4 rounded-2xl bg-slate-100/80 dark:bg-[#111621]/80 border border-slate-200/70 dark:border-white/12 space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                <Clock className="w-3.5 h-3.5 text-[#0071E3] dark:text-sky-400" />
+            <div className="p-4 rounded-2xl liquid-glass-subtle space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                <Clock className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400" />
                 Time Remaining
               </div>
-              <div className="text-3xl sm:text-4xl font-mono font-bold tracking-tight text-[#0071E3] dark:text-sky-300 tabular-nums">
+              <div className="text-3xl sm:text-4xl font-mono font-bold tracking-tight text-[#1677E8] dark:text-sky-300 tabular-nums">
                 {formatCountdown(remainingMs)}
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
                 Expected resume at{' '}
-                <strong className="text-slate-800 dark:text-slate-200 font-mono">
+                <strong className="text-slate-900 dark:text-slate-100 font-mono">
                   {new Date(maintenance.endTime).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -142,8 +142,8 @@ export function MaintenanceScreen({
             </div>
           )}
 
-          <div className="pt-1 flex items-center justify-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+          <div className="pt-1 flex items-center justify-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+            <span className="w-2 h-2 rounded-full bg-amber-500" />
             <span>Workspace access will resume automatically once maintenance finishes.</span>
           </div>
         </div>

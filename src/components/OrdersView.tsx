@@ -43,6 +43,7 @@ import { SlidingTabs } from './SlidingTabs';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
 import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 import { ZeroPriceAffectedLine, ZeroPriceWarningModal } from './ZeroPriceWarningModal';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 interface OrdersViewProps {
   state: ErpState;
@@ -632,7 +633,7 @@ export function OrdersView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-xl liquid-glass-subtle">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Order Number (Auto-filled, editable)
@@ -646,8 +647,8 @@ export function OrdersView({
                   setIdFormError('');
                 }}
                 placeholder="ORD-0001"
-                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
-                  !orderIdCheck.valid ? 'border-red-400 dark:border-red-400/70' : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3]'
+                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
+                  !orderIdCheck.valid ? 'border-red-400 dark:border-red-400/70' : 'focus:border-[#0071E3]'
                 }`}
               />
               {!orderIdCheck.valid && (
@@ -678,8 +679,8 @@ export function OrdersView({
                   setIdFormError('');
                 }}
                 placeholder="INV-0001"
-                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
-                  !invoiceIdCheck.valid ? 'border-red-400 dark:border-red-400/70' : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3]'
+                className={`w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
+                  !invoiceIdCheck.valid ? 'border-red-400 dark:border-red-400/70' : 'focus:border-[#0071E3]'
                 }`}
               />
               {!invoiceIdCheck.valid && (
@@ -703,7 +704,7 @@ export function OrdersView({
           </div>
 
           {(state.customers.length === 0 || activeProducts.length === 0 || activeServices.length === 0) && (
-            <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-xs text-amber-800 dark:text-amber-300">
+            <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs text-amber-800 dark:text-amber-300">
               To create a retail order, make sure you have at least one{' '}
               {state.customers.length === 0 ? 'Retail Customer' : ''}
               {state.customers.length === 0 && (activeProducts.length === 0 || activeServices.length === 0)
@@ -719,13 +720,13 @@ export function OrdersView({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Retail Customer</label>
-              <select
+              <LiquidGlassSelect
                 value={customerId}
                 onChange={(e) => {
                   setCustomerId(e.target.value);
                   updateDraftContextPrices(e.target.value, deliveryOptionId);
                 }}
-                className="w-full px-3 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {state.customers.length === 0 && (
                   <option value="" disabled>
@@ -737,18 +738,18 @@ export function OrdersView({
                     {c.id} — {c.name} ({c.phone})
                   </option>
                 ))}
-              </select>
+              </LiquidGlassSelect>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Delivery Option</label>
-              <select
+              <LiquidGlassSelect
                 value={deliveryOptionId}
                 onChange={(e) => {
                   setDeliveryOptionId(e.target.value);
                   updateDraftContextPrices(customerId, e.target.value);
                 }}
-                className="w-full px-3 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {state.deliveryOptions
                   .filter((d) => d.active)
@@ -757,14 +758,14 @@ export function OrdersView({
                       {d.name} ({d.targetHours}h · {d.multiplier}x)
                     </option>
                   ))}
-              </select>
+              </LiquidGlassSelect>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Physical Receipt Status
               </label>
-              <div className="px-3 py-2 min-h-[40px] flex items-center text-xs rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200 dark:border-white/12 font-medium">
+              <div className="px-3 py-2 min-h-[40px] flex items-center text-xs rounded-xl liquid-glass-subtle font-medium">
                 {physicallyReceived ? (
                   <span className="text-emerald-700 dark:text-emerald-400">Confirmed: Received at Counter</span>
                 ) : (
@@ -779,7 +780,7 @@ export function OrdersView({
                 type="date"
                 value={orderDate}
                 onChange={(e) => setOrderDate(e.target.value)}
-                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -791,7 +792,7 @@ export function OrdersView({
                 type="date"
                 value={invoiceDate}
                 onChange={(e) => setInvoiceDate(e.target.value)}
-                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
@@ -818,7 +819,7 @@ export function OrdersView({
                       );
                       setShowRulesModal(true);
                     }}
-                    className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap shrink-0"
+                    className="btn-secondary inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 text-[11px] font-medium rounded-lg whitespace-nowrap shrink-0"
                   >
                     <SlidersHorizontal className="w-3 h-3" />
                     Bulk Rules ({(state.settings.quantityDiscountRules || []).filter((r) => r.active).length})
@@ -862,13 +863,13 @@ export function OrdersView({
                 key={line.key}
                 className={`p-3 rounded-xl border grid grid-cols-1 md:grid-cols-12 gap-3 items-end transition-colors ${
                   isHighlighted
-                    ? 'bg-red-50/90 dark:bg-red-500/15 border-red-500 dark:border-red-400/60 ring-2 ring-red-200 dark:ring-red-500/20'
-                    : 'bg-white/80 dark:bg-[#111621] border-slate-200/80 dark:border-white/12'
+                    ? 'bg-red-500/15 border-red-500 dark:border-red-400/60 ring-2 ring-red-400/25'
+                    : 'liquid-glass-subtle'
                 }`}
               >
                 <div className="md:col-span-3">
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Product</label>
-                  <select
+                  <LiquidGlassSelect
                     value={line.productId}
                     onChange={(e) => {
                       const nextP = e.target.value;
@@ -889,7 +890,7 @@ export function OrdersView({
                         )
                       );
                     }}
-                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     {activeProducts.length === 0 && (
                       <option value="">Select product...</option>
@@ -899,12 +900,12 @@ export function OrdersView({
                         {p.name}
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
 
                 <div className="md:col-span-2">
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Service</label>
-                  <select
+                  <LiquidGlassSelect
                     value={line.serviceId}
                     onChange={(e) => {
                       const nextS = e.target.value;
@@ -925,7 +926,7 @@ export function OrdersView({
                         )
                       );
                     }}
-                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     {activeServices.length === 0 && (
                       <option value="">Select service...</option>
@@ -935,7 +936,7 @@ export function OrdersView({
                         {s.name}
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
 
                 <div className="md:col-span-1">
@@ -961,8 +962,8 @@ export function OrdersView({
                         return next;
                       });
                     }}
-                    className={`w-full px-2 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
-                      isHighlighted && line.quantity <= 0 ? 'border-red-500 text-red-700 dark:text-red-400' : 'border-slate-200 dark:border-white/15'
+                    className={`w-full px-2 py-1.5 min-h-[38px] text-xs font-mono rounded-lg text-slate-900 dark:text-slate-100 border ${
+                      isHighlighted && line.quantity <= 0 ? 'border-red-500 text-red-700 dark:text-red-400' : ''
                     }`}
                   />
                 </div>
@@ -993,8 +994,8 @@ export function OrdersView({
                         return next;
                       });
                     }}
-                    className={`w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
-                      isHighlighted ? 'border-red-500 text-red-700 dark:text-red-400 font-semibold' : 'border-slate-200 dark:border-white/15'
+                    className={`w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg text-slate-900 dark:text-slate-100 border ${
+                      isHighlighted ? 'border-red-500 text-red-700 dark:text-red-400 font-semibold' : ''
                     }`}
                   />
                 </div>
@@ -1019,7 +1020,7 @@ export function OrdersView({
                         prev.map((item, i) => (i === idx ? { ...item, discount: clamped } : item))
                       );
                     }}
-                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15"
+                    className="w-full px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg text-slate-900 dark:text-slate-100 border"
                   />
                 </div>
 
@@ -1083,11 +1084,11 @@ export function OrdersView({
                 min={0}
                 value={orderDiscount}
                 onChange={(e) => setOrderDiscount(Number(e.target.value))}
-                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[40px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
-            <div className="md:col-span-4 p-3 rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
+            <div className="md:col-span-4 p-3 rounded-xl liquid-glass-subtle space-y-2">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1102,7 +1103,7 @@ export function OrdersView({
                   disabled={!addAdditionalToOrder}
                   value={additionalChargeLabel}
                   onChange={(e) => setAdditionalChargeLabel(e.target.value)}
-                  className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                  className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg border text-slate-900 dark:text-slate-100 disabled:opacity-50"
                 />
                 <input
                   type="number"
@@ -1111,12 +1112,12 @@ export function OrdersView({
                   value={additionalCharge}
                   onChange={(e) => setAdditionalCharge(Number(e.target.value))}
                   placeholder={`Amount (${sym})`}
-                  className="px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 disabled:opacity-50"
+                  className="px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 disabled:opacity-50"
                 />
               </div>
             </div>
 
-            <div className="md:col-span-6 p-3 rounded-xl bg-white/70 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
+            <div className="md:col-span-6 p-3 rounded-xl liquid-glass-subtle">
               <SplitPaymentInput
                 accounts={state.accounts}
                 currencySymbol={sym}
@@ -1136,7 +1137,7 @@ export function OrdersView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Order notes or special garment care instructions..."
-              className="flex-1 min-w-[240px] px-3 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+              className="flex-1 min-w-[240px] px-3 py-2 min-h-[40px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
             />
             <div className="flex items-center gap-4">
               <div className="text-right">
@@ -1152,7 +1153,7 @@ export function OrdersView({
               </div>
               <button
                 type="submit"
-                className="min-h-[44px] sm:min-h-[38px] px-5 py-2.5 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-all active:scale-[0.97] whitespace-nowrap"
+                className="btn-primary min-h-[44px] sm:min-h-[38px] px-5 py-2.5 text-xs font-semibold rounded-xl active:scale-[0.97] whitespace-nowrap"
               >
                 Create Order &amp; Sync Calendar
               </button>
@@ -1174,7 +1175,7 @@ export function OrdersView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search order ID or customer..."
-            className="w-full pl-9 pr-3 py-1.5 min-h-[36px] text-xs rounded-xl bg-white/85 dark:bg-[#161B26]/85 border border-slate-200 dark:border-white/14 text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#0071E3]"
+            className="w-full pl-9 pr-3 py-1.5 min-h-[36px] text-xs rounded-xl border text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#0071E3]"
           />
         </div>
 
@@ -1246,10 +1247,10 @@ export function OrdersView({
                   key={o.id}
                   className={`transition-colors border-l-2 ${
                     isExpanded
-                      ? 'border-l-[#0071E3] bg-blue-50/45 dark:bg-[#38BDF8]/10'
+                      ? 'border-l-[#0071E3] bg-sky-500/10'
                       : isSelected
-                      ? 'border-l-[#0071E3]/70 bg-white/95 dark:bg-[#182032]'
-                      : 'border-l-transparent hover:bg-white/60 dark:hover:bg-[#1a2234]'
+                      ? 'border-l-[#0071E3]/70 bg-white/40 dark:bg-white/10'
+                      : 'border-l-transparent hover:bg-white/30 dark:hover:bg-white/[0.06]'
                   }`}
                 >
                   <div
@@ -1427,7 +1428,7 @@ export function OrdersView({
                       </span>
                     </div>
                     {editingOrderId && (
-                      <div className="mt-2 p-2.5 rounded-xl bg-white/90 dark:bg-[#111621] border border-slate-200 dark:border-white/15 flex flex-wrap items-center gap-2">
+                      <div className="mt-2 p-2.5 rounded-xl liquid-glass-subtle flex flex-wrap items-center gap-2">
                         <input
                           value={renameOrderInput}
                           maxLength={30}
@@ -1435,7 +1436,7 @@ export function OrdersView({
                             setRenameOrderInput(e.target.value);
                             setRenameOrderErr('');
                           }}
-                          className="px-2.5 py-1 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="px-2.5 py-1 min-h-[34px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -1595,7 +1596,7 @@ export function OrdersView({
                             });
                           }
                         }}
-                        className="inline-flex items-center justify-center min-h-[38px] gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/15 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/25 active:scale-[0.97]"
+                        className="inline-flex items-center justify-center min-h-[38px] gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 active:scale-[0.97]"
                         title={isOwner ? 'Delete order & reverse ledger (Owner)' : 'Delete order'}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1698,7 +1699,7 @@ export function OrdersView({
                                       ),
                                     }))
                                   }
-                                  className="w-16 px-2 py-1 min-h-[34px] text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                                  className="w-16 px-2 py-1 min-h-[34px] text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                                 />
                               ) : (
                                 <span className="text-slate-400 dark:text-slate-400">—</span>
@@ -1719,7 +1720,7 @@ export function OrdersView({
                           onPartialDeliver(activeOrder.id, deliverQtyMap);
                           setDeliverQtyMap({});
                         }}
-                        className="min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] active:scale-[0.97]"
+                        className="btn-primary min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl active:scale-[0.97]"
                       >
                         Record Partial / Full Delivery
                       </button>
@@ -1817,7 +1818,7 @@ export function OrdersView({
                     {activeOrder.exceptions.map((exc) => (
                       <div
                         key={exc.id}
-                        className="p-3 rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-3 text-xs"
+                        className="p-3 rounded-xl liquid-glass-subtle flex items-center justify-between gap-3 text-xs"
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -1835,7 +1836,7 @@ export function OrdersView({
                         {!exc.resolved ? (
                           <button
                             onClick={() => onResolveException(activeOrder.id, exc.id)}
-                            className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400 whitespace-nowrap"
+                            className="btn-secondary inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg hover:border-emerald-600 hover:text-emerald-700 dark:hover:text-emerald-400 whitespace-nowrap"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Resolve
@@ -1866,34 +1867,34 @@ export function OrdersView({
                   }}
                   className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/70 dark:border-white/12"
                 >
-                  <select
+                  <LiquidGlassSelect
                     value={excLineId || activeOrder.lines[0]?.id || ''}
                     onChange={(e) => setExcLineId(e.target.value)}
-                    className="md:col-span-3 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="md:col-span-3 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     {activeOrder.lines.map((l) => (
                       <option key={l.id} value={l.id}>
                         {l.productName} ({l.serviceName})
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </LiquidGlassSelect>
+                  <LiquidGlassSelect
                     value={excType}
                     onChange={(e) => setExcType(e.target.value as OrderException['type'])}
-                    className="md:col-span-2 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="md:col-span-2 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     <option value="Rewash">Rewash</option>
                     <option value="Damaged">Damaged</option>
                     <option value="Missing">Missing</option>
                     <option value="Rejected">Rejected</option>
                     <option value="Returned">Returned</option>
-                  </select>
+                  </LiquidGlassSelect>
                   <input
                     type="number"
                     min={1}
                     value={excQty}
                     onChange={(e) => setExcQty(Math.max(1, Number(e.target.value)))}
-                    className="md:col-span-1 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="md:col-span-1 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                   <input
                     type="text"
@@ -1901,7 +1902,7 @@ export function OrdersView({
                     value={excReason}
                     onChange={(e) => setExcReason(e.target.value)}
                     placeholder="Reason for exception..."
-                    className="md:col-span-4 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="md:col-span-4 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="submit"
@@ -2021,17 +2022,17 @@ export function OrdersView({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Customer</label>
-                <select
+                <LiquidGlassSelect
                   value={custOrderCustomerId}
                   onChange={(e) => setCustOrderCustomerId(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.id} — {c.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Order Date</label>
@@ -2039,7 +2040,7 @@ export function OrdersView({
                   type="date"
                   value={custOrderDate}
                   onChange={(e) => setCustOrderDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -2050,7 +2051,7 @@ export function OrdersView({
                   type="date"
                   value={custInvoiceDate}
                   onChange={(e) => setCustInvoiceDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -2061,31 +2062,31 @@ export function OrdersView({
                   type="date"
                   value={custExpectedDate}
                   onChange={(e) => setCustExpectedDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Delivery Option
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={custDeliveryOptionId}
                   onChange={(e) => setCustDeliveryOptionId(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.deliveryOptions.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Stage</label>
-                <select
+                <LiquidGlassSelect
                   value={custStage}
                   onChange={(e) => setCustStage(e.target.value as OrderStage)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {(
                     [
@@ -2100,7 +2101,7 @@ export function OrdersView({
                       {st}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
             </div>
 
@@ -2154,11 +2155,11 @@ export function OrdersView({
                 return (
                 <div
                   key={line.id}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
+                  className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end p-2.5 rounded-xl liquid-glass-subtle"
                 >
                   <div className="md:col-span-3">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Product</label>
-                    <select
+                    <LiquidGlassSelect
                       value={line.productId}
                       onChange={(e) => {
                         const prod = state.products.find((p) => p.id === e.target.value);
@@ -2170,18 +2171,18 @@ export function OrdersView({
                           )
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {state.products.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Service</label>
-                    <select
+                    <LiquidGlassSelect
                       value={line.serviceId}
                       onChange={(e) => {
                         const srv = state.services.find((s) => s.id === e.target.value);
@@ -2193,14 +2194,14 @@ export function OrdersView({
                           )
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {state.services.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Qty</label>
@@ -2227,7 +2228,7 @@ export function OrdersView({
                           })
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -2251,7 +2252,7 @@ export function OrdersView({
                           })
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-2">
@@ -2276,7 +2277,7 @@ export function OrdersView({
                           )
                         );
                       }}
-                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[34px] px-2 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-1 flex items-center justify-end gap-1 pb-1">
@@ -2318,7 +2319,7 @@ export function OrdersView({
                       min={0}
                       value={custDiscount}
                       onChange={(e) => setCustDiscount(Math.max(0, Number(e.target.value)))}
-                      className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="md:col-span-4 space-y-1.5">
@@ -2335,7 +2336,7 @@ export function OrdersView({
                         disabled={!custAddExtra}
                         value={custExtraLabel}
                         onChange={(e) => setCustExtraLabel(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                        className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 disabled:opacity-50"
                       />
                       <input
                         type="number"
@@ -2343,7 +2344,7 @@ export function OrdersView({
                         disabled={!custAddExtra}
                         value={custExtraCharge}
                         onChange={(e) => setCustExtraCharge(Math.max(0, Number(e.target.value)))}
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 disabled:opacity-50"
                       />
                     </div>
                   </div>
@@ -2368,7 +2369,7 @@ export function OrdersView({
               <input
                 value={custNotes}
                 onChange={(e) => setCustNotes(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -2436,7 +2437,7 @@ export function OrdersView({
               <button
                 type="button"
                 onClick={() => setShowRulesModal(false)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234] transition-colors"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
@@ -2452,7 +2453,7 @@ export function OrdersView({
               {rulesDraft.map((rule, idx) => (
                 <div
                   key={rule.id}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-3 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-3 rounded-xl liquid-glass-subtle"
                 >
                   <div className="sm:col-span-3">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Rule Name</label>
@@ -2463,7 +2464,7 @@ export function OrdersView({
                           prev.map((r, i) => (i === idx ? { ...r, name: e.target.value } : r))
                         )
                       }
-                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -2478,7 +2479,7 @@ export function OrdersView({
                         )
                       }
                       placeholder="ALL or Bedding"
-                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      className="w-full px-2.5 py-1.5 min-h-[38px] rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -2496,13 +2497,13 @@ export function OrdersView({
                           )
                         )
                       }
-                      className="w-full px-2.5 py-1.5 min-h-[38px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 min-h-[38px] font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[10px] text-slate-500 dark:text-slate-400 mb-0.5">Type &amp; Val</label>
                     <div className="flex gap-1">
-                      <select
+                      <LiquidGlassSelect
                         value={rule.discountType}
                         onChange={(e) =>
                           setRulesDraft((prev) =>
@@ -2513,11 +2514,11 @@ export function OrdersView({
                             )
                           )
                         }
-                        className="px-1.5 py-1.5 min-h-[38px] rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-1.5 py-1.5 min-h-[38px] rounded-lg text-slate-900 dark:text-slate-100"
                       >
                         <option value="percent">%</option>
                         <option value="amount">{sym}</option>
-                      </select>
+                      </LiquidGlassSelect>
                       <input
                         type="number"
                         min={0}
@@ -2532,7 +2533,7 @@ export function OrdersView({
                             )
                           )
                         }
-                        className="w-full px-2 py-1.5 min-h-[38px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="w-full px-2 py-1.5 min-h-[38px] font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </div>

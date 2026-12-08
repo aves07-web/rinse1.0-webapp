@@ -54,7 +54,7 @@ export function NotificationCenter({
           </div>
           <button
             onClick={onClose}
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-[#1a2234] transition-colors"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
             aria-label="Close notifications"
           >
             <X className="w-4 h-4" />
@@ -207,10 +207,10 @@ export function NotificationCenter({
                   </div>
                   <button
                     onClick={() => onToggleRule(rule.id)}
-                    className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
                       rule.enabled
-                        ? 'bg-[#0071E3] text-white'
-                        : 'bg-slate-200/80 dark:bg-[#182032] text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 dark:hover:bg-[#1e293b]'
+                        ? 'btn-primary'
+                        : 'btn-secondary'
                     }`}
                   >
                     {rule.enabled ? 'Enabled' : 'Paused'}

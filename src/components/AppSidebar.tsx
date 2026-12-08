@@ -136,7 +136,7 @@ export function AppSidebar({
     <div className="flex flex-col h-full">
       {/* Sidebar Brand Header */}
       <div
-        className={`flex items-center h-14 border-b border-[#E5EAF0] dark:border-white/12 shrink-0 ${
+        className={`flex items-center h-14 border-b border-white/25 dark:border-white/12 shrink-0 ${
           isCollapsedView ? 'justify-center px-2' : 'justify-between px-3.5'
         }`}
       >
@@ -166,7 +166,7 @@ export function AppSidebar({
                 onSecretLogoTrigger();
               }
             }}
-            className="w-8 h-8 rounded-lg bg-white p-0.5 shrink-0 overflow-hidden border border-[#E5EAF0] dark:border-white/18 shadow-2xs select-none"
+            className="w-8 h-8 rounded-xl bg-white/85 dark:bg-white/12 p-0.5 shrink-0 overflow-hidden border border-white/50 dark:border-white/20 shadow-2xs select-none"
           >
             <img
               src={logoSrc}
@@ -177,10 +177,10 @@ export function AppSidebar({
           </div>
           {!isCollapsedView && (
             <div className="min-w-0">
-              <span className="block text-sm font-semibold tracking-tight text-[#172033] dark:text-slate-100 truncate">
+              <span className="block text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100 truncate">
                 {companyName || 'Rinse'}
               </span>
-              <span className="block text-[11px] text-[#718096] dark:text-slate-400 truncate leading-tight">
+              <span className="block text-[11px] text-slate-600 dark:text-slate-400 truncate leading-tight">
                 {currentUser.role}
               </span>
             </div>
@@ -192,7 +192,7 @@ export function AppSidebar({
             type="button"
             onClick={onCloseMobileDrawer}
             aria-label="Close navigation menu"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[#718096] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-[#F5F7FA] dark:hover:bg-[#182032] transition-colors"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -203,7 +203,7 @@ export function AppSidebar({
               onClick={onToggleCollapse}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-[#718096] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-[#F5F7FA] dark:hover:bg-[#182032] transition-colors shrink-0"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/10 transition-colors shrink-0"
             >
               <PanelLeftClose className="w-4 h-4" />
             </button>
@@ -213,13 +213,13 @@ export function AppSidebar({
 
       {/* Expand button when collapsed */}
       {!isMobileDrawer && isCollapsedView && (
-        <div className="flex justify-center py-2 border-b border-[#E5EAF0] dark:border-white/12">
+        <div className="flex justify-center py-2 border-b border-white/25 dark:border-white/12">
           <button
             type="button"
             onClick={onToggleCollapse}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-[#718096] hover:text-[#1677E8] dark:text-slate-400 dark:hover:text-sky-300 hover:bg-[#F5F7FA] dark:hover:bg-[#182032] transition-colors"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#1677E8] dark:text-slate-300 dark:hover:text-sky-300 hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
           >
             <PanelLeftOpen className="w-4 h-4" />
           </button>
@@ -287,21 +287,21 @@ export function AppSidebar({
                         title={isCollapsedView ? item.label : undefined}
                         aria-label={isCollapsedView ? item.label : undefined}
                         aria-current={active ? 'page' : undefined}
-                        className={`w-full flex items-center rounded-[10px] text-[13px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1677E8] ${
+                        className={`w-full flex items-center rounded-xl text-[13px] font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1677E8] ${
                           isCollapsedView
                             ? 'justify-center h-9 px-0'
                             : 'gap-2.5 h-9 px-2.5 text-left'
                         } ${
                           active
-                            ? 'bg-[#EFF6FF] dark:bg-[#162338] text-[#1677E8] dark:text-sky-300 font-semibold'
-                            : 'text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FA] dark:hover:bg-[#161D2C] hover:text-[#172033] dark:hover:text-white'
+                            ? 'bg-[#1677E8]/14 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 font-semibold border border-[#1677E8]/25 dark:border-sky-400/25 shadow-2xs'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-white/35 dark:hover:bg-white/8 hover:text-slate-950 dark:hover:text-white'
                         }`}
                       >
                         <Icon
                           className={`w-4 h-4 shrink-0 ${
                             active
                               ? 'text-[#1677E8] dark:text-sky-300'
-                              : 'text-[#718096] dark:text-slate-400 group-hover:text-[#172033] dark:group-hover:text-slate-200'
+                              : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
                           }`}
                         />
                         {!isCollapsedView && (
@@ -319,7 +319,7 @@ export function AppSidebar({
 
       {/* Bottom User & Switch Account Footer */}
       <div
-        className={`border-t border-[#E5EAF0] dark:border-white/12 p-2.5 shrink-0 ${
+        className={`border-t border-white/25 dark:border-white/12 p-2.5 shrink-0 ${
           isCollapsedView ? 'flex justify-center' : ''
         }`}
       >
@@ -329,17 +329,17 @@ export function AppSidebar({
             onClick={onLogout}
             title={`Switch Account (${currentUser.displayName})`}
             aria-label="Switch Account"
-            className="w-9 h-9 rounded-[10px] flex items-center justify-center text-[#718096] dark:text-slate-400 hover:text-[#E5484D] dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/12 transition-colors"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#E5484D] dark:hover:text-rose-400 hover:bg-rose-500/12 transition-colors"
           >
             <LogOut className="w-4 h-4" />
           </button>
         ) : (
-          <div className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-[10px]">
+          <div className="flex items-center justify-between gap-2 px-1.5 py-1 rounded-xl">
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#172033] dark:text-slate-100 truncate">
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                 {currentUser.displayName}
               </p>
-              <p className="text-[11px] font-mono text-[#718096] dark:text-slate-400 truncate">
+              <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400 truncate">
                 {currentUser.id} · {currentUser.role}
               </p>
             </div>
@@ -347,7 +347,7 @@ export function AppSidebar({
               type="button"
               onClick={onLogout}
               title="Switch Account / Sign Out"
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-[#718096] dark:text-slate-300 hover:text-[#E5484D] dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/12 transition-colors shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-[#E5484D] dark:hover:text-rose-400 hover:bg-rose-500/12 transition-colors shrink-0 whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               Switch
@@ -362,7 +362,7 @@ export function AppSidebar({
     <>
       {/* Desktop Collapsible Left Sidebar */}
       <aside
-        className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 h-screen bg-white dark:bg-[#0d121c] border-r border-[#E5EAF0] dark:border-white/12 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] z-30 ${
+        className={`no-print hidden lg:flex flex-col shrink-0 sticky top-0 h-screen liquid-glass-elevated border-y-0 border-l-0 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] z-30 ${
           collapsed ? 'w-[64px]' : 'w-[244px]'
         }`}
       >
@@ -374,7 +374,7 @@ export function AppSidebar({
         <div
           role="tooltip"
           style={{ top: collapsedTooltip.top, left: collapsedTooltip.left }}
-          className="no-print hidden lg:block pointer-events-none fixed -translate-y-1/2 z-50 px-2.5 py-1.5 rounded-lg bg-[#172033] dark:bg-[#1b2436] text-white text-xs font-medium whitespace-nowrap shadow-md border border-white/10"
+          className="no-print hidden lg:block pointer-events-none fixed -translate-y-1/2 z-50 px-2.5 py-1.5 rounded-xl liquid-glass-popover text-slate-900 dark:text-white text-xs font-semibold whitespace-nowrap"
         >
           {collapsedTooltip.label}
         </div>
@@ -389,10 +389,10 @@ export function AppSidebar({
           aria-label="Workspace Navigation Drawer"
         >
           <div
-            className="fixed inset-0 bg-[#172033]/35 dark:bg-black/65 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-slate-950/30 dark:bg-black/60 backdrop-blur-[3px]"
             onClick={onCloseMobileDrawer}
           />
-          <aside className="relative z-10 w-[268px] max-w-[85vw] h-full bg-white dark:bg-[#0d121c] border-r border-[#E5EAF0] dark:border-white/12 shadow-xl">
+          <aside className="relative z-10 w-[268px] max-w-[85vw] h-full liquid-glass-popover border-y-0 border-l-0 shadow-2xl">
             {renderNavBody(false, true)}
           </aside>
         </div>

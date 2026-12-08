@@ -19,6 +19,7 @@ import { useScrollMetrics } from '../hooks/useScrollMetrics';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { SlidingTabs } from './SlidingTabs';
 import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 interface EmployeesExpensesViewProps {
   state: ErpState;
@@ -423,10 +424,10 @@ export function EmployeesExpensesView({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Employee</label>
-                  <select
+                  <LiquidGlassSelect
                     value={empId}
                     onChange={(e) => setEmpId(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     {state.employees.length === 0 && (
                       <option value="">No employees added yet</option>
@@ -436,40 +437,40 @@ export function EmployeesExpensesView({
                         {emp.name} ({emp.payType})
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Payroll Type</label>
-                  <select
+                  <LiquidGlassSelect
                     value={payType}
                     onChange={(e) => setPayType(e.target.value as PayrollRecord['type'])}
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     <option value="Salary">Monthly Salary</option>
                     <option value="Wage">Daily Wage</option>
                     <option value="Overtime">Overtime</option>
                     <option value="Bonus">Bonus</option>
                     <option value="Advance">Staff Advance</option>
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Payment Account</label>
-                  <select
+                  <LiquidGlassSelect
                     value={resolvedPayAcc}
                     onChange={(e) => setPayAcc(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     {moneyAccounts.map((acc) => (
                       <option key={acc.code} value={acc.code}>
                         {acc.name} ({acc.channel || 'Asset'})
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
               </div>
 
               {selectedEmp && (
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl liquid-glass-subtle text-[11px] text-slate-600 dark:text-slate-300">
                   <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
                     <span>
                       Base: <strong className="text-slate-900 dark:text-slate-100">{formatMoney(selectedEmp.baseRate, sym)}</strong>
@@ -500,7 +501,7 @@ export function EmployeesExpensesView({
                     <button
                       type="button"
                       onClick={() => setGross(String(selectedEmp.baseRate))}
-                      className="px-2 py-1 rounded-lg bg-white/85 dark:bg-[#182032] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-100 dark:hover:bg-[#1e293b] whitespace-nowrap shrink-0"
+                      className="px-2 py-1 rounded-lg btn-secondary font-medium whitespace-nowrap shrink-0"
                     >
                       Use Base Rate
                     </button>
@@ -515,7 +516,7 @@ export function EmployeesExpensesView({
                     type="date"
                     value={payDate}
                     onChange={(e) => setPayDate(e.target.value)}
-                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -527,7 +528,7 @@ export function EmployeesExpensesView({
                     value={gross}
                     onChange={(e) => setGross(e.target.value)}
                     placeholder="0.00"
-                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </div>
                 <div>
@@ -539,7 +540,7 @@ export function EmployeesExpensesView({
                     min={0}
                     value={deduction}
                     onChange={(e) => setDeduction(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -548,7 +549,7 @@ export function EmployeesExpensesView({
                     value={payNote}
                     onChange={(e) => setPayNote(e.target.value)}
                     placeholder="Period / days worked..."
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -591,7 +592,7 @@ export function EmployeesExpensesView({
                 value={newEmpName}
                 onChange={(e) => setNewEmpName(e.target.value)}
                 placeholder="Employee full name"
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -600,7 +601,7 @@ export function EmployeesExpensesView({
                     value={newEmpRole}
                     onChange={(e) => setNewEmpRole(e.target.value)}
                     placeholder="Role (pick or type custom)"
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <datalist id="rinse-staff-roles">
                     {staffRoles.map((r) => (
@@ -612,38 +613,38 @@ export function EmployeesExpensesView({
                   value={newEmpPhone}
                   onChange={(e) => setNewEmpPhone(e.target.value)}
                   placeholder="Phone"
-                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <select
+                <LiquidGlassSelect
                   value={newEmpPayType}
                   onChange={(e) =>
                     setNewEmpPayType(e.target.value as 'Monthly Salary' | 'Daily Wage')
                   }
-                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   <option value="Monthly Salary">Monthly Salary</option>
                   <option value="Daily Wage">Daily Wage</option>
-                </select>
+                </LiquidGlassSelect>
                 <input
                   type="number"
                   required
                   value={newEmpRate}
                   onChange={(e) => setNewEmpRate(e.target.value)}
                   placeholder={`Rate (${sym})`}
-                  className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <input
                 value={newEmpCustomTerms}
                 onChange={(e) => setNewEmpCustomTerms(e.target.value)}
                 placeholder="Custom pay terms (e.g., 26 days/mo, 1.5x OT, weekly payout)"
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] whitespace-nowrap shrink-0"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl btn-primary whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Save Employee
@@ -711,11 +712,11 @@ export function EmployeesExpensesView({
                               <span className={!emp.active ? 'line-through text-slate-400 dark:text-slate-400' : ''}>
                                 {emp.name}
                               </span>
-                              <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#182032] border border-slate-200 dark:border-white/15 text-[10px] font-medium text-slate-700 dark:text-slate-200">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-500/10 dark:bg-white/10 border border-slate-400/25 dark:border-white/15 text-[10px] font-medium text-slate-700 dark:text-slate-200">
                                 {emp.role}
                               </span>
                               {!emp.active && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300">
                                   Inactive
                                 </span>
                               )}
@@ -772,7 +773,7 @@ export function EmployeesExpensesView({
                                   setEeEmpSalaryDue(String(emp.salaryDue));
                                   setEeEmpActive(emp.active);
                                 }}
-                                className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#1a2234]"
+                                className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/30 dark:hover:bg-white/10"
                                 title={`Edit profile & pay terms for ${emp.name}`}
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -827,7 +828,7 @@ export function EmployeesExpensesView({
                             </p>
                           )}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <div className="rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 p-2.5 space-y-1">
+                            <div className="rounded-xl liquid-glass-subtle p-2.5 space-y-1">
                               <p className="font-semibold text-slate-700 dark:text-slate-200">Recent Payouts</p>
                               {recentPayouts.length === 0 ? (
                                 <p className="text-slate-400 dark:text-slate-400">No payouts recorded yet.</p>
@@ -847,7 +848,7 @@ export function EmployeesExpensesView({
                                 ))
                               )}
                             </div>
-                            <div className="rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 p-2.5 space-y-1">
+                            <div className="rounded-xl liquid-glass-subtle p-2.5 space-y-1">
                               <p className="font-semibold text-slate-700 dark:text-slate-200">Recent Fines</p>
                               {empFines.length === 0 ? (
                                 <p className="text-slate-400 dark:text-slate-400">No salary fines on record.</p>
@@ -974,10 +975,10 @@ export function EmployeesExpensesView({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <LiquidGlassSelect
                     value={fineEmpFilter}
                     onChange={(e) => setFineEmpFilter(e.target.value)}
-                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">All Staff</option>
                     {state.employees.map((e) => (
@@ -985,16 +986,16 @@ export function EmployeesExpensesView({
                         {e.name}
                       </option>
                     ))}
-                  </select>
-                  <select
+                  </LiquidGlassSelect>
+                  <LiquidGlassSelect
                     value={fineStatusFilter}
                     onChange={(e) => setFineStatusFilter(e.target.value as 'ALL' | 'Active' | 'Waived')}
-                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">All Status</option>
                     <option value="Active">Active</option>
                     <option value="Waived">Waived</option>
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
               </div>
 
@@ -1013,7 +1014,7 @@ export function EmployeesExpensesView({
                           className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                             fine.status === 'Active'
                               ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300'
-                              : 'bg-slate-100 dark:bg-[#182032] border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300'
+                              : 'bg-slate-500/10 dark:bg-white/10 border-slate-400/25 dark:border-white/15 text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {fine.status}
@@ -1094,11 +1095,11 @@ export function EmployeesExpensesView({
                     value={newRoleInput}
                     onChange={(e) => setNewRoleInput(e.target.value)}
                     placeholder="New role (e.g., Spotter, Night Rider)"
-                    className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="submit"
-                    className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] whitespace-nowrap shrink-0 active:scale-[0.97]"
+                    className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl btn-primary whitespace-nowrap shrink-0 active:scale-[0.97]"
                   >
                     Add Role
                   </button>
@@ -1126,7 +1127,7 @@ export function EmployeesExpensesView({
                             autoFocus
                             value={editingRoleValue}
                             onChange={(e) => setEditingRoleValue(e.target.value)}
-                            className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-300 dark:border-white/20 text-slate-900 dark:text-slate-100"
+                            className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                           <button
                             type="submit"
@@ -1221,13 +1222,13 @@ export function EmployeesExpensesView({
                     value={expSearch}
                     onChange={(e) => setExpSearch(e.target.value)}
                     placeholder="Search bill or ref..."
-                    className="min-h-[36px] pl-7 pr-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-40"
+                    className="min-h-[36px] pl-7 pr-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-40"
                   />
                 </div>
-                <select
+                <LiquidGlassSelect
                   value={expCatFilter}
                   onChange={(e) => setExpCatFilter(e.target.value)}
-                  className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                 >
                   <option value="ALL">All Categories</option>
                   {state.settings.expenseCategories.map((cat) => (
@@ -1235,7 +1236,7 @@ export function EmployeesExpensesView({
                       {cat}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
             </div>
             <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2 text-xs">
@@ -1403,35 +1404,35 @@ export function EmployeesExpensesView({
             >
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Record Operating Expense</h2>
               <div className="grid grid-cols-2 gap-2">
-                <select
+                <LiquidGlassSelect
                   value={expCategory}
                   onChange={(e) => setExpCategory(e.target.value)}
-                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.settings.expenseCategories.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
                   ))}
-                </select>
-                <select
+                </LiquidGlassSelect>
+                <LiquidGlassSelect
                   value={resolvedExpAcc}
                   onChange={(e) => setExpAcc(e.target.value)}
-                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
                       {acc.name} ({acc.channel || 'Asset'})
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="date"
                   value={expDate}
                   onChange={(e) => setExpDate(e.target.value)}
-                  className="min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="min-h-[38px] px-2.5 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -1440,13 +1441,13 @@ export function EmployeesExpensesView({
                   value={expAmount}
                   onChange={(e) => setExpAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   value={expRef}
                   onChange={(e) => setExpRef(e.target.value)}
                   placeholder="Bill / Voucher ref"
-                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <input
@@ -1454,7 +1455,7 @@ export function EmployeesExpensesView({
                 value={expDesc}
                 onChange={(e) => setExpDesc(e.target.value)}
                 placeholder="Description..."
-                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <div className="flex items-center justify-between gap-2 pt-1">
                 <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -1466,14 +1467,14 @@ export function EmployeesExpensesView({
                   Recurring (adds Calendar Task)
                 </label>
                 {expRecurring && (
-                  <select
+                  <LiquidGlassSelect
                     value={expCycle}
                     onChange={(e) => setExpCycle(e.target.value as 'Weekly' | 'Monthly')}
-                    className="min-h-[34px] px-2 py-1 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="min-h-[34px] px-2 py-1 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     <option value="Monthly">Monthly</option>
                     <option value="Weekly">Weekly</option>
-                  </select>
+                  </LiquidGlassSelect>
                 )}
               </div>
               <button
@@ -1499,11 +1500,11 @@ export function EmployeesExpensesView({
                   value={newExpCategory}
                   onChange={(e) => setNewExpCategory(e.target.value)}
                   placeholder="Custom expense category..."
-                  className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <button
                   type="submit"
-                  className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] whitespace-nowrap shrink-0 active:scale-[0.97]"
+                  className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl btn-primary whitespace-nowrap shrink-0 active:scale-[0.97]"
                 >
                   Add Category
                 </button>
@@ -1534,7 +1535,7 @@ export function EmployeesExpensesView({
                               autoFocus
                               value={editingExpCatValue}
                               onChange={(e) => setEditingExpCatValue(e.target.value)}
-                              className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-300 dark:border-white/20 text-slate-900 dark:text-slate-100"
+                              className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
                             />
                             <button
                               type="submit"
@@ -1655,24 +1656,24 @@ export function EmployeesExpensesView({
                   required
                   value={epDate}
                   onChange={(e) => setEpDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Type
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={epType}
                   onChange={(e) => setEpType(e.target.value as PayrollRecord['type'])}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   <option value="Salary">Monthly Salary</option>
                   <option value="Wage">Daily Wage</option>
                   <option value="Overtime">Overtime</option>
                   <option value="Bonus">Bonus</option>
                   <option value="Advance">Staff Advance</option>
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -1685,7 +1686,7 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={epGross}
                   onChange={(e) => setEpGross(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -1698,7 +1699,7 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={epDeduction}
                   onChange={(e) => setEpDeduction(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -1707,17 +1708,17 @@ export function EmployeesExpensesView({
               <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Payment Account
               </label>
-              <select
+              <LiquidGlassSelect
                 value={epAcc}
                 onChange={(e) => setEpAcc(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {moneyAccounts.map((acc) => (
                   <option key={acc.code} value={acc.code}>
                     {acc.name} ({acc.channel || 'Asset'})
                   </option>
                 ))}
-              </select>
+              </LiquidGlassSelect>
             </div>
 
             <div>
@@ -1727,7 +1728,7 @@ export function EmployeesExpensesView({
               <input
                 value={epNote}
                 onChange={(e) => setEpNote(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -1802,17 +1803,17 @@ export function EmployeesExpensesView({
                   required
                   value={eeDate}
                   onChange={(e) => setEeDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Category
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={eeCategory}
                   onChange={(e) => setEeCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {Array.from(
                     new Set([...state.settings.expenseCategories, editExpenseTarget.category])
@@ -1821,7 +1822,7 @@ export function EmployeesExpensesView({
                       {cat}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -1834,24 +1835,24 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={eeAmount}
                   onChange={(e) => setEeAmount(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Payment Account
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={eeAcc}
                   onChange={(e) => setEeAcc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
                       {acc.name} ({acc.channel || 'Asset'})
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
             </div>
 
@@ -1863,7 +1864,7 @@ export function EmployeesExpensesView({
                 <input
                   value={eeRef}
                   onChange={(e) => setEeRef(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -1874,7 +1875,7 @@ export function EmployeesExpensesView({
                   required
                   value={eeDesc}
                   onChange={(e) => setEeDesc(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -1889,14 +1890,14 @@ export function EmployeesExpensesView({
                 Recurring (Calendar reminder)
               </label>
               {eeRecurring && (
-                <select
+                <LiquidGlassSelect
                   value={eeCycle}
                   onChange={(e) => setEeCycle(e.target.value as 'Weekly' | 'Monthly')}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 rounded-lg text-slate-900 dark:text-slate-100"
                 >
                   <option value="Monthly">Monthly</option>
                   <option value="Weekly">Weekly</option>
-                </select>
+                </LiquidGlassSelect>
               )}
             </div>
 
@@ -1964,18 +1965,18 @@ export function EmployeesExpensesView({
               <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                 Staff Member
               </label>
-              <select
+              <LiquidGlassSelect
                 required
                 value={fineEmpId}
                 onChange={(e) => setFineEmpId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {state.employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.name} ({emp.role})
                   </option>
                 ))}
-              </select>
+              </LiquidGlassSelect>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1991,7 +1992,7 @@ export function EmployeesExpensesView({
                   value={fineAmount}
                   onChange={(e) => setFineAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <div>
@@ -2003,7 +2004,7 @@ export function EmployeesExpensesView({
                   required
                   value={fineDate}
                   onChange={(e) => setFineDate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -2017,7 +2018,7 @@ export function EmployeesExpensesView({
                 value={fineReason}
                 onChange={(e) => setFineReason(e.target.value)}
                 placeholder="e.g., Late arrival, garment damage, unapproved absence..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
             </div>
 
@@ -2091,7 +2092,7 @@ export function EmployeesExpensesView({
                   required
                   value={eeEmpName}
                   onChange={(e) => setEeEmpName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -2103,7 +2104,7 @@ export function EmployeesExpensesView({
                   required
                   value={eeEmpRole}
                   onChange={(e) => setEeEmpRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -2113,23 +2114,23 @@ export function EmployeesExpensesView({
                 <input
                   value={eeEmpPhone}
                   onChange={(e) => setEeEmpPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Pay Type
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={eeEmpPayType}
                   onChange={(e) =>
                     setEeEmpPayType(e.target.value as 'Monthly Salary' | 'Daily Wage')
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   <option value="Monthly Salary">Monthly Salary</option>
                   <option value="Daily Wage">Daily Wage</option>
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -2142,7 +2143,7 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={eeEmpRate}
                   onChange={(e) => setEeEmpRate(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -2155,7 +2156,7 @@ export function EmployeesExpensesView({
                   step="0.01"
                   value={eeEmpSalaryDue}
                   onChange={(e) => setEeEmpSalaryDue(e.target.value)}
-                  className="w-full px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -2168,7 +2169,7 @@ export function EmployeesExpensesView({
                 value={eeEmpTerms}
                 onChange={(e) => setEeEmpTerms(e.target.value)}
                 placeholder="e.g., 26 shifts/mo, overtime Tk 120/hr, weekly Sunday off"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
             </div>
 

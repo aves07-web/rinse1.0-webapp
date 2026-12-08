@@ -144,7 +144,7 @@ export function MenuBottomSheet({
                           className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                             isActive
                               ? 'bg-white/20 text-white'
-                              : 'bg-slate-900/5 dark:bg-[#192132] border border-transparent dark:border-white/12'
+                              : 'liquid-glass-subtle'
                           }`}
                         >
                           <Icon className={`w-4 h-4 ${isActive ? 'text-white' : item.iconColor}`} />

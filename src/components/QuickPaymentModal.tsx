@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Building2, CheckCircle2, Package, Users, Wallet, X } from 'lucide-react';
 import { ErpState, PaymentSplit } from '../types/erp';
 import { formatMoney, getMoneySourceAccounts } from '../utils/accounting';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
 
 type QuickPayTarget = 'order' | 'customer' | 'corporate';
@@ -209,19 +210,19 @@ export function QuickPaymentModal({
       aria-labelledby="quick-payment-title"
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-xl overflow-hidden"
+        className="w-full max-w-lg rounded-3xl liquid-glass-popover overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/25 dark:border-white/12">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-sky-500/15 text-[#1677E8] dark:text-sky-300 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </div>
             <div>
-              <h2 id="quick-payment-title" className="text-sm font-semibold text-[#172033] dark:text-slate-100">
+              <h2 id="quick-payment-title" className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Quick Payment Collection
               </h2>
-              <p className="text-xs text-[#718096] dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Posts directly to ledger &amp; updates balances immediately
               </p>
             </div>
@@ -230,14 +231,14 @@ export function QuickPaymentModal({
             type="button"
             onClick={onClose}
             aria-label="Close quick payment"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#718096] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-[#F5F7FA] dark:hover:bg-[#182032]"
+            className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/10"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F5F7FA] dark:bg-[#0d121c] border border-[#E5EAF0] dark:border-white/12">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl liquid-glass-subtle">
             {(
               [
                 { id: 'order', label: 'Retail Order', icon: Package },
@@ -257,10 +258,10 @@ export function QuickPaymentModal({
                     if (tab.id === 'customer') handleCustomerChange(selectedCustomerId || state.customers[0]?.id || '');
                     if (tab.id === 'corporate') handleCorpChange(selectedCorpId || state.corporateCustomers[0]?.id || '');
                   }}
-                  className={`flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap ${
                     active
-                      ? 'bg-white dark:bg-[#1c263b] text-[#172033] dark:text-white shadow-2xs border border-[#E5EAF0] dark:border-white/12'
-                      : 'text-[#718096] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                      ? 'bg-white/65 dark:bg-white/14 text-slate-950 dark:text-white shadow-2xs border border-white/60 dark:border-white/20 font-semibold'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -272,13 +273,13 @@ export function QuickPaymentModal({
 
           {targetType === 'order' && (
             <div className="space-y-2">
-              <label className="block text-xs font-medium text-[#475569] dark:text-slate-300">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Select Unpaid Order ({unpaidOrders.length} open)
               </label>
-              <select
+              <LiquidGlassSelect
                 value={selectedOrderId}
                 onChange={(e) => handleOrderChange(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="min-h-[40px] px-3 py-2 text-xs rounded-xl"
               >
                 {unpaidOrders.length === 0 ? (
                   <option value="">All retail orders are fully paid</option>
@@ -292,13 +293,13 @@ export function QuickPaymentModal({
                     );
                   })
                 )}
-              </select>
+              </LiquidGlassSelect>
               {selectedOrder && (
-                <div className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-[#F5F7FA] dark:bg-[#0d121c] border border-[#E5EAF0] dark:border-white/10 tabular-nums">
-                  <span className="text-[#718096] dark:text-slate-400">
+                <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl liquid-glass-subtle tabular-nums">
+                  <span className="text-slate-600 dark:text-slate-400">
                     Total {formatMoney(selectedOrder.totalAmount, sym)} · Paid {formatMoney(selectedOrder.paidAmount, sym)}
                   </span>
-                  <span className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                  <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                     Remaining: {formatMoney(Math.max(0, selectedOrder.totalAmount - selectedOrder.paidAmount), sym)}
                   </span>
                 </div>
@@ -309,35 +310,35 @@ export function QuickPaymentModal({
           {targetType === 'customer' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Customer
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={selectedCustomerId}
                   onChange={(e) => handleCustomerChange(e.target.value)}
-                  className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                  className="min-h-[40px] px-3 py-2 text-xs rounded-xl"
                 >
                   {state.customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} (Due {formatMoney(c.outstandingBalance, sym)})
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Transaction Type
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={customerPayMode}
                   onChange={(e) =>
                     setCustomerPayMode(e.target.value as 'Due Collection' | 'Customer Advance')
                   }
-                  className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                  className="min-h-[40px] px-3 py-2 text-xs rounded-xl"
                 >
                   <option value="Due Collection">Due Collection</option>
                   <option value="Customer Advance">Customer Advance Deposit</option>
-                </select>
+                </LiquidGlassSelect>
               </div>
             </div>
           )}
@@ -345,13 +346,13 @@ export function QuickPaymentModal({
           {targetType === 'corporate' && (
             <div className="space-y-2.5">
               <div>
-                <label className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Corporate Account
                 </label>
-                <select
+                <LiquidGlassSelect
                   value={selectedCorpId}
                   onChange={(e) => handleCorpChange(e.target.value)}
-                  className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                  className="min-h-[40px] px-3 py-2 text-xs rounded-xl"
                 >
                   {state.corporateCustomers.length === 0 ? (
                     <option value="">No corporate accounts yet</option>
@@ -362,14 +363,14 @@ export function QuickPaymentModal({
                       </option>
                     ))
                   )}
-                </select>
+                </LiquidGlassSelect>
               </div>
               {corpUnpaidInvoices.length > 0 && (
                 <div>
-                  <label className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Allocate to Specific Invoice (Optional)
                   </label>
-                  <select
+                  <LiquidGlassSelect
                     value={selectedCorpInvoiceId}
                     onChange={(e) => {
                       const invId = e.target.value;
@@ -393,7 +394,7 @@ export function QuickPaymentModal({
                         ]);
                       }
                     }}
-                    className="w-full min-h-[40px] px-3 py-2 text-xs rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                    className="min-h-[40px] px-3 py-2 text-xs rounded-xl"
                   >
                     <option value="">General Account Payment (FIFO)</option>
                     {corpUnpaidInvoices.map((inv) => (
@@ -401,7 +402,7 @@ export function QuickPaymentModal({
                         {inv.id} ({inv.periodCovered || 'Invoice'}) — Due {formatMoney(inv.dueAmount, sym)}
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
               )}
             </div>

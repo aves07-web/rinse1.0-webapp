@@ -577,7 +577,7 @@ export function QuickOrderFloatingWindow({
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="Search customer by name, phone, or ID..."
-                className="w-full min-h-[44px] pl-9 pr-3 py-2 text-xs rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/90 dark:border-white/12 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                className="w-full min-h-[44px] pl-9 pr-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
               />
             </div>
 
@@ -670,7 +670,7 @@ export function QuickOrderFloatingWindow({
                 value={catalogueQuery}
                 onChange={(e) => setCatalogueQuery(e.target.value)}
                 placeholder="Filter garments..."
-                className="px-3 py-1.5 min-h-[36px] text-xs rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/90 dark:border-white/12 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] w-40 sm:w-48"
+                className="px-3 py-1.5 min-h-[36px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 w-40 sm:w-48"
               />
             </div>
 
@@ -685,8 +685,8 @@ export function QuickOrderFloatingWindow({
                     onClick={() => setSelectedServiceId(srv.id)}
                     className={`shrink-0 min-h-[38px] px-3 py-1 rounded-full text-[11px] font-semibold border transition-all active:scale-[0.97] ${
                       active
-                        ? 'bg-[#0071E3] text-white border-[#0071E3]'
-                        : 'bg-white/70 dark:bg-[#111621] border-slate-200/80 dark:border-white/12 text-slate-700 dark:text-slate-300'
+                        ? 'bg-[#1677E8] text-white border-[#1677E8]'
+                        : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     {srv.name}
@@ -719,8 +719,8 @@ export function QuickOrderFloatingWindow({
                     onClick={() => handleQuickTapProduct(prod.id)}
                     className={`min-h-[48px] px-3 py-2 rounded-xl text-left border transition-all active:scale-[0.96] flex items-center justify-between gap-2 ${
                       qtyInDraft > 0
-                        ? 'bg-[#0071E3]/10 dark:bg-sky-500/18 border-[#0071E3]/50 text-slate-900 dark:text-white'
-                        : 'bg-white/75 dark:bg-[#111621] border-slate-200/80 dark:border-white/12 text-slate-800 dark:text-slate-200 hover:border-[#0071E3]/40'
+                        ? 'bg-[#1677E8]/12 dark:bg-sky-500/18 border-[#1677E8]/50 text-slate-900 dark:text-white'
+                        : 'liquid-glass-subtle text-slate-800 dark:text-slate-200 hover:border-[#1677E8]/50'
                     }`}
                   >
                     <div className="min-w-0">
@@ -812,13 +812,13 @@ export function QuickOrderFloatingWindow({
 
                       <div className="flex flex-wrap items-center gap-2">
                         {/* 44px Qty Stepper */}
-                        <div className="inline-flex items-center rounded-xl border border-slate-200/80 dark:border-white/15 bg-white/80 dark:bg-[#111621] overflow-hidden">
+                        <div className="inline-flex items-center rounded-xl liquid-glass-subtle overflow-hidden">
                           <button
                             type="button"
                             onClick={() =>
                               updateLine(line.key, { quantity: Math.max(1, line.quantity - 1) })
                             }
-                            className="w-11 h-11 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234] active:scale-[0.94]"
+                            className="w-11 h-11 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white/30 dark:hover:bg-white/10 active:scale-[0.94]"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -837,7 +837,7 @@ export function QuickOrderFloatingWindow({
                           <button
                             type="button"
                             onClick={() => updateLine(line.key, { quantity: line.quantity + 1 })}
-                            className="w-11 h-11 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234] active:scale-[0.94]"
+                            className="w-11 h-11 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-white/30 dark:hover:bg-white/10 active:scale-[0.94]"
                             aria-label="Increase quantity"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -857,7 +857,7 @@ export function QuickOrderFloatingWindow({
                             onChange={(e) =>
                               updateLine(line.key, { unitPrice: Math.max(0, Number(e.target.value)) })
                             }
-                            className="w-full h-9 px-2.5 text-xs font-mono rounded-lg bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3]"
+                            className="w-full h-9 px-2.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                         </div>
 
@@ -877,7 +877,7 @@ export function QuickOrderFloatingWindow({
                                 discount: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full h-9 px-2.5 text-xs font-mono rounded-lg bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3]"
+                            className="w-full h-9 px-2.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                         </div>
                       </div>
@@ -902,7 +902,7 @@ export function QuickOrderFloatingWindow({
                   value={orderDiscount || ''}
                   placeholder="0"
                   onChange={(e) => setOrderDiscount(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full min-h-[44px] px-3 py-2 text-xs font-mono rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[44px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -914,7 +914,7 @@ export function QuickOrderFloatingWindow({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Optional garment instructions..."
-                  className="w-full min-h-[44px] px-3 py-2 text-xs rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[44px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                 />
               </div>
             </div>
@@ -957,7 +957,7 @@ export function QuickOrderFloatingWindow({
                       type="text"
                       value={customOrderId}
                       onChange={(e) => setCustomOrderId(e.target.value)}
-                      className="w-full min-h-[40px] px-2.5 text-xs font-mono rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-2.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -968,7 +968,7 @@ export function QuickOrderFloatingWindow({
                       type="text"
                       value={customInvoiceId}
                       onChange={(e) => setCustomInvoiceId(e.target.value)}
-                      className="w-full min-h-[40px] px-2.5 text-xs font-mono rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-2.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -979,7 +979,7 @@ export function QuickOrderFloatingWindow({
                       type="date"
                       value={orderDate}
                       onChange={(e) => setOrderDate(e.target.value)}
-                      className="w-full min-h-[40px] px-2.5 text-xs rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-2.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -990,7 +990,7 @@ export function QuickOrderFloatingWindow({
                       type="date"
                       value={invoiceDate}
                       onChange={(e) => setInvoiceDate(e.target.value)}
-                      className="w-full min-h-[40px] px-2.5 text-xs rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[40px] px-2.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -1012,7 +1012,7 @@ export function QuickOrderFloatingWindow({
                         value={additionalChargeLabel}
                         onChange={(e) => setAdditionalChargeLabel(e.target.value)}
                         placeholder="Charge label"
-                        className="flex-1 min-w-[120px] min-h-[38px] px-2.5 text-xs rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100"
+                        className="flex-1 min-w-[120px] min-h-[38px] px-2.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -1023,7 +1023,7 @@ export function QuickOrderFloatingWindow({
                           setAdditionalCharge(Math.max(0, Number(e.target.value) || 0))
                         }
                         placeholder={sym}
-                        className="w-24 min-h-[38px] px-2.5 text-xs font-mono rounded-xl bg-white/80 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-slate-900 dark:text-slate-100"
+                        className="w-24 min-h-[38px] px-2.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                       />
                     </>
                   )}

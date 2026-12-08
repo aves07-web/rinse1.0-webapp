@@ -334,7 +334,9 @@ export default function App() {
   const [quickOrderOpen, setQuickOrderOpen] = useState(false);
   const [quickOrderMinimized, setQuickOrderMinimized] = useState(false);
   const [quickOrderDraftCount, setQuickOrderDraftCount] = useState(0);
-  const { showScrollTop, scrollToTop } = useScrollMetrics(40, 300);
+  const [mobileQuickSheetOpen, setMobileQuickSheetOpen] = useState(false);
+  const { isScrolled, showScrollTop, mobileNavCollapsed, restoreMobileNav, scrollToTop } =
+    useScrollMetrics(40, 300);
   const [qrScannerInitialCode, setQrScannerInitialCode] = useState('');
   const [pendingScanUrlCode, setPendingScanUrlCode] = useState<string>(() => {
     try {
@@ -7644,7 +7646,7 @@ export default function App() {
   return (
     <div
       data-theme={activeTheme}
-      className="min-h-screen flex bg-[#F5F7FA] dark:bg-[#090c12] text-[#172033] dark:text-slate-100"
+      className="min-h-screen flex bg-transparent text-slate-900 dark:text-slate-100"
     >
       {/* Collapsible Desktop Sidebar + Tablet/Mobile Drawer */}
       <AppSidebar
@@ -7677,15 +7679,23 @@ export default function App() {
 
       {/* Main Workspace Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Global Top Bar */}
-        <header className="no-print sticky top-0 z-30 h-14 bg-white/95 dark:bg-[#0d121c]/95 backdrop-blur-md border-b border-[#E5EAF0] dark:border-white/12 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+        {/* Global Top Bar — Pure Optical Glass with Mobile Scroll-Collapse */}
+        <header
+          className={`no-print sticky top-0 z-30 h-14 liquid-glass-elevated border-x-0 border-t-0 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 transition-[transform,opacity,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isScrolled ? 'shadow-md border-b border-white/40 dark:border-white/20' : ''
+          } ${
+            mobileNavCollapsed && !mobileQuickSheetOpen
+              ? 'max-md:-translate-y-full max-md:opacity-0 max-md:pointer-events-none'
+              : 'translate-y-0 opacity-100'
+          }`}
+        >
           {/* Left: Mobile Drawer Trigger + Workspace Breadcrumb */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5EAF0] dark:border-white/14 bg-white dark:bg-[#111621] text-[#172033] dark:text-slate-200 hover:border-[#1677E8] shrink-0"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-xl liquid-glass-subtle text-slate-800 dark:text-slate-100 hover:border-[#1677E8]/60 shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -7698,32 +7708,43 @@ export default function App() {
                     setActiveSection('dashboard');
                   }
                 }}
-                className="font-semibold text-[#172033] dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[130px] sm:max-w-[180px]"
+                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[110px] sm:max-w-[180px]"
               >
                 {state.settings.companyName || 'Rinse'}
               </button>
-              <ChevronRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-500 shrink-0 hidden sm:inline" />
-              <span className="text-[11px] font-medium text-[#718096] dark:text-slate-400 uppercase tracking-wide shrink-0 hidden md:inline">
+              <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 hidden sm:inline" />
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide shrink-0 hidden md:inline">
                 {activeSidebarMeta.group}
               </span>
-              <ChevronRight className="w-3.5 h-3.5 text-[#718096] dark:text-slate-500 shrink-0 hidden md:inline" />
+              <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 hidden md:inline" />
               <span className="font-medium text-[#1677E8] dark:text-sky-300 truncate hidden sm:inline">
                 {activeSidebarMeta.label}
               </span>
             </nav>
           </div>
 
-          {/* Center: Global Search */}
+          {/* Mobile (< 768px) Crystal-Clear Glass Search Pill */}
           <button
             type="button"
             onClick={() => setQuickSearchOpen(true)}
-            className="hidden md:flex items-center justify-between gap-2 px-3 h-9 rounded-[10px] bg-[#F5F7FA] dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs text-[#718096] dark:text-slate-300 hover:border-[#1677E8]/60 transition-colors w-52 lg:w-64 xl:w-72 shrink-0"
+            className="md:hidden flex-1 min-w-0 max-w-[190px] flex items-center gap-1.5 px-3 h-9 rounded-full liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300"
+            aria-label="Search orders, clients, tasks"
+          >
+            <Search className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-300 shrink-0" />
+            <span className="truncate">Search...</span>
+          </button>
+
+          {/* Center: Global Search (Tablet & Desktop >= 768px) */}
+          <button
+            type="button"
+            onClick={() => setQuickSearchOpen(true)}
+            className="hidden md:flex items-center justify-between gap-2 px-3 h-9 rounded-xl liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300 hover:border-[#1677E8]/60 transition-colors w-52 lg:w-64 xl:w-72 shrink-0"
           >
             <span className="inline-flex items-center gap-2 truncate">
-              <Search className="w-3.5 h-3.5 text-[#718096] dark:text-slate-400 shrink-0" />
+              <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
               <span className="truncate">Search orders, clients, tasks...</span>
             </span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-[#182032] border border-[#E5EAF0] dark:border-white/12 text-[#718096] dark:text-slate-400 shrink-0">
+            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded-md liquid-glass-subtle text-slate-600 dark:text-slate-300 shrink-0">
               Ctrl K
             </kbd>
           </button>
@@ -7731,12 +7752,12 @@ export default function App() {
           {/* Right: Quick Actions + Sync + Alerts + Theme + Switch Account */}
           <div className="flex items-center gap-1.5 shrink-0">
             {/* Compact Desktop & Tablet Quick Actions (visible on lg+ where mobile dock is hidden) */}
-            <div className="hidden lg:flex items-center gap-1.5 pr-1.5 mr-0.5 border-r border-[#E5EAF0] dark:border-white/12">
+            <div className="hidden lg:flex items-center gap-1.5 pr-1.5 mr-0.5 border-r border-white/25 dark:border-white/12">
               {canCreateOrders && (
                 <button
                   type="button"
                   onClick={openOrRestoreQuickOrder}
-                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-[#1677E8] hover:bg-[#1264C7] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl btn-primary text-xs font-medium whitespace-nowrap shrink-0"
                   title="New Order"
                   aria-label="New Order"
                 >
@@ -7747,7 +7768,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openOrRestoreQrScanner()}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#1677E8] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-[#1677E8]/60 transition-colors whitespace-nowrap shrink-0"
                 title="Scan Order QR"
                 aria-label="Scan Order QR"
               >
@@ -7760,7 +7781,7 @@ export default function App() {
                   if (!requireAction(canCollectPayments, 'collect payments')) return;
                   setQuickPaymentOpen(true);
                 }}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#0D9B72] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-[#0D9B72]/60 transition-colors whitespace-nowrap shrink-0"
                 title="Quick Payment Collection"
                 aria-label="Quick Payment Collection"
               >
@@ -7773,7 +7794,7 @@ export default function App() {
                   if (!requireAction(canManageTasks, 'schedule tasks')) return;
                   setQuickTaskOpen(true);
                 }}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#E99A28] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-[#E99A28]/60 transition-colors whitespace-nowrap shrink-0"
                 title="Schedule New Task"
                 aria-label="Schedule New Task"
               >
@@ -7781,16 +7802,6 @@ export default function App() {
                 <span className="hidden xl:inline">Task</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setQuickSearchOpen(true)}
-              className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E5EAF0] dark:border-white/14 bg-white dark:bg-[#111621] text-[#172033] dark:text-slate-200 hover:border-[#1677E8]"
-              aria-label="Quick search"
-              title="Search"
-            >
-              <Search className="w-4 h-4" />
-            </button>
 
             <button
               type="button"
@@ -7810,22 +7821,22 @@ export default function App() {
                     ? `${pendingQueue.length} change(s) saved locally in browser`
                     : 'Connect Google Cloud Sync'
               }
-              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 cloudSyncUiState === 'synced'
-                  ? 'bg-emerald-50 dark:bg-emerald-500/12 border-emerald-200 dark:border-emerald-500/30 text-[#0D9B72] dark:text-emerald-300'
+                  ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-700 dark:text-emerald-300'
                   : cloudSyncUiState === 'pending'
-                    ? 'bg-sky-50 dark:bg-sky-500/12 border-sky-200 dark:border-sky-500/30 text-[#1677E8] dark:text-sky-300'
+                    ? 'bg-sky-500/12 border-sky-400/35 text-[#1677E8] dark:text-sky-300'
                     : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                      ? 'bg-amber-50 dark:bg-amber-500/12 border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300'
-                      : 'bg-white dark:bg-[#111621] border-[#E5EAF0] dark:border-white/14 text-[#718096] dark:text-slate-300'
+                      ? 'bg-amber-500/12 border-amber-400/35 text-amber-800 dark:text-amber-300'
+                      : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
               }`}
             >
               {cloudSyncUiState === 'synced' ? (
-                <Cloud className="w-3.5 h-3.5 text-[#0D9B72] dark:text-emerald-400" />
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               ) : cloudSyncUiState === 'pending' ? (
                 <RefreshCw className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400 animate-spin" />
               ) : (
-                <CloudOff className="w-3.5 h-3.5 text-[#E99A28] dark:text-amber-400" />
+                <CloudOff className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               )}
               <span className="hidden lg:inline">
                 {cloudSyncUiState === 'synced'
@@ -7850,7 +7861,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void handleForceFirestoreSync()}
-                  className="inline-flex items-center gap-1 h-9 px-2.5 rounded-lg bg-[#1677E8] text-white text-xs font-semibold hover:bg-[#1264C7] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl btn-primary text-xs font-semibold whitespace-nowrap shrink-0"
                   title="Retry syncing browser outbox to Firestore now"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -7863,7 +7874,7 @@ export default function App() {
               onClick={() => setNotificationsOpen(true)}
               aria-label="Notifications and Alerts"
               title="Notifications and Alerts"
-              className="relative inline-flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:border-[#1677E8]/60 transition-colors whitespace-nowrap shrink-0"
+              className="relative inline-flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-[#1677E8]/60 transition-colors whitespace-nowrap shrink-0"
             >
               <Bell className="w-4 h-4 text-[#1677E8] dark:text-sky-400" />
               <span className="hidden 2xl:inline">Alerts</span>
@@ -7879,7 +7890,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/14 text-xs font-medium text-[#172033] dark:text-slate-200 hover:text-[#E5484D] dark:hover:text-rose-400 hover:border-rose-300 dark:hover:border-rose-400/40 transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:text-[#E5484D] dark:hover:text-rose-400 hover:border-rose-400/40 transition-colors whitespace-nowrap shrink-0"
               title="Switch Account / Sign Out"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -8620,7 +8631,7 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      {/* Detached 5-Button Floating Liquid Glass Bottom Dock */}
+      {/* Detached 5-Button Floating Liquid Glass Bottom Dock + Mobile Scroll-Collapse Orb */}
       <FloatingBottomDock
         activeTab={activeDockKey}
         canAccessOrders={allowedSections.includes('orders')}
@@ -8633,6 +8644,26 @@ export default function App() {
         qrMinimized={qrMinimized}
         qrHasLiveMatch={qrHasLiveMatch}
         showScrollTop={showScrollTop}
+        mobileCollapsed={mobileNavCollapsed}
+        quickSheetOpen={mobileQuickSheetOpen}
+        searchQuery={quickSearchQuery}
+        searchResults={searchResults}
+        onQuickSheetOpenChange={setMobileQuickSheetOpen}
+        onRestoreFromCollapse={restoreMobileNav}
+        onSearchQueryChange={setQuickSearchQuery}
+        onSelectSearchResult={(res) => {
+          const sec = res.section as NavSection;
+          if (sec === 'orders' && res.recordId) {
+            setSelectedOrderTargetId(res.recordId);
+          } else if (sec === 'corporate' && res.recordId) {
+            setSelectedCorpTargetId(res.recordId);
+          } else if (sec === 'accounting') {
+            setAccountingInitialTab('statements');
+          }
+          setActiveSection(sec);
+          setQuickSearchQuery('');
+          restoreMobileNav();
+        }}
         onSelectOrders={() => {
           if (!allowedSections.includes('orders')) {
             requireAction(false, 'view retail orders');

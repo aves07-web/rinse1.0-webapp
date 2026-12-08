@@ -112,7 +112,7 @@ export function CatalogueView({
               value={newProdName}
               onChange={(e) => setNewProdName(e.target.value)}
               placeholder="e.g., Blazer, Duvet, Saree"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <div className="w-32 sm:w-36">
@@ -122,7 +122,7 @@ export function CatalogueView({
               value={newProdType}
               onChange={(e) => setNewProdType(e.target.value)}
               placeholder="Apparel"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <button
@@ -152,12 +152,12 @@ export function CatalogueView({
               value={newServiceName}
               onChange={(e) => setNewServiceName(e.target.value)}
               placeholder="e.g., Steam Press, Starch Finish"
-              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+              className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] transition-colors whitespace-nowrap active:scale-[0.97]"
+            className="btn-primary inline-flex items-center gap-1 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl transition-colors whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Service
@@ -200,7 +200,7 @@ export function CatalogueView({
                             onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                             onBlur={commitEdit}
                             onKeyDown={handleKeyDown}
-                            className="w-28 px-2 py-1 text-xs text-right rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
+                            className="w-28 px-2 py-1 text-xs text-right rounded-lg border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                           />
                         ) : (
                           <button
@@ -268,7 +268,7 @@ export function CatalogueView({
                 return (
                   <tr
                     key={prod.id}
-                    className={`hover:bg-white/60 dark:hover:bg-[#1a2234] transition-colors ${
+                    className={`hover:bg-white/30 dark:hover:bg-white/[0.06] transition-colors ${
                       !prod.active ? 'opacity-60' : ''
                     }`}
                   >
@@ -280,7 +280,7 @@ export function CatalogueView({
                           onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                           onBlur={commitEdit}
                           onKeyDown={handleKeyDown}
-                          className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
+                          className="w-full px-2 py-1 text-xs rounded-lg border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                         />
                       ) : (
                         <button
@@ -303,7 +303,7 @@ export function CatalogueView({
                           onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                           onBlur={commitEdit}
                           onKeyDown={handleKeyDown}
-                          className="w-full px-2 py-1 text-xs rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
+                          className="w-full px-2 py-1 text-xs rounded-lg border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                         />
                       ) : (
                         <button
@@ -341,7 +341,7 @@ export function CatalogueView({
                               }
                               onBlur={commitEdit}
                               onKeyDown={handleKeyDown}
-                              className="w-24 px-2 py-1 text-xs text-right rounded bg-white dark:bg-slate-900 border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
+                              className="w-24 px-2 py-1 text-xs text-right rounded-lg border border-[#0071E3] focus:outline-none text-slate-900 dark:text-slate-100"
                             />
                           ) : (
                             <div className="inline-flex items-center justify-end gap-1 w-full">

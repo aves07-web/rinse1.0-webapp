@@ -525,7 +525,7 @@ export function ReportsView({
               }
               onShowToast?.(`Exported ${group} CSV report`, 'success');
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8] transition-all active:scale-[0.97] self-start sm:self-auto"
+            className="btn-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl transition-all self-start sm:self-auto"
           >
             <Download className="w-3.5 h-3.5" />
             Export {group} CSV
@@ -551,10 +551,10 @@ export function ReportsView({
             <button
               key={p}
               onClick={() => applyPreset(p)}
-              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border transition-all active:scale-[0.97] ${
+              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl transition-all ${
                 rangePreset === p
-                  ? 'bg-[#0071E3] border-[#0071E3] text-white'
-                  : 'bg-white/85 dark:bg-[#111621] border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200'
+                  ? 'btn-primary'
+                  : 'btn-secondary'
               }`}
             >
               {p}
@@ -568,7 +568,7 @@ export function ReportsView({
               setRangePreset('Custom');
               setFromDate(e.target.value);
             }}
-            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
+            className="min-h-[38px] px-2.5 py-1 rounded-xl border font-mono text-slate-900 dark:text-slate-100"
           />
           <span className="text-slate-400">to</span>
           <input
@@ -579,7 +579,7 @@ export function ReportsView({
               setRangePreset('Custom');
               setToDate(e.target.value);
             }}
-            className="min-h-[38px] px-2.5 py-1 rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 font-mono text-slate-900 dark:text-slate-100"
+            className="min-h-[38px] px-2.5 py-1 rounded-xl border font-mono text-slate-900 dark:text-slate-100"
           />
         </div>
       </div>
@@ -596,7 +596,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'statements' })}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
+              className="btn-secondary inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Accounting Ledger
@@ -604,7 +604,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-blue-50 dark:bg-sky-500/15 border border-blue-200 dark:border-sky-400/30 text-[#0071E3] dark:text-[#38BDF8] hover:bg-blue-100 dark:hover:bg-sky-500/25"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/35 dark:border-sky-400/35 text-[#0071E3] dark:text-[#38BDF8] hover:bg-[#1677E8]/20 dark:hover:bg-sky-500/28 transition-all"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -612,7 +612,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('analytics')}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
+              className="btn-secondary inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               Analytics Charts
@@ -620,7 +620,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('opening-balance')}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-[#0071E3] hover:text-[#0071E3] dark:hover:text-[#38BDF8]"
+              className="btn-secondary inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl"
             >
               <Scale className="w-3.5 h-3.5" />
               Opening Balance
@@ -771,7 +771,7 @@ export function ReportsView({
                         {formatMoney(item.value, sym)}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-[#182032] overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#0071E3]"
                         style={{ width: `${item.pct}%` }}
@@ -797,7 +797,7 @@ export function ReportsView({
                         {formatMoney(item.value, sym)}
                       </span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-[#182032] overflow-hidden">
+                    <div className="h-2.5 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-slate-700 dark:bg-slate-400"
                         style={{ width: `${item.pct}%` }}

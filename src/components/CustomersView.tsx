@@ -10,6 +10,7 @@ import {
 } from '../utils/smartId';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 interface CustomersViewProps {
   state: ErpState;
@@ -243,10 +244,10 @@ export function CustomersView({
                 setIdError('');
               }}
               placeholder="CUS-0001"
-              className={`w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
+              className={`w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 border focus:outline-none ${
                 !idCheck.valid || idError
                   ? 'border-red-400 dark:border-red-400/70 focus:border-red-500'
-                  : 'border-slate-200 dark:border-white/15 focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
+                  : 'focus:border-[#0071E3] dark:focus:border-[#38BDF8]'
               }`}
             />
             {(!idCheck.valid || idError) && (
@@ -270,7 +271,7 @@ export function CustomersView({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Full name"
-              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div>
@@ -280,29 +281,29 @@ export function CustomersView({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+880 17XX-XXXXXX"
-              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Category</label>
-            <select
+            <LiquidGlassSelect
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
             >
               {state.categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.name} ({cat.defaultDiscountPct}% default discount)
                 </option>
               ))}
-            </select>
+            </LiquidGlassSelect>
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Alt Phone (Optional)</label>
             <input
               value={altPhone}
               onChange={(e) => setAltPhone(e.target.value)}
-              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div>
@@ -310,7 +311,7 @@ export function CustomersView({
             <input
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
             />
           </div>
           <div className="flex items-end gap-2">
@@ -320,7 +321,7 @@ export function CustomersView({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Garment preferences..."
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
             </div>
             <button
@@ -342,16 +343,16 @@ export function CustomersView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by Customer ID, name, or phone..."
-            className="w-full pl-9 pr-4 py-2 min-h-[40px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+            className="w-full pl-9 pr-4 py-2 min-h-[40px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-[#111621] rounded-xl">
+        <div className="flex flex-wrap items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
           <button
             onClick={() => setSelectedCategoryFilter('ALL')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all ${
               selectedCategoryFilter === 'ALL'
-                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -361,9 +362,9 @@ export function CustomersView({
             <button
               key={cat.id}
               onClick={() => setSelectedCategoryFilter(cat.id)}
-              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
+              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all ${
                 selectedCategoryFilter === cat.id
-                  ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                  ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -390,7 +391,7 @@ export function CustomersView({
                     key={c.id}
                     onClick={() => setSelectedCustomerId(c.id)}
                     className={`w-full text-left p-3 transition-colors ${
-                      isSelected ? 'bg-white/90 dark:bg-[#182032]' : 'hover:bg-white/60 dark:hover:bg-[#1a2234]'
+                      isSelected ? 'bg-white/40 dark:bg-white/10' : 'hover:bg-white/30 dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -404,7 +405,7 @@ export function CustomersView({
                         {c.name}
                       </span>
                       {c.active === false && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300 shrink-0">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded liquid-glass-subtle text-slate-600 dark:text-slate-300 shrink-0">
                           Inactive
                         </span>
                       )}
@@ -422,7 +423,7 @@ export function CustomersView({
           </div>
 
           {/* Quick Category Creator + Removable Categories */}
-          <div className="p-3.5 border-t border-slate-200/70 dark:border-white/12 bg-white/40 dark:bg-[#0d121c] space-y-2.5">
+          <div className="p-3.5 border-t border-slate-200/70 dark:border-white/12 bg-white/15 dark:bg-white/[0.02] space-y-2.5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -448,11 +449,11 @@ export function CustomersView({
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder="New category name..."
-                className="flex-1 min-w-0 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
+                className="flex-1 min-w-0 px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3] dark:focus:border-[#38BDF8]"
               />
               <button
                 type="submit"
-                className="px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] whitespace-nowrap transition-colors"
+                className="btn-primary px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg whitespace-nowrap"
               >
                 Add Category
               </button>
@@ -465,7 +466,7 @@ export function CustomersView({
                   return (
                     <div
                       key={cat.id}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/80 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-[11px]"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md liquid-glass-subtle text-[11px]"
                     >
                       <span
                         className="w-2 h-2 rounded-full"
@@ -536,7 +537,7 @@ export function CustomersView({
                       <span>Since {new Date(activeCustomer.registeredAt).toLocaleDateString()}</span>
                     </div>
                     {editingIdMode && (
-                      <div className="mt-2 p-2.5 rounded-xl bg-white/90 dark:bg-[#111621] border border-slate-200 dark:border-white/15 flex flex-wrap items-center gap-2">
+                      <div className="mt-2 p-2.5 rounded-xl liquid-glass-subtle flex flex-wrap items-center gap-2">
                         <input
                           value={renameIdInput}
                           maxLength={30}
@@ -544,7 +545,7 @@ export function CustomersView({
                             setRenameIdInput(e.target.value);
                             setRenameIdError('');
                           }}
-                          className="px-2.5 py-1.5 min-h-[34px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#182032] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                          className="px-2.5 py-1.5 min-h-[34px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                         />
                         <button
                           type="button"
@@ -658,7 +659,7 @@ export function CustomersView({
                                 : undefined,
                           });
                         }}
-                        className="p-2.5 min-h-[38px] rounded-xl border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20 transition-colors"
+                        className="p-2.5 min-h-[38px] rounded-xl border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
                         title="Delete or Deactivate customer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -695,16 +696,16 @@ export function CustomersView({
                 >
                   <div>
                     <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Transaction Type</label>
-                    <select
+                    <LiquidGlassSelect
                       value={payMode}
                       onChange={(e) =>
                         setPayMode(e.target.value as 'Due Collection' | 'Customer Advance')
                       }
-                      className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                     >
                       <option value="Due Collection">Collect Outstanding Due</option>
                       <option value="Customer Advance">Receive Advance Deposit</option>
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   <div className="flex-1 min-w-[260px]">
                     <SplitPaymentInput
@@ -718,7 +719,7 @@ export function CustomersView({
                   </div>
                   <button
                     type="submit"
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] whitespace-nowrap transition-colors active:scale-[0.97]"
+                    className="btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl whitespace-nowrap active:scale-[0.97]"
                   >
                     <Wallet className="w-3.5 h-3.5" />
                     Post to Ledger
@@ -809,10 +810,10 @@ export function CustomersView({
                   }}
                   className="pt-3 border-t border-slate-200/70 dark:border-white/12 flex flex-wrap items-end gap-2.5"
                 >
-                  <select
+                  <LiquidGlassSelect
                     value={cpProdId}
                     onChange={(e) => setCpProdId(e.target.value)}
-                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     {state.products.filter((p) => p.active).length === 0 && (
                       <option value="">No products yet</option>
@@ -824,11 +825,11 @@ export function CustomersView({
                           {p.name}
                         </option>
                       ))}
-                  </select>
-                  <select
+                  </LiquidGlassSelect>
+                  <LiquidGlassSelect
                     value={cpSrvId}
                     onChange={(e) => setCpSrvId(e.target.value)}
-                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     {state.services.filter((s) => s.active).length === 0 && (
                       <option value="">No services yet</option>
@@ -840,7 +841,7 @@ export function CustomersView({
                           {s.name}
                         </option>
                       ))}
-                  </select>
+                  </LiquidGlassSelect>
                   <input
                     type="number"
                     min={0}
@@ -848,7 +849,7 @@ export function CustomersView({
                     value={cpPrice}
                     onChange={(e) => setCpPrice(e.target.value)}
                     placeholder={`Custom (${sym})`}
-                    className="w-28 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-28 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="submit"
@@ -936,7 +937,7 @@ export function CustomersView({
               <button
                 type="button"
                 onClick={() => setCustModalOpen(false)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1a2234] transition-colors"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
                 aria-label="Close modal"
               >
                 <X className="w-4 h-4" />
@@ -950,7 +951,7 @@ export function CustomersView({
                   required
                   value={eName}
                   onChange={(e) => setEName(e.target.value)}
-                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -959,7 +960,7 @@ export function CustomersView({
                   required
                   value={ePhone}
                   onChange={(e) => setEPhone(e.target.value)}
-                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -967,29 +968,29 @@ export function CustomersView({
                 <input
                   value={eAltPhone}
                   onChange={(e) => setEAltPhone(e.target.value)}
-                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Category</label>
-                <select
+                <LiquidGlassSelect
                   value={eCatId}
                   onChange={(e) => setECatId(e.target.value)}
-                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
                       {cat.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">Address</label>
                 <input
                   value={eAddress}
                   onChange={(e) => setEAddress(e.target.value)}
-                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -997,12 +998,12 @@ export function CustomersView({
                 <input
                   value={eNotes}
                   onChange={(e) => setENotes(e.target.value)}
-                  className="w-full px-3 py-2 min-h-[38px] rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 min-h-[38px] rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 space-y-3">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-400/35 dark:border-amber-400/30 backdrop-blur-md space-y-3">
               <p className="font-semibold text-amber-900 dark:text-amber-200">
                 Adjust Balances (Posts balanced ledger adjustment automatically)
               </p>
@@ -1017,7 +1018,7 @@ export function CustomersView({
                     step="0.01"
                     value={eOutBal}
                     onChange={(e) => setEOutBal(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -1030,7 +1031,7 @@ export function CustomersView({
                     step="0.01"
                     value={eAdvBal}
                     onChange={(e) => setEAdvBal(Math.max(0, Number(e.target.value)))}
-                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -1041,7 +1042,7 @@ export function CustomersView({
                     type="date"
                     value={eAdjDate}
                     onChange={(e) => setEAdjDate(e.target.value)}
-                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-1.5 min-h-[36px] font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -1050,10 +1051,10 @@ export function CustomersView({
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                     Offset Account
                   </label>
-                  <select
+                  <LiquidGlassSelect
                     value={eAdjOffset}
                     onChange={(e) => setEAdjOffset(e.target.value)}
-                    className="w-full px-2.5 py-1.5 min-h-[36px] rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-1.5 min-h-[36px] rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     {state.accounts
                       .filter((a) => a.code !== '1100' && a.code !== '2100')
@@ -1062,14 +1063,14 @@ export function CustomersView({
                           {a.code} · {a.name}
                         </option>
                       ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Reason</label>
                   <input
                     value={eAdjReason}
                     onChange={(e) => setEAdjReason(e.target.value)}
-                    className="w-full px-3 py-1.5 min-h-[36px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-1.5 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>

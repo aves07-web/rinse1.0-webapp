@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, X } from 'lucide-react';
 import { ErpState, ScheduledTask } from '../types/erp';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 interface QuickTaskModalProps {
   open: boolean;
@@ -68,19 +69,19 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
       aria-labelledby="quick-task-title"
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-xl overflow-hidden"
+        className="w-full max-w-lg rounded-3xl liquid-glass-popover overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/25 dark:border-white/12">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-sky-500/15 text-[#1677E8] dark:text-sky-300 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 flex items-center justify-center">
               <CalendarClock className="w-4 h-4" />
             </div>
             <div>
-              <h2 id="quick-task-title" className="text-sm font-semibold text-[#172033] dark:text-slate-100">
+              <h2 id="quick-task-title" className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Schedule New Task
               </h2>
-              <p className="text-xs text-[#718096] dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Syncs immediately with Tasks &amp; Calendar feed
               </p>
             </div>
@@ -89,7 +90,7 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
             type="button"
             onClick={onClose}
             aria-label="Close new task modal"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#718096] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-[#F5F7FA] dark:hover:bg-[#182032]"
+            className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/10"
           >
             <X className="w-4 h-4" />
           </button>
@@ -97,7 +98,7 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
 
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5 text-xs">
           <div>
-            <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
               Task Title *
             </label>
             <input
@@ -107,19 +108,19 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Express Pickup / Ironing Batch Check"
-              className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+              className="w-full min-h-[40px] px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Category
               </label>
-              <select
+              <LiquidGlassSelect
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ScheduledTask['category'])}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="min-h-[40px] px-3 py-2 rounded-xl"
               >
                 <option value="Order Delivery">Order Delivery</option>
                 <option value="Washing Cycle">Washing Cycle</option>
@@ -128,28 +129,28 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
                 <option value="Expense Due">Expense Due</option>
                 <option value="Payroll">Payroll</option>
                 <option value="General">General</option>
-              </select>
+              </LiquidGlassSelect>
             </div>
             <div>
-              <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Priority
               </label>
-              <select
+              <LiquidGlassSelect
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as ScheduledTask['priority'])}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="min-h-[40px] px-3 py-2 rounded-xl"
               >
                 <option value="Urgent">Urgent</option>
                 <option value="High">High</option>
                 <option value="Normal">Normal</option>
                 <option value="Low">Low</option>
-              </select>
+              </LiquidGlassSelect>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Due Date &amp; Time
               </label>
               <input
@@ -157,36 +158,36 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
                 required
                 value={dueDateTime}
                 onChange={(e) => setDueDateTime(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 font-mono rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="w-full min-h-[40px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Reminder Lead Time
               </label>
-              <select
-                value={reminderMinutesBefore}
+              <LiquidGlassSelect
+                value={String(reminderMinutesBefore)}
                 onChange={(e) => setReminderMinutesBefore(Number(e.target.value))}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="min-h-[40px] px-3 py-2 rounded-xl"
               >
                 <option value={15}>15 minutes before</option>
                 <option value={30}>30 minutes before</option>
                 <option value={60}>1 hour before</option>
                 <option value={120}>2 hours before</option>
                 <option value={1440}>1 day before</option>
-              </select>
+              </LiquidGlassSelect>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Linked Order (Optional)
               </label>
-              <select
+              <LiquidGlassSelect
                 value={linkedRecordId}
                 onChange={(e) => setLinkedRecordId(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="min-h-[40px] px-3 py-2 rounded-xl"
               >
                 <option value="">None</option>
                 {state.orders
@@ -197,16 +198,16 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
                       {o.id} · {o.customerName}
                     </option>
                   ))}
-              </select>
+              </LiquidGlassSelect>
             </div>
             <div>
-              <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Assignee
               </label>
-              <select
+              <LiquidGlassSelect
                 value={assignee}
                 onChange={(e) => setAssignee(e.target.value)}
-                className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+                className="min-h-[40px] px-3 py-2 rounded-xl"
               >
                 <option value="Owner">Owner</option>
                 {state.users
@@ -216,12 +217,12 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
                       {u.displayName} ({u.role})
                     </option>
                   ))}
-              </select>
+              </LiquidGlassSelect>
             </div>
           </div>
 
           <div>
-            <label className="block font-medium text-[#475569] dark:text-slate-300 mb-1">
+            <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
               Details / Notes
             </label>
             <textarea
@@ -229,7 +230,7 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Optional delivery instructions, wash cycle, or billing notes..."
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111621] border border-[#D7E0EA] dark:border-white/14 text-[#172033] dark:text-slate-100"
+              className="w-full px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
             />
           </div>
 

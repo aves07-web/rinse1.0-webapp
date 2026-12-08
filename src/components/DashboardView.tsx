@@ -188,19 +188,19 @@ export function DashboardView({
 
   if (isLoading) {
     return (
-      <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading dashboard">
-        <div className="h-12 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12" />
+      <div className="space-y-4" aria-busy="true" aria-label="Loading dashboard">
+        <div className="h-12 rounded-2xl liquid-glass" />
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
           {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
-              className="h-24 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12"
+              className="h-24 rounded-2xl liquid-glass"
             />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 h-72 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12" />
-          <div className="lg:col-span-5 h-72 rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12" />
+          <div className="lg:col-span-7 h-72 rounded-2xl liquid-glass" />
+          <div className="lg:col-span-5 h-72 rounded-2xl liquid-glass" />
         </div>
       </div>
     );
@@ -285,7 +285,7 @@ export function DashboardView({
       )}
 
       {state.openingBalance?.status === 'draft' && (
-        <div className="rounded-xl px-4 py-2.5 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+        <div className="rounded-2xl px-4 py-2.5 liquid-glass flex flex-wrap items-center justify-between gap-3 text-xs">
           <span className="inline-flex items-center gap-2 text-[#172033] dark:text-slate-200">
             <Scale className="w-4 h-4 text-[#1677E8] dark:text-sky-400 shrink-0" />
             Opening Balance setup is saved as a draft (as of {state.openingBalance.asOfDate}).
@@ -331,11 +331,11 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('orders')}
-          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 transition-colors shadow-2xs group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
-              <span className="w-6 h-6 rounded-lg bg-[#EFF6FF] dark:bg-sky-500/15 text-[#1677E8] dark:text-sky-300 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-[#1677E8]/12 dark:bg-sky-500/18 text-[#1677E8] dark:text-sky-300 flex items-center justify-center shrink-0">
                 <ClipboardList className="w-3.5 h-3.5" />
               </span>
               <span className="truncate">Active Orders</span>
@@ -353,11 +353,11 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('accounting')}
-          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#0D9B72]/60 dark:hover:border-emerald-400/50 transition-colors shadow-2xs group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#0D9B72]/60 dark:hover:border-emerald-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
-              <span className="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-[#0D9B72] dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-emerald-500/12 dark:bg-emerald-500/18 text-[#0D9B72] dark:text-emerald-300 flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5" />
               </span>
               <span className="truncate">Cash &amp; Bank</span>
@@ -375,7 +375,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 transition-colors shadow-2xs group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
@@ -404,7 +404,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('analytics')}
-          className="text-left rounded-xl p-3.5 sm:p-4 bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 transition-colors shadow-2xs group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
@@ -449,8 +449,8 @@ export function DashboardView({
         {/* LEFT COLUMN: Scheduled Tasks + Active Retail Order Queue */}
         <div className="lg:col-span-7 space-y-4 sm:space-y-5 min-w-0">
           {/* Scheduled Tasks & Delivery Deadlines */}
-          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
+          <section className="rounded-2xl liquid-glass overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200/60 dark:border-white/12">
               <div>
                 <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
                   Scheduled Tasks &amp; Delivery Deadlines
@@ -608,8 +608,8 @@ export function DashboardView({
                                 task.priority === 'Urgent'
                                   ? 'bg-rose-50 dark:bg-rose-500/15 text-[#E5484D] dark:text-rose-300'
                                   : isUrgent
-                                    ? 'bg-amber-50 dark:bg-amber-500/15 text-[#E99A28] dark:text-amber-300'
-                                    : 'bg-slate-100 dark:bg-[#182032] text-[#475569] dark:text-slate-300'
+                                    ? 'bg-amber-500/12 dark:bg-amber-500/18 text-[#E99A28] dark:text-amber-300'
+                                    : 'liquid-glass-subtle text-[#475569] dark:text-slate-300'
                               }`}
                             >
                               {task.priority}
@@ -651,8 +651,8 @@ export function DashboardView({
           </section>
 
           {/* Active Retail Order Queue */}
-          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
+          <section className="rounded-2xl liquid-glass overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200/60 dark:border-white/12">
               <div>
                 <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
                   Active Retail Order Queue
@@ -776,8 +776,8 @@ export function DashboardView({
         {/* RIGHT COLUMN: Corporate Linen Balances + Double-Entry Balance Check */}
         <div className="lg:col-span-5 space-y-4 sm:space-y-5 min-w-0">
           {/* Corporate Linen Balances */}
-          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
+          <section className="rounded-2xl liquid-glass overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200/60 dark:border-white/12">
               <div>
                 <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
                   Corporate Linen Balances
@@ -823,7 +823,7 @@ export function DashboardView({
                             ? onOpenCorporate(corp.id)
                             : onNavigate('corporate')
                         }
-                        className="w-full text-left px-4 sm:px-5 py-3 hover:bg-[#F5F7FA] dark:hover:bg-[#161D2C] transition-colors flex items-center justify-between gap-3 group"
+                        className="w-full text-left px-4 sm:px-5 py-3 hover:bg-white/30 dark:hover:bg-white/[0.06] transition-colors flex items-center justify-between gap-3 group"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -863,8 +863,8 @@ export function DashboardView({
           </section>
 
           {/* Double-Entry Balance Check */}
-          <section className="rounded-xl bg-white dark:bg-[#111621] border border-[#E5EAF0] dark:border-white/12 shadow-2xs overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-[#E5EAF0] dark:border-white/12">
+          <section className="rounded-2xl liquid-glass overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200/60 dark:border-white/12">
               <div>
                 <h2 className="text-sm font-semibold text-[#172033] dark:text-slate-100">
                   Double-Entry Balance Check

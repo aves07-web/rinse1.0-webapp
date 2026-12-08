@@ -17,6 +17,7 @@ import {
   saveMaintenanceControl,
 } from '../services/devApi';
 import type { MaintenanceControlState, StealthDeveloperSession } from '../types/erp';
+import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 
 interface DeveloperMaintenanceModalProps {
   open: boolean;
@@ -203,13 +204,13 @@ export function DeveloperMaintenanceModal({
       aria-label="Developer Maintenance Control"
     >
       <div
-        className="w-full max-w-xl liquid-glass-elevated rounded-3xl p-5 sm:p-6 space-y-4 my-auto"
+        className="w-full max-w-xl liquid-glass-popover rounded-3xl p-5 sm:p-6 space-y-4 my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/12">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b border-white/25 dark:border-white/12">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#0071E3]/12 dark:bg-sky-500/15 border border-[#0071E3]/25 dark:border-sky-400/25 flex items-center justify-center text-[#0071E3] dark:text-sky-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/15 border border-[#1677E8]/25 dark:border-sky-400/25 flex items-center justify-center text-[#1677E8] dark:text-sky-400 shrink-0">
               <Wrench className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -229,7 +230,7 @@ export function DeveloperMaintenanceModal({
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
                       effectivelyActive
-                        ? 'bg-rose-500 animate-pulse'
+                        ? 'bg-rose-500'
                         : expiredWhileFlagged
                           ? 'bg-amber-500'
                           : 'bg-emerald-500'
@@ -242,7 +243,7 @@ export function DeveloperMaintenanceModal({
                       : 'MAINTENANCE OFF'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
                 Stealth session ({session.userId}) · Workspace remains unlocked for live testing · Zero Black Box trace
               </p>
             </div>
@@ -251,14 +252,14 @@ export function DeveloperMaintenanceModal({
             type="button"
             onClick={onClose}
             aria-label="Minimize control panel"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Live Status & Immediate ON/OFF Bar */}
-        <div className="p-3.5 rounded-2xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl liquid-glass-subtle flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
               {effectivelyActive
@@ -322,8 +323,8 @@ export function DeveloperMaintenanceModal({
                 onClick={() => setTimerChoice(opt.id)}
                 className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-xl border transition-colors ${
                   timerChoice === opt.id
-                    ? 'bg-[#0071E3] text-white border-[#0071E3]'
-                    : 'bg-white/80 dark:bg-[#111621] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/15 hover:border-[#0071E3]'
+                    ? 'bg-[#1677E8] text-white border-[#1677E8]'
+                    : 'liquid-glass-subtle text-slate-700 dark:text-slate-200 hover:border-[#1677E8]/60'
                 }`}
               >
                 {opt.label}
@@ -339,7 +340,7 @@ export function DeveloperMaintenanceModal({
                 max={10080}
                 value={customMinutes}
                 onChange={(e) => setCustomMinutes(e.target.value)}
-                className="w-28 min-h-[38px] px-3 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-28 min-h-[38px] px-3 py-1.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
               <span className="text-xs text-slate-500 dark:text-slate-400">minutes</span>
             </div>
@@ -351,7 +352,7 @@ export function DeveloperMaintenanceModal({
                 type="datetime-local"
                 value={customEndLocal}
                 onChange={(e) => setCustomEndLocal(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[38px] px-3 py-1.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
           )}
@@ -377,7 +378,7 @@ export function DeveloperMaintenanceModal({
             maxLength={1000}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            className="w-full px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+            className="w-full px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
           />
         </div>
 
@@ -426,10 +427,10 @@ export function DeveloperMaintenanceModal({
           </div>
         </div>
 
-        {showRotate && (
+        <SqueezeExpandDrawer open={showRotate}>
           <form
             onSubmit={handleRotatePasscode}
-            className="p-3.5 rounded-2xl bg-white/60 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2.5"
+            className="p-3.5 rounded-2xl liquid-glass-subtle space-y-2.5"
           >
             <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
               Update Stealth Developer Passcode
@@ -441,7 +442,7 @@ export function DeveloperMaintenanceModal({
                 value={currentPass}
                 onChange={(e) => setCurrentPass(e.target.value)}
                 placeholder="Current passcode"
-                className="min-h-[38px] px-3 py-1.5 text-xs rounded-xl bg-white/85 dark:bg-[#0d121c] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="min-h-[38px] px-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
               />
               <input
                 type="password"
@@ -450,7 +451,7 @@ export function DeveloperMaintenanceModal({
                 value={newPass}
                 onChange={(e) => setNewPass(e.target.value)}
                 placeholder="New passcode (min 6 chars)"
-                className="min-h-[38px] px-3 py-1.5 text-xs rounded-xl bg-white/85 dark:bg-[#0d121c] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="min-h-[38px] px-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
             <button
@@ -461,7 +462,7 @@ export function DeveloperMaintenanceModal({
               Update Passcode
             </button>
           </form>
-        )}
+        </SqueezeExpandDrawer>
 
         {/* Session Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-white/12">
@@ -475,7 +476,7 @@ export function DeveloperMaintenanceModal({
           <button
             type="button"
             onClick={onEndSession}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl border border-rose-200 dark:border-rose-400/30 bg-white/80 dark:bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/20"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 text-xs font-medium rounded-xl border border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-300 hover:bg-rose-500/18"
           >
             <LogOut className="w-3.5 h-3.5" />
             End Stealth Dev Session

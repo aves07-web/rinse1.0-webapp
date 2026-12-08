@@ -107,7 +107,7 @@ export function ConfirmDeleteModal({ request, onCancel }: ConfirmDeleteModalProp
             type="button"
             onClick={onCancel}
             aria-label="Close"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-[#1a2234]"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-white/30 dark:hover:bg-white/10"
           >
             <X className="w-4 h-4" />
           </button>

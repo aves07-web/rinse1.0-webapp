@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Split, Trash2, X } from 'lucide-react';
 import { Account, MoneySourceChannel, PaymentSplit } from '../types/erp';
 import { calculateCashOutFee, formatMoney, getMoneySourceAccounts } from '../utils/accounting';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 export interface QuickAddMoneyAccountParams {
   name: string;
@@ -160,7 +161,7 @@ export function SplitPaymentInput({
             <button
               type="button"
               onClick={() => openCustomCreator(0)}
-              className="px-2 py-1 rounded bg-white dark:bg-[#182032] border border-amber-400/50 text-amber-800 dark:text-amber-200 font-semibold hover:opacity-90 whitespace-nowrap"
+              className="px-2 py-1 rounded-lg liquid-glass-subtle border-amber-400/50 text-amber-800 dark:text-amber-200 font-semibold hover:opacity-90 whitespace-nowrap"
             >
               + Add Custom Method
             </button>
@@ -195,18 +196,18 @@ export function SplitPaymentInput({
                   }
                 }}
                 placeholder="Method / Account name..."
-                className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
               />
-              <select
+              <LiquidGlassSelect
                 value={customChannel}
                 onChange={(e) => setCustomChannel(e.target.value as MoneySourceChannel)}
-                className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="px-2.5 py-1.5 text-xs rounded-lg"
               >
                 <option value="Cash">Cash</option>
                 <option value="Bank">Bank</option>
                 <option value="E-Wallet">Wallet</option>
                 <option value="Other">Other</option>
-              </select>
+              </LiquidGlassSelect>
             </div>
             {customChannel === 'E-Wallet' && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -215,7 +216,7 @@ export function SplitPaymentInput({
                   value={customWalletType}
                   onChange={(e) => setCustomWalletType(e.target.value)}
                   placeholder="Wallet type..."
-                  className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -224,7 +225,7 @@ export function SplitPaymentInput({
                   value={customChargePct}
                   onChange={(e) => setCustomChargePct(e.target.value)}
                   placeholder="Cash-out fee (%)"
-                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                 />
                 <input
                   type="number"
@@ -233,7 +234,7 @@ export function SplitPaymentInput({
                   value={customChargeFlat}
                   onChange={(e) => setCustomChargeFlat(e.target.value)}
                   placeholder={`Flat fee (${currencySymbol})`}
-                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-2.5 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                 />
               </div>
             )}
@@ -306,7 +307,7 @@ export function SplitPaymentInput({
           return (
             <div key={idx} className="space-y-1.5">
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                <select
+                <LiquidGlassSelect
                   value={validAccount}
                   onChange={(e) => {
                     if (e.target.value === '__CUSTOM__') {
@@ -317,7 +318,7 @@ export function SplitPaymentInput({
                   }}
                   className={`${
                     compact ? 'px-2.5 py-2 text-xs rounded-xl min-h-[40px]' : 'px-3 py-2 text-xs rounded-xl min-h-[42px]'
-                  } bg-white/85 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 min-w-[140px] flex-1`}
+                  } min-w-[140px] flex-1`}
                 >
                   {moneyAccounts.map((acc) => (
                     <option key={acc.code} value={acc.code}>
@@ -327,7 +328,7 @@ export function SplitPaymentInput({
                   {onAddMoneyAccount && (
                     <option value="__CUSTOM__">+ Custom (Add New Method)...</option>
                   )}
-                </select>
+                </LiquidGlassSelect>
 
                 <input
                   type="number"
@@ -344,7 +345,7 @@ export function SplitPaymentInput({
                     compact
                       ? 'w-24 px-2.5 py-2 text-xs rounded-xl min-h-[40px]'
                       : 'w-28 px-3 py-2 text-xs rounded-xl min-h-[42px]'
-                  } font-mono text-right bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 border ${
+                  } font-mono text-right text-slate-900 dark:text-slate-100 border ${
                     exceedsMax ? 'border-rose-400' : 'border-slate-200 dark:border-white/15'
                   }`}
                 />
@@ -430,18 +431,18 @@ export function SplitPaymentInput({
                         }
                       }}
                       placeholder="Method / Account name..."
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
                     />
-                    <select
+                    <LiquidGlassSelect
                       value={customChannel}
                       onChange={(e) => setCustomChannel(e.target.value as MoneySourceChannel)}
-                      className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="px-2.5 py-1.5 text-xs rounded-lg"
                     >
                       <option value="Cash">Cash</option>
                       <option value="Bank">Bank</option>
                       <option value="E-Wallet">Wallet</option>
                       <option value="Other">Other</option>
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                   {customChannel === 'E-Wallet' && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -456,7 +457,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder="Wallet type (e.g. Mobile Wallet)"
-                        className="px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -471,7 +472,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder="Cash-out charge (%)"
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                       />
                       <input
                         type="number"
@@ -486,7 +487,7 @@ export function SplitPaymentInput({
                           }
                         }}
                         placeholder={`Flat charge (${currencySymbol})`}
-                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   )}

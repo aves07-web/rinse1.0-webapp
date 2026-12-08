@@ -246,7 +246,7 @@ export function PrivilegedAccessModal({
                 value={developerId}
                 onChange={(e) => setDeveloperId(e.target.value)}
                 placeholder="e.g. Dev"
-                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -265,7 +265,7 @@ export function PrivilegedAccessModal({
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
                 placeholder="Enter passcode"
-                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -284,7 +284,7 @@ export function PrivilegedAccessModal({
                 value={confirmPasscode}
                 onChange={(e) => setConfirmPasscode(e.target.value)}
                 placeholder="Re-enter passcode"
-                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[42px] px-3 py-2 text-sm rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -325,7 +325,7 @@ export function PrivilegedAccessModal({
                   value={developerId}
                   onChange={(e) => setDeveloperId(e.target.value)}
                   placeholder="Enter Developer ID"
-                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-sm rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -347,7 +347,7 @@ export function PrivilegedAccessModal({
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
                   placeholder="Enter passcode"
-                  className="w-full min-h-[44px] pl-10 pr-11 py-2 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[44px] pl-10 pr-11 py-2 text-sm rounded-xl border text-slate-900 dark:text-slate-100"
                 />
                 <button
                   type="button"

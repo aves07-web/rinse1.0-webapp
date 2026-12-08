@@ -30,6 +30,7 @@ import {
   toDateInputValue,
 } from '../utils/accounting';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 
 const JOURNAL_CATEGORIES: JournalEntry['category'][] = [
   'Transfer',
@@ -367,12 +368,12 @@ export function AccountingView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-[#111621] rounded-xl self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 liquid-glass-subtle rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setSubTab('statements')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
               subTab === 'statements'
-                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -380,9 +381,9 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('journals')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
               subTab === 'journals'
-                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -390,9 +391,9 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('drawCashIn')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
               subTab === 'drawCashIn'
-                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -400,9 +401,9 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('coa')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
               subTab === 'coa'
-                ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -426,15 +427,15 @@ export function AccountingView({
                       Discounts, Owner Draw &amp; Loans are strictly excluded from Net Revenue
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#111621] text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl liquid-glass-subtle text-[11px]">
                     {(['Weekly', 'Monthly', 'Custom', 'All'] as const).map((preset) => (
                       <button
                         key={preset}
                         type="button"
                         onClick={() => applyPnlPreset(preset)}
-                        className={`px-2.5 py-1 min-h-[32px] rounded-lg font-medium transition-colors whitespace-nowrap ${
+                        className={`px-2.5 py-1 min-h-[32px] rounded-lg font-medium transition-all whitespace-nowrap ${
                           pnlPreset === preset
-                            ? 'bg-[#0071E3] text-white shadow-xs'
+                            ? 'btn-primary'
                             : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
@@ -454,7 +455,7 @@ export function AccountingView({
                         setPnlPreset('Custom');
                         setPnlFromDate(e.target.value);
                       }}
-                      className="px-2.5 py-1 min-h-[36px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs"
+                      className="px-2.5 py-1 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono text-xs"
                     />
                     <span className="text-slate-500 dark:text-slate-400">To</span>
                     <input
@@ -464,14 +465,14 @@ export function AccountingView({
                         setPnlPreset('Custom');
                         setPnlToDate(e.target.value);
                       }}
-                      className="px-2.5 py-1 min-h-[36px] rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 font-mono text-xs"
+                      className="px-2.5 py-1 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono text-xs"
                     />
                   </div>
                 )}
               </div>
 
               {/* Gross -> Discount -> Net Sales Transparency Box */}
-              <div className="rounded-xl bg-slate-50/90 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 p-3 space-y-1.5 text-xs tabular-nums">
+              <div className="rounded-xl liquid-glass-subtle p-3 space-y-1.5 text-xs tabular-nums">
                 <div className="flex justify-between text-slate-600 dark:text-slate-300">
                   <span>Gross Billed Charges (Before Discounts)</span>
                   <span className="font-mono">{formatMoney(periodPnl.grossBilled, sym)}</span>
@@ -688,50 +689,50 @@ export function AccountingView({
                   type="date"
                   value={jeDate}
                   onChange={(e) => setJeDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="md:col-span-2">
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Category</label>
-                <select
+                <LiquidGlassSelect
                   value={jeCategory}
                   onChange={(e) => setJeCategory(e.target.value as JournalEntry['category'])}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {JOURNAL_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div className="md:col-span-3">
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Debit Account</label>
-                <select
+                <LiquidGlassSelect
                   value={jeDebit}
                   onChange={(e) => setJeDebit(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.accounts.map((a) => (
                     <option key={a.code} value={a.code}>
                       {a.code} · {a.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div className="md:col-span-3">
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Credit Account</label>
-                <select
+                <LiquidGlassSelect
                   value={jeCredit}
                   onChange={(e) => setJeCredit(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {state.accounts.map((a) => (
                     <option key={a.code} value={a.code}>
                       {a.code} · {a.name}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div className="md:col-span-2">
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Amount ({sym})</label>
@@ -742,7 +743,7 @@ export function AccountingView({
                   required
                   value={jeAmount}
                   onChange={(e) => setJeAmount(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -752,7 +753,7 @@ export function AccountingView({
                   value={jeRef}
                   onChange={(e) => setJeRef(e.target.value)}
                   placeholder="Reference (optional)"
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
               </div>
               <div className="md:col-span-9 flex gap-2">
@@ -761,7 +762,7 @@ export function AccountingView({
                   value={jeDesc}
                   onChange={(e) => setJeDesc(e.target.value)}
                   placeholder="Journal narration / adjusting entry description..."
-                  className="flex-1 min-w-0 px-2.5 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="flex-1 min-w-0 px-2.5 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <button
                   type="submit"
@@ -779,7 +780,7 @@ export function AccountingView({
             </h2>
             <div className="space-y-2.5">
               {state.journalEntries.map((je) => (
-                <div key={je.id} className="p-3 sm:p-3.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12">
+                <div key={je.id} className="p-3 sm:p-3.5 rounded-xl liquid-glass-subtle">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
                     <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
                       <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{je.id}</span>
@@ -796,7 +797,7 @@ export function AccountingView({
                       {!je.reversedByEntryId && je.category !== 'Reversal' ? (
                         <button
                           onClick={() => onReverseJournal(je.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg btn-secondary hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Reverse Entry
@@ -901,7 +902,7 @@ export function AccountingView({
               {cashBankAccounts.map((acc) => (
                 <div
                   key={acc.code}
-                  className="p-3 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 flex items-center justify-between gap-2"
+                  className="p-3 rounded-xl liquid-glass-subtle flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{acc.name}</p>
@@ -973,7 +974,7 @@ export function AccountingView({
                     Immediately add or deduct funds from any Cash drawer, Bank account, or Wallet with a mandatory audit reason. Posts a balanced double-entry journal.
                   </p>
                 </div>
-                <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-[#111621]">
+                <div className="inline-flex p-1 rounded-xl liquid-glass-subtle">
                   <button
                     type="button"
                     onClick={() => {
@@ -1016,34 +1017,34 @@ export function AccountingView({
                   <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Money Source (Cash / Bank / Wallet)
                   </label>
-                  <select
+                  <LiquidGlassSelect
                     value={resolvedSuddenAcc}
                     onChange={(e) => setSuddenAcc(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     {cashBankAccounts.map((a) => (
                       <option key={a.code} value={a.code}>
                         {a.name} ({a.channel || 'Asset'}) · {formatMoney(a.balance, sym)}
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
 
                 <div className="md:col-span-3">
                   <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Reason Account in Sheet (Offset)
                   </label>
-                  <select
+                  <LiquidGlassSelect
                     value={resolvedSuddenOffset}
                     onChange={(e) => setSuddenOffsetCode(e.target.value)}
-                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     {suddenOffsetOptions.map((a) => (
                       <option key={a.code} value={a.code}>
                         {a.code} · {a.name} ({a.type})
                       </option>
                     ))}
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
 
                 <div className="md:col-span-2">
@@ -1058,7 +1059,7 @@ export function AccountingView({
                     value={suddenAmount}
                     onChange={(e) => setSuddenAmount(e.target.value)}
                     placeholder="0.00"
-                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </div>
 
@@ -1068,12 +1069,12 @@ export function AccountingView({
                     type="date"
                     value={suddenDate}
                     onChange={(e) => setSuddenDate(e.target.value)}
-                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                   />
                 </div>
 
                 <div className="md:col-span-2">
-                  <div className="px-3 py-2 rounded-xl bg-slate-50/85 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 text-[11px] tabular-nums">
+                  <div className="px-3 py-2 rounded-xl liquid-glass-subtle text-[11px] tabular-nums">
                     <span className="text-slate-500 dark:text-slate-400 block">Balance Preview</span>
                     <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(selectedSuddenAccountObj?.balance || 0, sym)} →{' '}
@@ -1119,7 +1120,7 @@ export function AccountingView({
                   value={suddenReason}
                   onChange={(e) => setSuddenReason(e.target.value)}
                   placeholder="Mandatory reason (e.g. wallet cash-out fee, drawer surplus found, bank fee, urgent cash adjustment)..."
-                  className="flex-1 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="flex-1 px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <button
                   type="submit"
@@ -1219,17 +1220,17 @@ export function AccountingView({
                   Reduces Cash/Bank/Wallet and Owner Equity (3020). Never treated as an operating expense.
                 </p>
               </div>
-              <select
+              <LiquidGlassSelect
                 value={resolvedDrawAcc}
                 onChange={(e) => setDrawAcc(e.target.value)}
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {cashBankAccounts.map((a) => (
                   <option key={a.code} value={a.code}>
                     From: {a.name} ({formatMoney(a.balance, sym)})
                   </option>
                 ))}
-              </select>
+              </LiquidGlassSelect>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
@@ -1238,24 +1239,24 @@ export function AccountingView({
                   value={drawAmount}
                   onChange={(e) => setDrawAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   type="date"
                   value={drawDate}
                   onChange={(e) => setDrawDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <input
                 value={drawNote}
                 onChange={(e) => setDrawNote(e.target.value)}
                 placeholder="Withdrawal note..."
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <button
                 type="submit"
-                className="w-full px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED]"
+                className="w-full px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl btn-primary"
               >
                 Record Owner Draw
               </button>
@@ -1285,30 +1286,30 @@ export function AccountingView({
                   Classifies Owner Capital as Equity and Loans as Liability — never misclassified as Sales Revenue.
                 </p>
               </div>
-              <select
+              <LiquidGlassSelect
                 value={cashInType}
                 onChange={(e) =>
                   setCashInType(
                     e.target.value as 'Owner Capital' | 'Loan Received' | 'Other Inflow'
                   )
                 }
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 <option value="Owner Capital">Owner Capital / Investment (Equity)</option>
                 <option value="Loan Received">Business Loan Received (Liability)</option>
                 <option value="Other Inflow">Other Non-Sales Inflow (Retained Earnings)</option>
-              </select>
-              <select
+              </LiquidGlassSelect>
+              <LiquidGlassSelect
                 value={resolvedCashInAcc}
                 onChange={(e) => setCashInAcc(e.target.value)}
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {cashBankAccounts.map((a) => (
                   <option key={a.code} value={a.code}>
                     Into: {a.name} ({a.channel || 'Asset'})
                   </option>
                 ))}
-              </select>
+              </LiquidGlassSelect>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
@@ -1317,20 +1318,20 @@ export function AccountingView({
                   value={cashInAmount}
                   onChange={(e) => setCashInAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   type="date"
                   value={cashInDate}
                   onChange={(e) => setCashInDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <input
                 value={cashInNote}
                 onChange={(e) => setCashInNote(e.target.value)}
                 placeholder="Source / lender details..."
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <button
                 type="submit"
@@ -1363,28 +1364,28 @@ export function AccountingView({
                   Move funds between Cash, Bank accounts, and Wallets with a balanced ledger entry.
                 </p>
               </div>
-              <select
+              <LiquidGlassSelect
                 value={resolvedXferFrom}
                 onChange={(e) => setXferFrom(e.target.value)}
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {cashBankAccounts.map((a) => (
                   <option key={a.code} value={a.code}>
                     From: {a.name} ({formatMoney(a.balance, sym)})
                   </option>
                 ))}
-              </select>
-              <select
+              </LiquidGlassSelect>
+              <LiquidGlassSelect
                 value={resolvedXferTo}
                 onChange={(e) => setXferTo(e.target.value)}
-                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 {cashBankAccounts.map((a) => (
                   <option key={a.code} value={a.code}>
                     To: {a.name} ({a.channel || 'Asset'})
                   </option>
                 ))}
-              </select>
+              </LiquidGlassSelect>
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
@@ -1393,13 +1394,13 @@ export function AccountingView({
                   value={xferAmount}
                   onChange={(e) => setXferAmount(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                 />
                 <input
                   type="date"
                   value={xferDate}
                   onChange={(e) => setXferDate(e.target.value)}
-                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-2.5 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               {(() => {
@@ -1418,7 +1419,7 @@ export function AccountingView({
               })()}
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED]"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-[38px] active:scale-[0.97] text-xs font-semibold rounded-xl btn-primary"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 Transfer Funds
@@ -1476,37 +1477,37 @@ export function AccountingView({
                 value={newAccCode}
                 onChange={(e) => setNewAccCode(e.target.value)}
                 placeholder="Code (e.g. 1035 or 5060)"
-                className="w-40 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="w-40 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
               <input
                 required
                 value={newAccName}
                 onChange={(e) => setNewAccName(e.target.value)}
                 placeholder="Account name..."
-                className="flex-1 min-w-[200px] px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                className="flex-1 min-w-[200px] px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
               />
-              <select
+              <LiquidGlassSelect
                 value={newAccType}
                 onChange={(e) => setNewAccType(e.target.value as AccountType)}
-                className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
               >
                 <option value="Asset">Asset</option>
                 <option value="Liability">Liability</option>
                 <option value="Equity">Equity</option>
                 <option value="Revenue">Revenue</option>
                 <option value="Expense">Expense</option>
-              </select>
+              </LiquidGlassSelect>
               {newAccType === 'Asset' && (
-                <select
+                <LiquidGlassSelect
                   value={newAccChannel}
                   onChange={(e) => setNewAccChannel(e.target.value as MoneySourceChannel)}
-                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   <option value="Cash">Channel: Cash</option>
                   <option value="Bank">Channel: Bank</option>
                   <option value="E-Wallet">Channel: Wallet</option>
                   <option value="Other">Non-Cash Asset</option>
-                </select>
+                </LiquidGlassSelect>
               )}
               {newAccType === 'Asset' && newAccChannel === 'E-Wallet' && (
                 <>
@@ -1514,7 +1515,7 @@ export function AccountingView({
                     value={newAccWalletType}
                     onChange={(e) => setNewAccWalletType(e.target.value)}
                     placeholder="Wallet type..."
-                    className="w-36 px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-36 px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <input
                     type="number"
@@ -1523,7 +1524,7 @@ export function AccountingView({
                     value={newAccChargePct}
                     onChange={(e) => setNewAccChargePct(e.target.value)}
                     placeholder="Cash-out %"
-                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <input
                     type="number"
@@ -1532,7 +1533,7 @@ export function AccountingView({
                     value={newAccChargeFlat}
                     onChange={(e) => setNewAccChargeFlat(e.target.value)}
                     placeholder={`Flat ${sym}`}
-                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="w-24 px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </>
               )}
@@ -1592,7 +1593,7 @@ export function AccountingView({
                               </span>
                             )}
                             {acc.active === false && (
-                              <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300 font-medium">
+                              <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-medium">
                                 Inactive
                               </span>
                             )}
@@ -1716,7 +1717,7 @@ export function AccountingView({
               <button
                 type="button"
                 onClick={() => setEditJeTarget(null)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/30 dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1732,22 +1733,22 @@ export function AccountingView({
                   required
                   value={ejDate}
                   onChange={(e) => setEjDate(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Category</label>
-                <select
+                <LiquidGlassSelect
                   value={ejCategory}
                   onChange={(e) => setEjCategory(e.target.value as JournalEntry['category'])}
-                  className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   {JOURNAL_CATEGORIES.concat(['Reversal', 'Opening Balance']).map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
                   ))}
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
@@ -1756,7 +1757,7 @@ export function AccountingView({
                 <input
                   value={ejRef}
                   onChange={(e) => setEjRef(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -1769,7 +1770,7 @@ export function AccountingView({
                 required
                 value={ejDesc}
                 onChange={(e) => setEjDesc(e.target.value)}
-                className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                className="w-full min-h-[38px] px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -1790,7 +1791,7 @@ export function AccountingView({
                       },
                     ]);
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-[#182032] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-[#1e293b] font-medium"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg btn-secondary font-medium"
                 >
                   <Plus className="w-3 h-3" />
                   Add Line
@@ -1800,9 +1801,9 @@ export function AccountingView({
                 {ejLines.map((line, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
+                    className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl liquid-glass-subtle"
                   >
-                    <select
+                    <LiquidGlassSelect
                       value={line.accountCode}
                       onChange={(e) => {
                         const code = e.target.value;
@@ -1815,14 +1816,14 @@ export function AccountingView({
                           )
                         );
                       }}
-                      className="col-span-6 min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-6 min-h-[36px] px-2.5 py-1.5 rounded-lg text-slate-900 dark:text-slate-100"
                     >
                       {state.accounts.map((a) => (
                         <option key={a.code} value={a.code}>
                           {a.code} · {a.name}
                         </option>
                       ))}
-                    </select>
+                    </LiquidGlassSelect>
                     <input
                       type="number"
                       min={0}
@@ -1837,7 +1838,7 @@ export function AccountingView({
                         );
                       }}
                       placeholder="Debit"
-                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                     <input
                       type="number"
@@ -1853,7 +1854,7 @@ export function AccountingView({
                         );
                       }}
                       placeholder="Credit"
-                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="col-span-2 min-h-[36px] px-2 py-1.5 text-right font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                     <div className="col-span-2 flex justify-end">
                       <button
@@ -1961,7 +1962,7 @@ export function AccountingView({
               <button
                 type="button"
                 onClick={() => setEditAccTarget(null)}
-                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="p-2 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/30 dark:hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2000,22 +2001,22 @@ export function AccountingView({
                       required
                       value={eaName}
                       onChange={(e) => setEaName(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   {editAccTarget.type === 'Asset' && (
                     <div>
                       <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Channel</label>
-                      <select
+                      <LiquidGlassSelect
                         value={eaChannel}
                         onChange={(e) => setEaChannel(e.target.value as MoneySourceChannel)}
-                        className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                        className="w-full min-h-[38px] px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                       >
                         <option value="Cash">Cash</option>
                         <option value="Bank">Bank</option>
                         <option value="E-Wallet">E-Wallet</option>
                         <option value="Other">Non-Cash Asset</option>
-                      </select>
+                      </LiquidGlassSelect>
                     </div>
                   )}
                 </div>
@@ -2028,7 +2029,7 @@ export function AccountingView({
                         value={eaWalletType}
                         onChange={(e) => setEaWalletType(e.target.value)}
                         placeholder="Merchant / Personal"
-                        className="w-full min-h-[36px] px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                       />
                     </div>
                     <div>
@@ -2039,7 +2040,7 @@ export function AccountingView({
                         step="0.01"
                         value={eaChargePct}
                         onChange={(e) => setEaChargePct(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                       />
                     </div>
                     <div>
@@ -2050,7 +2051,7 @@ export function AccountingView({
                         step="0.01"
                         value={eaChargeFlat}
                         onChange={(e) => setEaChargeFlat(e.target.value)}
-                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                        className="w-full min-h-[36px] px-2.5 py-1.5 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                       />
                     </div>
                   </div>
@@ -2067,7 +2068,7 @@ export function AccountingView({
                   </label>
                   <button
                     type="submit"
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-[#0071E3] text-white hover:bg-slate-800 dark:hover:bg-[#0077ED] font-semibold active:scale-[0.97]"
+                    className="min-h-[40px] px-4 py-2 rounded-xl btn-primary font-semibold active:scale-[0.97]"
                   >
                     Save Account Info
                   </button>
@@ -2111,7 +2112,7 @@ export function AccountingView({
                       required
                       value={eaTargetBalance}
                       onChange={(e) => setEaTargetBalance(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
@@ -2123,17 +2124,17 @@ export function AccountingView({
                       required
                       value={eaAdjDate}
                       onChange={(e) => setEaAdjDate(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
                       Offset Account
                     </label>
-                    <select
+                    <LiquidGlassSelect
                       value={eaOffsetCode}
                       onChange={(e) => setEaOffsetCode(e.target.value)}
-                      className="w-full min-h-[38px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      className="w-full min-h-[38px] px-3 py-2 rounded-xl text-slate-900 dark:text-slate-100"
                     >
                       {state.accounts
                         .filter((a) => a.code !== editAccTarget.code)
@@ -2142,7 +2143,7 @@ export function AccountingView({
                             {a.code} · {a.name}
                           </option>
                         ))}
-                    </select>
+                    </LiquidGlassSelect>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
@@ -2150,7 +2151,7 @@ export function AccountingView({
                     value={eaAdjReason}
                     onChange={(e) => setEaAdjReason(e.target.value)}
                     placeholder="Reason for balance adjustment..."
-                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-[#111621] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <button
                     type="submit"

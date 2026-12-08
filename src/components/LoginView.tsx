@@ -181,10 +181,10 @@ export function LoginView({
                       setSelectedRole(role);
                       setError('');
                     }}
-                    className={`min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap active:scale-[0.98] ${
+                    className={`min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap active:scale-[0.97] ${
                       selectedRole === role
-                        ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-white shadow-xs border border-white/70 dark:border-white/20'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-white/65 dark:bg-white/14 text-slate-950 dark:text-white shadow-xs border border-white/70 dark:border-white/25'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
                     {role}
@@ -210,7 +210,7 @@ export function LoginView({
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
                   placeholder="Enter your User ID"
-                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                 />
               </div>
             </div>
@@ -232,7 +232,7 @@ export function LoginView({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full min-h-[46px] pl-10 pr-11 py-2.5 text-sm rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#0071E3]"
+                  className="w-full min-h-[46px] pl-10 pr-11 py-2.5 text-sm rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                 />
                 <button
                   type="button"

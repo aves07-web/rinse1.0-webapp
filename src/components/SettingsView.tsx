@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import rinseLogo from '../assets/images/rinse_logo_1795028808300.jpg';
+import { LiquidGlassSelect } from './LiquidGlassSelect';
 import {
   inviteTeamEmail,
   listWorkspaceInvites,
@@ -484,8 +485,8 @@ export function SettingsView({
               onClick={() => logoInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-colors ${
                 dragOver
-                  ? 'border-[#0071E3] dark:border-[#38BDF8] bg-blue-50/70 dark:bg-sky-500/15'
-                  : 'border-slate-300 dark:border-white/20 bg-white/75 dark:bg-[#111621] hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:bg-white dark:hover:bg-[#1a2234]'
+                  ? 'border-[#0071E3] dark:border-[#38BDF8] bg-sky-500/15'
+                  : 'border-slate-300/60 dark:border-white/25 liquid-glass-subtle hover:border-[#0071E3] dark:hover:border-[#38BDF8]'
               }`}
             >
               <Upload className="w-6 h-6 text-[#0071E3] dark:text-[#38BDF8] mx-auto mb-2" />
@@ -584,7 +585,7 @@ export function SettingsView({
                         onConfirmDelete: onRemoveLogo,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl border border-red-200 dark:border-red-400/30 bg-white/85 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/20"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-xl border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Remove logo
@@ -592,7 +593,7 @@ export function SettingsView({
                 </div>
               </div>
             ) : (
-              <div className="p-4 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200 dark:border-white/12 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-xl liquid-glass-subtle text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-3">
                 <span>
                   No invoice logo selected yet. Invoices display your business name cleanly, or apply the built-in Rinse logo.
                 </span>
@@ -613,15 +614,15 @@ export function SettingsView({
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">
                   Logo Size on Invoice
                 </label>
-                <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-[#111621] rounded-xl">
+                <div className="inline-flex items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
                   {(['Small', 'Medium', 'Large'] as LogoSizePreset[]).map((sz) => (
                     <button
                       key={sz}
                       type="button"
                       onClick={() => onUpdateSettings({ companyLogoSize: sz })}
-                      className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors ${
+                      className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-all ${
                         logoSize === sz
-                          ? 'bg-white dark:bg-[#1c263b] text-[#0071E3] dark:text-[#38BDF8] shadow-xs font-semibold'
+                          ? 'liquid-glass text-[#0071E3] dark:text-[#38BDF8] font-semibold'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -695,8 +696,8 @@ export function SettingsView({
                 }}
                 className={`text-left p-4 rounded-2xl border transition-all ${
                   selected
-                    ? 'bg-white/95 dark:bg-[#182032] border-[#0071E3] dark:border-[#38BDF8] ring-2 ring-[#0071E3]/20 dark:ring-[#38BDF8]/25 shadow-sm'
-                    : 'bg-white/75 dark:bg-[#111621] border-slate-200 dark:border-white/12 hover:bg-white dark:hover:bg-[#1a2234]'
+                    ? 'liquid-glass-elevated border-[#0071E3] dark:border-[#38BDF8] ring-2 ring-[#0071E3]/25 dark:ring-[#38BDF8]/25'
+                    : 'liquid-glass-subtle hover:bg-white/35 dark:hover:bg-white/[0.07]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -733,15 +734,15 @@ export function SettingsView({
                   Owner retains full access. Black Box is permanently hidden from all other roles.
                 </p>
               </div>
-              <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-[#111621] rounded-xl">
+              <div className="flex items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
                 {(['Manager', 'Counter Staff', 'Floor Operator'] as const).map((r) => (
                   <button
                     key={r}
                     type="button"
                     onClick={() => setManagedRole(r)}
-                    className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
                       managedRole === r
-                        ? 'bg-white dark:bg-[#1c263b] text-slate-900 dark:text-slate-100 shadow-xs'
+                        ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -763,7 +764,7 @@ export function SettingsView({
                     return (
                       <label
                         key={sec.id}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/70 dark:border-white/12 cursor-pointer hover:bg-white dark:hover:bg-[#1a2234] text-xs"
+                        className="flex items-center justify-between p-2.5 rounded-xl liquid-glass-subtle cursor-pointer hover:bg-white/35 dark:hover:bg-white/[0.07] text-xs"
                       >
                         <span className="font-medium text-slate-800 dark:text-slate-200">{sec.label}</span>
                         <input
@@ -775,7 +776,7 @@ export function SettingsView({
                       </label>
                     );
                   })}
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-100/80 dark:bg-[#111621] border border-slate-200/70 dark:border-white/12 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl liquid-glass-subtle text-xs text-slate-500 dark:text-slate-400">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <Lock className="w-3.5 h-3.5" />
                       Black Box Audit Trail
@@ -796,7 +797,7 @@ export function SettingsView({
                     return (
                       <label
                         key={act.key}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/70 dark:border-white/12 cursor-pointer hover:bg-white dark:hover:bg-[#1a2234] text-xs"
+                        className="flex items-center justify-between p-2.5 rounded-xl liquid-glass-subtle cursor-pointer hover:bg-white/35 dark:hover:bg-white/[0.07] text-xs"
                       >
                         <span className="font-medium text-slate-800 dark:text-slate-200 pr-2">{act.label}</span>
                         <input
@@ -842,8 +843,8 @@ export function SettingsView({
                           onClick={() => onUpdateUser(u.id, { active: !u.active })}
                           className={`px-2.5 py-1 rounded-lg font-medium ${
                             u.active
-                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30'
-                              : 'bg-slate-200 dark:bg-[#182032] text-slate-600 dark:text-slate-300'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30'
+                              : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {u.active ? 'Active' : 'Disabled'}
@@ -859,7 +860,7 @@ export function SettingsView({
                           setPasswordDrafts((prev) => ({ ...prev, [u.id]: e.target.value }))
                         }
                         placeholder={`Current pass: ${u.password}`}
-                        className="flex-1 px-2.5 py-1.5 min-h-[36px] text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                        className="flex-1 px-2.5 py-1.5 min-h-[36px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                       />
                       <button
                         type="button"
@@ -913,14 +914,14 @@ export function SettingsView({
                     value={newUserId}
                     onChange={(e) => setNewUserId(e.target.value)}
                     placeholder="Login ID (e.g. rahim)"
-                    className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                   <input
                     required
                     value={newUserPass}
                     onChange={(e) => setNewUserPass(e.target.value)}
                     placeholder="Password"
-                    className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -928,18 +929,18 @@ export function SettingsView({
                     value={newUserName}
                     onChange={(e) => setNewUserName(e.target.value)}
                     placeholder="Display Name"
-                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
-                  <select
+                  <LiquidGlassSelect
                     value={newUserRole}
                     onChange={(e) => setNewUserRole(e.target.value as UserRole)}
-                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                    className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
                   >
                     <option value="Manager">Manager</option>
                     <option value="Counter Staff">Counter Staff</option>
                     <option value="Floor Operator">Floor Operator</option>
                     <option value="Owner">Owner</option>
-                  </select>
+                  </LiquidGlassSelect>
                 </div>
                 <button
                   type="submit"
@@ -979,7 +980,7 @@ export function SettingsView({
                 <input
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
@@ -987,7 +988,7 @@ export function SettingsView({
                 <input
                   value={companyPhone}
                   onChange={(e) => setCompanyPhone(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -995,12 +996,12 @@ export function SettingsView({
                 <input
                   value={companyAddress}
                   onChange={(e) => setCompanyAddress(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Currency Preset</label>
-                <select
+                <LiquidGlassSelect
                   value={currencyCode}
                   onChange={(e) => {
                     const code = e.target.value;
@@ -1010,20 +1011,20 @@ export function SettingsView({
                     else if (code === 'EUR') setCurrencySymbol('€');
                     else if (code === 'GBP') setCurrencySymbol('£');
                   }}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   <option value="BDT">Bangladeshi Taka (BDT / Tk)</option>
                   <option value="USD">US Dollar (USD / $)</option>
                   <option value="EUR">Euro (EUR / €)</option>
                   <option value="GBP">British Pound (GBP / £)</option>
-                </select>
+                </LiquidGlassSelect>
               </div>
               <div>
                 <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Symbol</label>
                 <input
                   value={currencySymbol}
                   onChange={(e) => setCurrencySymbol(e.target.value)}
-                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full min-h-[38px] px-3 py-2 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -1034,7 +1035,7 @@ export function SettingsView({
                   rows={2}
                   value={invoiceTerms}
                   onChange={(e) => setInvoiceTerms(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -1097,35 +1098,35 @@ export function SettingsView({
                                 prefix: e.target.value.replace(/[^A-Za-z0-9\-_]/g, '').toUpperCase(),
                               })
                             }
-                            className="w-20 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-20 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2.5 px-1.5">
-                          <select
+                          <LiquidGlassSelect
                             value={rule.separator}
                             onChange={(e) =>
                               onUpdateIdFormat(k, { separator: e.target.value as IdSeparator })
                             }
-                            className="min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg text-slate-900 dark:text-slate-100"
                           >
                             <option value="-">-</option>
                             <option value="/">/</option>
                             <option value="">None</option>
-                          </select>
+                          </LiquidGlassSelect>
                         </td>
                         <td className="py-2.5 px-1.5">
-                          <select
+                          <LiquidGlassSelect
                             value={rule.dateToken}
                             onChange={(e) =>
                               onUpdateIdFormat(k, { dateToken: e.target.value as IdDateToken })
                             }
-                            className="min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-slate-900 border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg text-slate-900 dark:text-slate-100"
                           >
                             <option value="NONE">None</option>
                             <option value="YYYY">YYYY</option>
                             <option value="YYYY-MM">YYYY-MM</option>
                             <option value="YYMM">YYMM</option>
-                          </select>
+                          </LiquidGlassSelect>
                         </td>
                         <td className="py-2.5 px-1.5">
                           <input
@@ -1138,7 +1139,7 @@ export function SettingsView({
                                 padding: Math.max(1, Math.min(8, Number(e.target.value) || 4)),
                               })
                             }
-                            className="w-14 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-14 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2.5 px-1.5">
@@ -1151,7 +1152,7 @@ export function SettingsView({
                                 nextNumber: Math.max(1, Number(e.target.value) || 1),
                               })
                             }
-                            className="w-16 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                            className="w-16 min-h-[34px] px-2 py-1 text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2.5 pl-2 text-right font-mono font-semibold text-[#0071E3] dark:text-[#38BDF8] whitespace-nowrap">
@@ -1183,7 +1184,7 @@ export function SettingsView({
                       onChange={(e) =>
                         onUpdateDeliveryOption(opt.id, { targetHours: Number(e.target.value) })
                       }
-                      className="w-16 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-16 min-h-[34px] px-2 py-1 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="col-span-4 flex items-center justify-end gap-1.5">
@@ -1196,7 +1197,7 @@ export function SettingsView({
                       onChange={(e) =>
                         onUpdateDeliveryOption(opt.id, { multiplier: Number(e.target.value) })
                       }
-                      className="w-16 min-h-[34px] px-2 py-1 font-mono rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100"
+                      className="w-16 min-h-[34px] px-2 py-1 font-mono rounded-lg border text-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
@@ -1219,13 +1220,13 @@ export function SettingsView({
                     Real-time Firebase Firestore sync shares one live database across all authorized staff devices with offline outbox protection.
                   </p>
                 </div>
-                <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-[#111621] px-2 py-1 rounded-lg border border-slate-200 dark:border-white/15 shrink-0">
+                <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 liquid-glass-subtle px-2 py-1 rounded-lg shrink-0">
                   Rev #{state.syncRevision ?? 1}
                 </span>
               </div>
 
               {/* Firebase Firestore Live Multi-User Sync & Offline Outbox */}
-              <div className="p-3.5 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2.5">
+              <div className="p-3.5 rounded-xl liquid-glass-subtle space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
                     <Cloud className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
@@ -1234,12 +1235,12 @@ export function SettingsView({
                   <span
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                       cloudSyncUiState === 'synced'
-                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30'
                         : cloudSyncUiState === 'pending'
-                          ? 'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-400/30'
+                          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30'
                           : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                            ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-400/30'
-                            : 'bg-slate-100 dark:bg-[#182032] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/15'
+                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/30'
+                            : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {cloudSyncUiState === 'synced'
@@ -1298,7 +1299,7 @@ export function SettingsView({
                     )}
 
                     {pendingSyncQueue.length > 0 && (
-                      <div className="p-2.5 rounded-lg bg-white/60 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-1.5">
+                      <div className="p-2.5 rounded-lg liquid-glass-subtle space-y-1.5">
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="font-semibold text-slate-700 dark:text-slate-200">
                             Pending Browser Outbox ({pendingSyncQueue.length})
@@ -1345,14 +1346,14 @@ export function SettingsView({
                             value={inviteEmailInput}
                             onChange={(e) => setInviteEmailInput(e.target.value)}
                             placeholder="staff@gmail.com"
-                            className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                            className="flex-1 min-w-0 min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <input
                             type="text"
                             value={inviteRoleInput}
                             onChange={(e) => setInviteRoleInput(e.target.value)}
                             placeholder="Role"
-                            className="w-20 min-h-[36px] px-2 py-1.5 text-xs rounded-lg bg-white/85 dark:bg-[#111621] border border-slate-200 dark:border-white/15 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                            className="w-20 min-h-[36px] px-2 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                           />
                           <button
                             type="button"
@@ -1383,7 +1384,7 @@ export function SettingsView({
                             {teamInvites.map((inv) => (
                               <div
                                 key={inv.email}
-                                className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg bg-white/60 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12"
+                                className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg liquid-glass-subtle"
                               >
                                 <span className="truncate font-mono text-slate-700 dark:text-slate-200">
                                   {inv.email} ({inv.roleNote})
@@ -1420,7 +1421,7 @@ export function SettingsView({
               </div>
 
               {/* Team Web Access URL */}
-              <div className="p-3 rounded-xl bg-white/75 dark:bg-[#111621] border border-slate-200/80 dark:border-white/12 space-y-2">
+              <div className="p-3 rounded-xl liquid-glass-subtle space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
@@ -1500,19 +1501,19 @@ export function SettingsView({
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Keyboard Shortcuts</h2>
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>New Retail Order</span>
-              <kbd className="font-mono bg-white/80 dark:bg-[#182032] text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-200 dark:border-white/15">
+              <kbd className="font-mono liquid-glass-subtle text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
                 Alt + N
               </kbd>
             </div>
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>Quick Command / Search</span>
-              <kbd className="font-mono bg-white/80 dark:bg-[#182032] text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-200 dark:border-white/15">
+              <kbd className="font-mono liquid-glass-subtle text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
                 Ctrl + K
               </kbd>
             </div>
             <div className="flex justify-between text-slate-600 dark:text-slate-300">
               <span>Undo / Redo Catalogue Edit</span>
-              <kbd className="font-mono bg-white/80 dark:bg-[#182032] text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-200 dark:border-white/15">
+              <kbd className="font-mono liquid-glass-subtle text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded">
                 Ctrl+Z / Ctrl+Shift+Z
               </kbd>
             </div>
@@ -1560,7 +1561,7 @@ export function SettingsView({
                 </button>
               </div>
             </div>
-            <div className="p-4 sm:p-6 bg-slate-100/80 dark:bg-slate-900/60 overflow-x-auto max-h-[82vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 overflow-x-auto max-h-[82vh] overflow-y-auto">
               <A4InvoiceDocument invoice={sampleInvoice} settings={state.settings} isPreviewFrame />
             </div>
           </div>
