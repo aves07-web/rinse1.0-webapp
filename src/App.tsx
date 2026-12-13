@@ -104,6 +104,8 @@ import {
   ThemeToggleSwitch,
 } from './components/ThemeToggleSwitch';
 import { ToastItem, ToastStack, ToastVariant } from './components/ToastStack';
+import { MobileSheetDragBar } from './components/MobileSheetDragBar';
+import { useBottomSheetPull } from './hooks/useBottomSheetPull';
 import { useScrollMetrics } from './hooks/useScrollMetrics';
 import { INITIAL_ERP_STATE } from './data/seedData';
 import {
@@ -337,6 +339,11 @@ export default function App() {
   const [mobileQuickSheetOpen, setMobileQuickSheetOpen] = useState(false);
   const { isScrolled, showScrollTop, mobileNavCollapsed, restoreMobileNav, scrollToTop } =
     useScrollMetrics(40, 300);
+  const dismissQuickSearch = useCallback(() => setQuickSearchOpen(false), []);
+  const quickSearchPull = useBottomSheetPull({
+    isOpen: quickSearchOpen,
+    onDismiss: dismissQuickSearch,
+  });
   const [qrScannerInitialCode, setQrScannerInitialCode] = useState('');
   const [pendingScanUrlCode, setPendingScanUrlCode] = useState<string>(() => {
     try {
@@ -7723,15 +7730,19 @@ export default function App() {
             </nav>
           </div>
 
-          {/* Mobile (< 768px) Crystal-Clear Glass Search Pill */}
+          {/* Mobile (< 768px) 3D Crystal Capsule Search Pill with Scroll-Merge */}
           <button
             type="button"
             onClick={() => setQuickSearchOpen(true)}
-            className="md:hidden flex-1 min-w-0 max-w-[160px] flex items-center gap-1.5 px-2.5 h-9 rounded-full liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300"
+            className={`md:hidden crystal-capsule flex-1 min-w-0 max-w-[164px] flex items-center gap-1.5 px-3 h-9 rounded-full liquid-glass-subtle text-xs text-slate-800 dark:text-slate-100 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              mobileNavCollapsed && !mobileQuickSheetOpen
+                ? '-translate-x-8 translate-y-10 scale-x-[0.65] scale-y-[0.85] opacity-0 pointer-events-none'
+                : 'translate-x-0 translate-y-0 scale-100 opacity-100'
+            }`}
             aria-label="Search orders, clients, tasks"
           >
-            <Search className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-300 shrink-0" />
-            <span className="truncate">Search...</span>
+            <Search className="w-3.5 h-3.5 text-[#0A84FF] dark:text-sky-300 shrink-0" />
+            <span className="truncate font-medium">Search...</span>
           </button>
 
           {/* Center: Global Search (Tablet & Desktop >= 768px) */}
@@ -8448,35 +8459,40 @@ export default function App() {
         onRequestBrowserPermission={requestBrowserPermission}
       />
 
-      {/* Quick Global Search Modal (Ctrl+K) */}
+      {/* Quick Global Search Modal (Ctrl+K — Pull-to-dismiss bottom sheet on mobile, centered modal on desktop) */}
       {quickSearchOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
+          className="no-print fixed inset-0 z-50 flex items-end md:items-start justify-center pt-0 md:pt-20 px-0 md:px-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
           onClick={() => setQuickSearchOpen(false)}
         >
           <div
-            className="w-full max-w-lg liquid-glass-elevated rounded-2xl overflow-hidden"
+            style={quickSearchPull.sheetStyle}
+            className="w-full md:max-w-lg liquid-glass-elevated rounded-t-[28px] rounded-b-none md:rounded-[28px] overflow-hidden max-md:max-h-[86dvh] max-md:pb-[calc(14px+env(safe-area-inset-bottom,0px))] max-md:animate-[sheetSlideUp_260ms_cubic-bezier(0.34,1.45,0.64,1)_both]"
             onClick={(e) => e.stopPropagation()}
           >
+            <MobileSheetDragBar
+              dragHandlers={quickSearchPull.dragHandlers}
+              onDismiss={() => setQuickSearchOpen(false)}
+            />
             <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200/70 dark:border-white/12">
-              <Search className="w-4 h-4 text-slate-400" />
+              <Search className="w-4 h-4 text-[#0A84FF] dark:text-sky-300 shrink-0" />
               <input
                 autoFocus
                 value={quickSearchQuery}
                 onChange={(e) => setQuickSearchQuery(e.target.value)}
                 placeholder="Jump to order ID, customer, corporate client, or task..."
-                className="flex-1 text-sm bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
+                className="flex-1 text-sm bg-transparent text-slate-950 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-300 focus:outline-none border-none shadow-none p-0"
               />
               <button
                 onClick={() => setQuickSearchOpen(false)}
-                className="min-h-[36px] px-2 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="min-h-[36px] px-2.5 rounded-full text-xs text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               >
                 Esc
               </button>
             </div>
             <div className="max-h-72 overflow-y-auto divide-y divide-slate-200/60 dark:divide-white/10">
               {searchResults.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-300">
                   {quickSearchQuery
                     ? 'No matching records found.'
                     : 'Type to search across accessible orders, customers, and tasks.'}
@@ -8499,8 +8515,8 @@ export default function App() {
                     }}
                     className="w-full min-h-[44px] text-left px-4 py-3 hover:bg-white/70 dark:hover:bg-[#1a2234] flex items-center justify-between text-xs"
                   >
-                    <span className="font-medium text-slate-900 dark:text-slate-100">{res.label}</span>
-                    <span className="text-slate-500 dark:text-slate-400">{res.sub}</span>
+                    <span className="font-medium text-slate-950 dark:text-white">{res.label}</span>
+                    <span className="text-slate-600 dark:text-slate-300">{res.sub}</span>
                   </button>
                 ))
               )}
@@ -8634,6 +8650,7 @@ export default function App() {
       {/* Detached 5-Button Floating Liquid Glass Bottom Dock + Mobile Scroll-Collapse Orb */}
       <FloatingBottomDock
         activeTab={activeDockKey}
+        activeOrderCount={state.orders.filter((o) => o.stage !== 'Delivered').length}
         canAccessOrders={allowedSections.includes('orders')}
         canAccessCorporate={allowedSections.includes('corporate')}
         canCreateOrders={canCreateOrders}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Download,
   Eye,
@@ -35,6 +35,8 @@ import { A4InvoiceDocument } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { QrCanvas } from './QrCanvas';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { MobileSheetDragBar } from './MobileSheetDragBar';
+import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
 
 interface DocumentsPrintViewProps {
   state: ErpState;
@@ -107,6 +109,11 @@ export function DocumentsPrintView({
     initialMode === 'token' && initialId ? initialId : state.orders[0]?.id || ''
   );
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const dismissPreviewModal = useCallback(() => setPreviewModalOpen(false), []);
+  const previewPull = useBottomSheetPull({
+    isOpen: previewModalOpen,
+    onDismiss: dismissPreviewModal,
+  });
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingImage, setExportingImage] = useState<null | 'png' | 'jpg' | 'share'>(null);
   const [exportStatusMsg, setExportStatusMsg] = useState('');
@@ -892,16 +899,21 @@ export function DocumentsPrintView({
         );
       })()}
 
-      {/* Full A4 Preview Modal */}
+      {/* Full A4 Preview Modal (Pull-to-dismiss bottom sheet on mobile, centered frame on desktop) */}
       {previewModalOpen && invoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-8 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-end md:items-start justify-center p-0 md:p-8 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
           onClick={() => setPreviewModalOpen(false)}
         >
           <div
-            className="w-full max-w-4xl liquid-glass-elevated rounded-2xl overflow-hidden my-auto"
+            style={previewPull.sheetStyle}
+            className="w-full md:max-w-4xl liquid-glass-elevated rounded-t-[28px] rounded-b-none md:rounded-[28px] overflow-hidden md:my-auto max-md:max-h-[92dvh] max-md:pb-[env(safe-area-inset-bottom,0px)] max-md:animate-[sheetSlideUp_260ms_cubic-bezier(0.34,1.45,0.64,1)_both]"
             onClick={(e) => e.stopPropagation()}
           >
+            <MobileSheetDragBar
+              dragHandlers={previewPull.dragHandlers}
+              onDismiss={() => setPreviewModalOpen(false)}
+            />
             <div className="liquid-glass-subtle px-5 py-3 border-b border-slate-200/70 dark:border-white/12 flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                 A4 Print Preview (210 × 297 mm) — {invoice.id}

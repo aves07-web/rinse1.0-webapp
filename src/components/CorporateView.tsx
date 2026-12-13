@@ -40,13 +40,15 @@ import {
   getExistingIdsForType,
   validateCustomSmartId,
 } from '../utils/smartId';
-import { useScrollMetrics } from '../hooks/useScrollMetrics';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { SlidingTabs } from './SlidingTabs';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
 import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 import { ZeroPriceAffectedLine, ZeroPriceWarningModal } from './ZeroPriceWarningModal';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { MobileSwipeActionCard } from './MobileSwipeActionCard';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 interface CorporateViewProps {
   state: ErpState;
@@ -249,7 +251,12 @@ export function CorporateView({
   }, [selectedCorpId, state.corporateCustomers]);
   const [expandedCorpInvId, setExpandedCorpInvId] = useState<string | null>(null);
   const [expandedRewashId, setExpandedRewashId] = useState<string | null>(null);
-  const { isScrolled } = useScrollMetrics(40, 300);
+  const [corpListLimit, setCorpListLimit] = useState(25);
+  const [movSearch, setMovSearch] = useState('');
+  const debouncedMovSearch = useDebouncedValue(movSearch, 150);
+  const [movLimit, setMovLimit] = useState(25);
+  const [invLimit, setInvLimit] = useState(25);
+  const [rwLimit, setRwLimit] = useState(25);
 
   // New Corporate Form
   const [cName, setCName] = useState('');
@@ -431,6 +438,8 @@ export function CorporateView({
     const map = new Map<
       string,
       {
+        productId: string;
+        serviceId: string;
         productName: string;
         serviceName: string;
         received: number;
@@ -443,6 +452,8 @@ export function CorporateView({
     for (const m of corpMovements) {
       const key = `${m.productId}::${m.serviceId}`;
       const existing = map.get(key) || {
+        productId: m.productId,
+        serviceId: m.serviceId,
         productName: m.productName,
         serviceName: m.serviceName,
         received: 0,
@@ -515,8 +526,34 @@ export function CorporateView({
     return (state.corporateRewashRecords || []).filter((r) => r.corporateId === activeCorp.id);
   }, [state.corporateRewashRecords, activeCorp]);
 
+  const debouncedRwSearch = useDebouncedValue(rwSearch, 150);
+
+  const filteredCorpMovements = useMemo(() => {
+    const q = debouncedMovSearch.trim().toLowerCase();
+    const reversed = [...corpMovements].reverse();
+    if (!q) return reversed;
+    return reversed.filter(
+      (m) =>
+        m.productName.toLowerCase().includes(q) ||
+        m.serviceName.toLowerCase().includes(q) ||
+        m.event.toLowerCase().includes(q) ||
+        (m.orderId || '').toLowerCase().includes(q) ||
+        (m.reason || '').toLowerCase().includes(q),
+    );
+  }, [corpMovements, debouncedMovSearch]);
+
+  useEffect(() => {
+    setMovLimit(25);
+    setInvLimit(25);
+    setRwLimit(25);
+  }, [activeCorp?.id]);
+
+  useEffect(() => {
+    setMovLimit(25);
+  }, [debouncedMovSearch]);
+
   const filteredCorpRewash = useMemo(() => {
-    const q = rwSearch.trim().toLowerCase();
+    const q = debouncedRwSearch.trim().toLowerCase();
     return corpRewashRecords.filter((rec) => {
       if (rwStatusFilter !== 'ALL' && rec.status !== rwStatusFilter) return false;
       const dateStr = rec.loggedDate.slice(0, 10);
@@ -532,7 +569,11 @@ export function CorporateView({
         (rec.originalInvoiceRef || '').toLowerCase().includes(q)
       );
     });
-  }, [corpRewashRecords, rwSearch, rwStatusFilter, rwDateFrom, rwDateTo]);
+  }, [corpRewashRecords, debouncedRwSearch, rwStatusFilter, rwDateFrom, rwDateTo]);
+
+  useEffect(() => {
+    setRwLimit(25);
+  }, [debouncedRwSearch, rwStatusFilter, rwDateFrom, rwDateTo]);
 
   const rewashSummary = useMemo(() => {
     const currentMonthPrefix = new Date().toISOString().slice(0, 7);
@@ -699,62 +740,110 @@ export function CorporateView({
       )}
 
       {/* Corporate Account Switcher + Main Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
-        <div className="lg:col-span-4 liquid-glass rounded-2xl overflow-hidden divide-y divide-slate-200/60 dark:divide-white/10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <ExpandableHistoryCard
+          className="lg:col-span-4"
+          title="Corporate Accounts"
+          icon={<Building2 className="w-4 h-4" />}
+          countBadge={
+            <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+              {state.corporateCustomers.length}
+            </span>
+          }
+          maxHeightClass="max-h-[420px]"
+          bodyClassName="divide-y divide-slate-200/60 dark:divide-white/10"
+          modalTitle="Corporate Accounts Directory"
+          footer={
+            <WindowPaginationFooter
+              shownCount={Math.min(corpListLimit, state.corporateCustomers.length)}
+              totalCount={state.corporateCustomers.length}
+              onShowMore={() => setCorpListLimit((n) => n + 25)}
+              onShowAll={() => setCorpListLimit(state.corporateCustomers.length)}
+              itemLabel="accounts"
+            />
+          }
+        >
           {state.corporateCustomers.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
               No corporate accounts yet. Click &ldquo;New Corporate Account&rdquo; to add one.
             </div>
           ) : (
-            state.corporateCustomers.map((corp, idx) => {
+            state.corporateCustomers.slice(0, corpListLimit).map((corp, idx) => {
             const isSelected = activeCorp?.id === corp.id;
             const brandColor = getCorporateBrandColor(idx, corp.brandColor);
+            const latestCorpInv = state.invoices.find(
+              (inv) => inv.isCorporate && (inv.corporateId === corp.id || inv.customerId === corp.id)
+            );
+            const corpDigits = corp.phone?.replace(/\D/g, '') || '';
+            const corpWaText = encodeURIComponent(
+              `${state.settings.companyName || 'Rinse'} · Corporate Account: ${corp.name}\nBasis: ${
+                corp.billingBasis
+              } (${corp.billingCycle})\nBalance Due: ${formatMoney(corp.outstandingBalance, sym)}`
+            );
+            const corpWhatsappHref = corpDigits
+              ? `https://wa.me/${corpDigits}?text=${corpWaText}`
+              : `https://wa.me/?text=${corpWaText}`;
             return (
-              <button
+              <MobileSwipeActionCard
                 key={corp.id}
-                onClick={() => {
+                rightActionLabel="Deliver Linen"
+                onRightAction={() => {
                   setSelectedCorpId(corp.id);
+                  setSubTab('movements');
+                  setMovEvent('Delivered');
                   setMovProdId(corp.products[0]?.id || '');
                   setMovSrvId(corp.services[0]?.id || '');
                 }}
-                className={`w-full text-left p-3 transition-colors border-l-2 ${
-                  isSelected
-                    ? 'bg-white/40 dark:bg-white/10 border-l-[#0071E3] dark:border-l-[#38BDF8]'
-                    : 'border-l-transparent hover:bg-white/30 dark:hover:bg-white/[0.06]'
-                }`}
+                whatsappHref={corpWhatsappHref}
+                whatsappLabel="WhatsApp"
+                onPrintAction={latestCorpInv ? () => onOpenInvoice(latestCorpInv.id) : undefined}
+                printLabel="Invoice"
               >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono font-semibold text-slate-500 dark:text-slate-400">{corp.id}</span>
-                  <span className="font-semibold" style={{ color: brandColor }}>
-                    {corp.billingBasis}
-                  </span>
-                </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-1.5">
-                  <span
-                    className="w-2.5 h-2.5 rounded-sm shrink-0 inline-block"
-                    style={{ backgroundColor: brandColor }}
-                  />
-                  <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 shrink-0" />
-                  <span className={`truncate ${corp.active === false ? 'line-through text-slate-400 dark:text-slate-400' : ''}`}>
-                    {corp.name}
-                  </span>
-                  {corp.active === false && (
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0">
-                      Inactive
+                <button
+                  onClick={() => {
+                    setSelectedCorpId(corp.id);
+                    setMovProdId(corp.products[0]?.id || '');
+                    setMovSrvId(corp.services[0]?.id || '');
+                  }}
+                  className={`w-full text-left p-3 transition-colors border-l-2 ${
+                    isSelected
+                      ? 'bg-white/40 dark:bg-white/10 border-l-[#0071E3] dark:border-l-[#38BDF8]'
+                      : 'border-l-transparent hover:bg-white/30 dark:hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono font-semibold text-slate-500 dark:text-slate-400">{corp.id}</span>
+                    <span className="font-semibold" style={{ color: brandColor }}>
+                      {corp.billingBasis}
                     </span>
-                  )}
-                </p>
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                  <span>{corp.billingCycle} · {corp.products.length} items</span>
-                  <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">
-                    Due {formatMoney(corp.outstandingBalance, sym)}
-                  </span>
-                </div>
-              </button>
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5 flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 rounded-sm shrink-0 inline-block"
+                      style={{ backgroundColor: brandColor }}
+                    />
+                    <Building2 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 shrink-0" />
+                    <span className={`truncate ${corp.active === false ? 'line-through text-slate-400 dark:text-slate-400' : ''}`}>
+                      {corp.name}
+                    </span>
+                    {corp.active === false && (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0">
+                        Inactive
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    <span>{corp.billingCycle} · {corp.products.length} items</span>
+                    <span className="font-mono text-slate-900 dark:text-slate-100 font-medium">
+                      Due {formatMoney(corp.outstandingBalance, sym)}
+                    </span>
+                  </div>
+                </button>
+              </MobileSwipeActionCard>
             );
           })
           )}
-        </div>
+        </ExpandableHistoryCard>
 
         <div className="lg:col-span-8 space-y-4">
           {activeCorp ? (
@@ -1042,11 +1131,118 @@ export function CorporateView({
                   </form>
 
                   {/* Product + Service Physical Balance Summary */}
-                  <div className="liquid-glass rounded-2xl p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                      Physical Linen Summary by Product + Service
-                    </h3>
-                    <div className="overflow-x-auto">
+                  <ExpandableHistoryCard
+                    title="Physical Linen Summary by Product + Service"
+                    countBadge={
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                        {balanceByPair.length} lines
+                      </span>
+                    }
+                    maxHeightClass="max-h-[340px]"
+                    bodyClassName="p-3.5 sm:p-4"
+                    modalTitle={`Physical Linen Summary · ${activeCorp.name}`}
+                    renderExpanded={() => (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse erp-table">
+                          <thead>
+                            <tr className="border-b border-slate-200/70 dark:border-white/12">
+                              <th className="py-2.5 px-3 whitespace-nowrap">Product + Service</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Total Received</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Total Delivered</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Current Pending</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums font-mono">
+                            {balanceByPair.map((row, i) => (
+                              <tr key={i}>
+                                <td className="py-2.5 px-3 font-sans font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                  {row.productName} · {row.serviceName}
+                                </td>
+                                <td className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-200">{row.received}</td>
+                                <td className="py-2.5 px-3 text-right text-emerald-700 dark:text-emerald-400">{row.delivered}</td>
+                                <td className="py-2.5 px-3 text-right font-semibold text-[#0071E3] dark:text-[#38BDF8]">{row.pending}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  >
+                    {/* Mobile-only (< 768px) Swipeable Crystal Linen Cards */}
+                    <div className="md:hidden space-y-2.5">
+                      {balanceByPair.length === 0 ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
+                          No physical linen movements logged yet.
+                        </p>
+                      ) : (
+                        balanceByPair.map((row, i) => {
+                          const corpDigits = activeCorp.phone?.replace(/\D/g, '') || '';
+                          const rowWaText = encodeURIComponent(
+                            `${state.settings.companyName || 'Rinse'} · ${activeCorp.name}\nLinen: ${
+                              row.productName
+                            } (${row.serviceName})\nReceived: ${row.received} | Delivered: ${
+                              row.delivered
+                            } | Pending: ${row.pending}`
+                          );
+                          const rowWaHref = corpDigits
+                            ? `https://wa.me/${corpDigits}?text=${rowWaText}`
+                            : `https://wa.me/?text=${rowWaText}`;
+                          const latestInv = corpInvoices[0];
+
+                          return (
+                            <MobileSwipeActionCard
+                              key={`${row.productId}-${row.serviceId}-${i}`}
+                              rightActionLabel={row.pending > 0 ? 'Delivered' : undefined}
+                              onRightAction={
+                                row.pending > 0
+                                  ? () => {
+                                      onLogCorporateMovement({
+                                        corporateId: activeCorp.id,
+                                        event: 'Delivered',
+                                        productId: row.productId,
+                                        serviceId: row.serviceId,
+                                        qty: row.pending,
+                                        reason: 'Delivered via mobile swipe',
+                                        date: movDate,
+                                      });
+                                    }
+                                  : undefined
+                              }
+                              whatsappHref={rowWaHref}
+                              whatsappLabel="WhatsApp"
+                              onPrintAction={latestInv ? () => onOpenInvoice(latestInv.id) : undefined}
+                              printLabel="Invoice"
+                            >
+                              <div className="liquid-glass-subtle rounded-2xl p-3 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold text-slate-950 dark:text-white truncate">
+                                    {row.productName} · {row.serviceName}
+                                  </span>
+                                  <span
+                                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                                      row.pending > 0
+                                        ? 'bg-[#0A84FF]/15 text-[#0A84FF] dark:text-sky-300'
+                                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {row.pending} pending
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between text-[11px] font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+                                  <span>Recv: {row.received}</span>
+                                  <span className="text-emerald-700 dark:text-emerald-400">
+                                    Deliv: {row.delivered}
+                                  </span>
+                                </div>
+                              </div>
+                            </MobileSwipeActionCard>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Desktop/Tablet (>= 768px) Table */}
+                    <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse erp-table">
                         <thead>
                           <tr className="border-b border-slate-200/70 dark:border-white/12">
@@ -1057,26 +1253,103 @@ export function CorporateView({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums font-mono">
-                          {balanceByPair.map((row, i) => (
-                            <tr key={i}>
-                              <td className="py-2.5 px-2 font-sans font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                {row.productName} · {row.serviceName}
+                          {balanceByPair.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="py-6 text-center font-sans text-slate-400">
+                                No physical linen movements logged yet.
                               </td>
-                              <td className="py-2.5 px-2 text-right text-slate-700 dark:text-slate-200">{row.received}</td>
-                              <td className="py-2.5 px-2 text-right text-emerald-700 dark:text-emerald-400">{row.delivered}</td>
-                              <td className="py-2.5 px-2 text-right font-semibold text-[#0071E3] dark:text-[#38BDF8]">{row.pending}</td>
                             </tr>
-                          ))}
+                          ) : (
+                            balanceByPair.map((row, i) => (
+                              <tr key={i}>
+                                <td className="py-2.5 px-2 font-sans font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                  {row.productName} · {row.serviceName}
+                                </td>
+                                <td className="py-2.5 px-2 text-right text-slate-700 dark:text-slate-200">{row.received}</td>
+                                <td className="py-2.5 px-2 text-right text-emerald-700 dark:text-emerald-400">{row.delivered}</td>
+                                <td className="py-2.5 px-2 text-right font-semibold text-[#0071E3] dark:text-[#38BDF8]">{row.pending}</td>
+                              </tr>
+                            ))
+                          )}
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </ExpandableHistoryCard>
 
                   {/* Append-Only Movement Log */}
-                  <div className="liquid-glass rounded-2xl p-6">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                      Append-Only Movement Log (Immutable Audit Trail)
-                    </h3>
+                  <ExpandableHistoryCard
+                    title="Append-Only Movement Log"
+                    subtitle="Immutable audit trail"
+                    countBadge={
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                        {filteredCorpMovements.length}
+                      </span>
+                    }
+                    maxHeightClass="max-h-[380px]"
+                    bodyClassName="p-3 sm:p-4"
+                    modalTitle={`Corporate Linen Movement Log · ${activeCorp.name}`}
+                    toolbar={
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          value={movSearch}
+                          onChange={(e) => setMovSearch(e.target.value)}
+                          placeholder="Search movements by batch ID, item, event, or reason..."
+                          className="w-full min-h-[34px] pl-8 pr-3 py-1 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                        />
+                      </div>
+                    }
+                    footer={
+                      <WindowPaginationFooter
+                        shownCount={Math.min(movLimit, filteredCorpMovements.length)}
+                        totalCount={filteredCorpMovements.length}
+                        onShowMore={() => setMovLimit((n) => n + 25)}
+                        onShowAll={() => setMovLimit(filteredCorpMovements.length)}
+                        itemLabel="movements"
+                      />
+                    }
+                    renderExpanded={() => (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse erp-table">
+                          <thead>
+                            <tr className="border-b border-slate-200/70 dark:border-white/12">
+                              <th className="py-2.5 px-3 whitespace-nowrap">Date / Batch</th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Event</th>
+                              <th className="py-2.5 px-3 whitespace-nowrap">Item &amp; Service</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Qty</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Pending After</th>
+                              <th className="py-2.5 px-3 text-right whitespace-nowrap">Billed Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                            {filteredCorpMovements.map((m) => (
+                              <tr key={m.id}>
+                                <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                  {new Date(m.date).toLocaleDateString()} {m.orderId ? `· ${m.orderId}` : ''}
+                                </td>
+                                <td className="py-2.5 px-3 font-semibold">{m.event}</td>
+                                <td className="py-2.5 px-3">
+                                  <span className="font-medium">{m.productName} · {m.serviceName}</span>
+                                  {m.reason && <p className="text-[11px] text-slate-500 dark:text-slate-400">{m.reason}</p>}
+                                </td>
+                                <td
+                                  className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
+                                    m.qtyDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#0071E3] dark:text-[#38BDF8]'
+                                  }`}
+                                >
+                                  {m.qtyDelta > 0 ? `+${m.qtyDelta}` : m.qtyDelta}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono tabular-nums">{m.pendingAfter}</td>
+                                <td className="py-2.5 px-3 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                  {m.billedQty > 0 ? `Billed (${m.billedQty}) ${m.invoiceId || ''}` : 'Unbilled'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  >
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs border-collapse erp-table">
                         <thead>
@@ -1091,100 +1364,107 @@ export function CorporateView({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                          {[...corpMovements].reverse().map((m) => (
-                            <tr key={m.id}>
-                              <td className="py-2.5 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                                <p>{new Date(m.date).toLocaleDateString()}</p>
-                                {m.orderId && (
-                                  <p className="text-[10px] text-slate-400 dark:text-slate-400">{m.orderId}</p>
-                                )}
+                          {filteredCorpMovements.length === 0 ? (
+                            <tr>
+                              <td colSpan={onRequestDelete ? 7 : 6} className="py-8 text-center text-slate-400">
+                                No corporate movements match your filter.
                               </td>
-                              <td className="py-2.5 px-2 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                                {m.event}
-                                {m.isOpening && (
-                                  <span className="ml-1.5 text-[10px] font-mono text-[#0071E3] dark:text-[#38BDF8]">
-                                    Opening
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-2">
-                                <p className="text-slate-900 dark:text-slate-100 font-medium">
-                                  {m.productName} · {m.serviceName}
-                                </p>
-                                {m.reason && <p className="text-[11px] text-slate-500 dark:text-slate-400">{m.reason}</p>}
-                              </td>
-                              <td
-                                className={`py-2.5 px-2 text-right font-mono tabular-nums font-semibold ${
-                                  m.qtyDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#0071E3] dark:text-[#38BDF8]'
-                                }`}
-                              >
-                                {m.qtyDelta > 0 ? `+${m.qtyDelta}` : m.qtyDelta}
-                              </td>
-                              <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                                {m.pendingAfter}
-                              </td>
-                              <td className="py-2.5 px-2 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                                {m.billedQty > 0
-                                  ? `Billed (${m.billedQty}) ${m.invoiceId || ''}`
-                                  : 'Unbilled'}
-                              </td>
-                              {(onRequestDelete || isOwner) && (
-                                <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                                  <div className="inline-flex items-center justify-end gap-1">
-                                    {isOwner && onOwnerCustomizeCorporateMovement && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditMovTarget(m);
-                                          setEmDate(toDateInputValue(m.date));
-                                          setEmOrderId(m.orderId || '');
-                                          setEmEvent(m.event);
-                                          setEmProdId(m.productId);
-                                          setEmSrvId(m.serviceId);
-                                          setEmQty(Math.abs(m.qtyDelta));
-                                          setEmUnitPrice(m.unitPriceSnapshot);
-                                          setEmReason(m.reason || '');
-                                        }}
-                                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
-                                        title="Customize movement (Owner)"
-                                      >
-                                        <SlidersHorizontal className="w-3 h-3" />
-                                        Customize
-                                      </button>
-                                    )}
-                                    {onRequestDelete && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (isOwner && onOwnerDeleteCorporateMovement) {
+                            </tr>
+                          ) : (
+                            filteredCorpMovements.slice(0, movLimit).map((m) => (
+                              <tr key={m.id}>
+                                <td className="py-2.5 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                  <p>{new Date(m.date).toLocaleDateString()}</p>
+                                  {m.orderId && (
+                                    <p className="text-[10px] text-slate-400 dark:text-slate-400">{m.orderId}</p>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-2 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                                  {m.event}
+                                  {m.isOpening && (
+                                    <span className="ml-1.5 text-[10px] font-mono text-[#0071E3] dark:text-[#38BDF8]">
+                                      Opening
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-2">
+                                  <p className="text-slate-900 dark:text-slate-100 font-medium">
+                                    {m.productName} · {m.serviceName}
+                                  </p>
+                                  {m.reason && <p className="text-[11px] text-slate-500 dark:text-slate-400">{m.reason}</p>}
+                                </td>
+                                <td
+                                  className={`py-2.5 px-2 text-right font-mono tabular-nums font-semibold ${
+                                    m.qtyDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-[#0071E3] dark:text-[#38BDF8]'
+                                  }`}
+                                >
+                                  {m.qtyDelta > 0 ? `+${m.qtyDelta}` : m.qtyDelta}
+                                </td>
+                                <td className="py-2.5 px-2 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                                  {m.pendingAfter}
+                                </td>
+                                <td className="py-2.5 px-2 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                  {m.billedQty > 0
+                                    ? `Billed (${m.billedQty}) ${m.invoiceId || ''}`
+                                    : 'Unbilled'}
+                                </td>
+                                {(onRequestDelete || isOwner) && (
+                                  <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                                    <div className="inline-flex items-center justify-end gap-1">
+                                      {isOwner && onOwnerCustomizeCorporateMovement && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditMovTarget(m);
+                                            setEmDate(toDateInputValue(m.date));
+                                            setEmOrderId(m.orderId || '');
+                                            setEmEvent(m.event);
+                                            setEmProdId(m.productId);
+                                            setEmSrvId(m.serviceId);
+                                            setEmQty(Math.abs(m.qtyDelta));
+                                            setEmUnitPrice(m.unitPriceSnapshot);
+                                            setEmReason(m.reason || '');
+                                          }}
+                                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
+                                          title="Customize movement (Owner)"
+                                        >
+                                          <SlidersHorizontal className="w-3 h-3" />
+                                          Customize
+                                        </button>
+                                      )}
+                                      {onRequestDelete && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (isOwner && onOwnerDeleteCorporateMovement) {
+                                              onRequestDelete({
+                                                itemType: 'Corporate Movement (Owner Override)',
+                                                itemNameOrId: `${m.orderId || m.id} (${m.event} · ${m.productName})`,
+                                                bodyText: `Permanently delete this ${m.event} movement (${Math.abs(
+                                                  m.qtyDelta
+                                                )}x ${m.productName}) and recalculate pending linen balances?`,
+                                                accountingProtected: false,
+                                                onConfirmDelete: () => onOwnerDeleteCorporateMovement(m.id),
+                                              });
+                                              return;
+                                            }
                                             onRequestDelete({
-                                              itemType: 'Corporate Movement (Owner Override)',
+                                              itemType: 'Movement Log Entry',
                                               itemNameOrId: `${m.orderId || m.id} (${m.event} · ${m.productName})`,
-                                              bodyText: `Permanently delete this ${m.event} movement (${Math.abs(
-                                                m.qtyDelta
-                                              )}x ${m.productName}) and recalculate pending linen balances?`,
-                                              accountingProtected: false,
-                                              onConfirmDelete: () => onOwnerDeleteCorporateMovement(m.id),
+                                              bodyText:
+                                                'Physical linen movement log entries form an immutable append-only audit trail and cannot be deleted.',
+                                              linkedInfo:
+                                                'To correct an entry error, post an Adjustment movement event instead so pending counts stay auditable.',
+                                              accountingProtected: true,
+                                              alternativeLabel: 'Log Adjustment Entry',
+                                              onAlternative: () => {
+                                                setMovEvent('Adjustment');
+                                                setMovProdId(m.productId);
+                                                setMovSrvId(m.serviceId);
+                                                setMovReason(`Correction for ${m.orderId || m.id}`);
+                                              },
                                             });
-                                            return;
-                                          }
-                                          onRequestDelete({
-                                            itemType: 'Movement Log Entry',
-                                            itemNameOrId: `${m.orderId || m.id} (${m.event} · ${m.productName})`,
-                                            bodyText:
-                                              'Physical linen movement log entries form an immutable append-only audit trail and cannot be deleted.',
-                                            linkedInfo:
-                                              'To correct an entry error, post an Adjustment movement event instead so pending counts stay auditable.',
-                                            accountingProtected: true,
-                                            alternativeLabel: 'Log Adjustment Entry',
-                                            onAlternative: () => {
-                                              setMovEvent('Adjustment');
-                                              setMovProdId(m.productId);
-                                              setMovSrvId(m.serviceId);
-                                              setMovReason(`Correction for ${m.orderId || m.id}`);
-                                            },
-                                          });
-                                        }}
+                                          }}
                                           className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
                                           title={
                                             isOwner
@@ -1199,13 +1479,14 @@ export function CorporateView({
                                   </td>
                                 )}
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
-                )}
+                  </ExpandableHistoryCard>
+                </div>
+              )}
 
                 {subTab === 'catalogue' && (
                   <div className="liquid-glass rounded-2xl p-6 space-y-5">
@@ -1693,11 +1974,18 @@ export function CorporateView({
                   </div>
 
                   {/* Corporate Invoices & Payment Collection */}
-                  <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/12">
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        Issued Corporate Invoices &amp; Collections
-                      </h3>
+                  <ExpandableHistoryCard
+                    title="Issued Corporate Invoices & Collections"
+                    icon={<FileText className="w-4 h-4" />}
+                    countBadge={
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                        {corpInvoices.length}
+                      </span>
+                    }
+                    maxHeightClass="max-h-[380px]"
+                    bodyClassName="px-4 sm:px-5 py-1"
+                    modalTitle={`Issued Corporate Invoices · ${activeCorp.name}`}
+                    toolbar={
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -1722,9 +2010,9 @@ export function CorporateView({
                             },
                           ]);
                         }}
-                        className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full lg:w-auto lg:min-w-[460px]"
+                        className="flex flex-col sm:flex-row sm:items-end gap-2.5 w-full"
                       >
-                        <div className="sm:w-52">
+                        <div className="sm:w-48">
                           <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
                             Invoice # (Optional)
                           </label>
@@ -1775,15 +2063,70 @@ export function CorporateView({
                           Record Payment
                         </button>
                       </form>
-                    </div>
-
+                    }
+                    footer={
+                      <WindowPaginationFooter
+                        shownCount={Math.min(invLimit, corpInvoices.length)}
+                        totalCount={corpInvoices.length}
+                        onShowMore={() => setInvLimit((n) => n + 25)}
+                        onShowAll={() => setInvLimit(corpInvoices.length)}
+                        itemLabel="invoices"
+                      />
+                    }
+                    renderExpanded={() => (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse erp-table">
+                          <thead>
+                            <tr className="border-b border-slate-200/70 dark:border-white/12">
+                              <th className="py-2.5 px-3">Invoice #</th>
+                              <th className="py-2.5 px-3">Period</th>
+                              <th className="py-2.5 px-3">Issued</th>
+                              <th className="py-2.5 px-3 text-right">Total</th>
+                              <th className="py-2.5 px-3 text-right">Paid</th>
+                              <th className="py-2.5 px-3 text-right">Due</th>
+                              <th className="py-2.5 px-3 text-right">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                            {corpInvoices.map((inv) => (
+                              <tr key={inv.id}>
+                                <td className="py-2.5 px-3 font-mono font-semibold">{inv.id}</td>
+                                <td className="py-2.5 px-3">{inv.periodCovered}</td>
+                                <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400">
+                                  {new Date(inv.issuedAt).toLocaleDateString()}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                                  {formatMoney(inv.grandTotal, sym)}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                                  {formatMoney(inv.paidAmount, sym)}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400">
+                                  {inv.dueAmount > 0 ? formatMoney(inv.dueAmount, sym) : 'Paid'}
+                                </td>
+                                <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenInvoice(inv.id)}
+                                    className="btn-secondary px-2.5 py-1 text-[11px] font-medium"
+                                  >
+                                    View / Print
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  >
                     {corpInvoices.length === 0 ? (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">
                         No corporate invoices generated yet.
                       </p>
                     ) : (
                       <div className="divide-y divide-slate-200/60 dark:divide-white/10">
-                        {corpInvoices.map((inv) => {
+                        {corpInvoices.slice(0, invLimit).map((inv) => {
                           const isExpanded = expandedCorpInvId === inv.id;
                           const itemDiscounts = inv.lines.reduce(
                             (sum, line) => sum + (line.discount || 0),
@@ -2005,7 +2348,7 @@ export function CorporateView({
                         })}
                       </div>
                     )}
-                  </div>
+                  </ExpandableHistoryCard>
                 </div>
               )}
 
@@ -2274,81 +2617,130 @@ export function CorporateView({
                     </form>
                   )}
 
-                  {/* Scroll-Aware Sticky Filters & Rewash Records Table */}
-                  <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5 text-xs">
-                    <div
-                      className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${
-                        isScrolled
-                          ? 'py-2 px-3.5 liquid-glass-elevated'
-                          : 'p-3 bg-white/15 dark:bg-white/[0.02] border-slate-200/70 dark:border-white/12'
-                      }`}
-                    >
-                      <div className="relative flex-1 min-w-[200px]">
-                        <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          value={rwSearch}
-                          onChange={(e) => setRwSearch(e.target.value)}
-                          placeholder="Filter by item, reason, order or invoice ref..."
-                          className="w-full pl-8 pr-3 py-1.5 rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
-                        />
-                      </div>
+                  {/* Bounded Scroll Rewash Records Window */}
+                  <ExpandableHistoryCard
+                    title="Corporate Rewash Records"
+                    icon={<RotateCcw className="w-4 h-4" />}
+                    countBadge={
+                      <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                        {filteredCorpRewash.length}
+                      </span>
+                    }
+                    maxHeightClass="max-h-[380px]"
+                    bodyClassName="p-3 sm:p-4 text-xs"
+                    modalTitle={`Rewash Records · ${activeCorp.name}`}
+                    toolbar={
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                        <div className="relative flex-1 min-w-[200px]">
+                          <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            value={rwSearch}
+                            onChange={(e) => setRwSearch(e.target.value)}
+                            placeholder="Filter by item, reason, order or invoice ref..."
+                            className="w-full min-h-[34px] pl-8 pr-3 py-1 rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                          />
+                        </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <LiquidGlassSelect
-                          value={rwStatusFilter}
-                          onChange={(e) =>
-                            setRwStatusFilter(e.target.value as 'ALL' | RewashStatus)
-                          }
-                          className="px-2.5 py-1.5 rounded-xl text-slate-900 dark:text-slate-100"
-                        >
-                          <option value="ALL">All Statuses</option>
-                          <option value="Pending">Pending</option>
-                          <option value="In Rewash">In Rewash</option>
-                          <option value="Completed">Completed</option>
-                        </LiquidGlassSelect>
-                        <input
-                          type="date"
-                          value={rwDateFrom}
-                          onChange={(e) => setRwDateFrom(e.target.value)}
-                          title="From date"
-                          className="px-2.5 py-1.5 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
-                        />
-                        <input
-                          type="date"
-                          value={rwDateTo}
-                          onChange={(e) => setRwDateTo(e.target.value)}
-                          title="To date"
-                          className="px-2.5 py-1.5 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const now = new Date();
-                            const ym = now.toISOString().slice(0, 7);
-                            setRwDateFrom(`${ym}-01`);
-                            setRwDateTo(toDateInputValue());
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl btn-secondary hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap"
-                        >
-                          This Month
-                        </button>
-                        {(rwSearch || rwStatusFilter !== 'ALL' || rwDateFrom || rwDateTo) && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <LiquidGlassSelect
+                            value={rwStatusFilter}
+                            onChange={(e) =>
+                              setRwStatusFilter(e.target.value as 'ALL' | RewashStatus)
+                            }
+                            className="min-h-[34px] px-2.5 py-1 rounded-xl text-slate-900 dark:text-slate-100"
+                          >
+                            <option value="ALL">All Statuses</option>
+                            <option value="Pending">Pending</option>
+                            <option value="In Rewash">In Rewash</option>
+                            <option value="Completed">Completed</option>
+                          </LiquidGlassSelect>
+                          <input
+                            type="date"
+                            value={rwDateFrom}
+                            onChange={(e) => setRwDateFrom(e.target.value)}
+                            title="From date"
+                            className="min-h-[34px] px-2.5 py-1 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
+                          />
+                          <input
+                            type="date"
+                            value={rwDateTo}
+                            onChange={(e) => setRwDateTo(e.target.value)}
+                            title="To date"
+                            className="min-h-[34px] px-2.5 py-1 font-mono rounded-xl border text-slate-900 dark:text-slate-100"
+                          />
                           <button
                             type="button"
                             onClick={() => {
-                              setRwSearch('');
-                              setRwStatusFilter('ALL');
-                              setRwDateFrom('');
-                              setRwDateTo('');
+                              const now = new Date();
+                              const ym = now.toISOString().slice(0, 7);
+                              setRwDateFrom(`${ym}-01`);
+                              setRwDateTo(toDateInputValue());
                             }}
-                            className="px-2.5 py-1.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap"
+                            className="px-2.5 py-1 rounded-xl btn-secondary hover:border-[#0071E3] dark:hover:border-[#38BDF8] hover:text-[#0071E3] dark:hover:text-[#38BDF8] whitespace-nowrap"
                           >
-                            Clear
+                            This Month
                           </button>
-                        )}
+                          {(rwSearch || rwStatusFilter !== 'ALL' || rwDateFrom || rwDateTo) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRwSearch('');
+                                setRwStatusFilter('ALL');
+                                setRwDateFrom('');
+                                setRwDateTo('');
+                              }}
+                              className="px-2 py-1 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 whitespace-nowrap"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-
+                    }
+                    footer={
+                      <WindowPaginationFooter
+                        shownCount={Math.min(rwLimit, filteredCorpRewash.length)}
+                        totalCount={filteredCorpRewash.length}
+                        onShowMore={() => setRwLimit((n) => n + 25)}
+                        onShowAll={() => setRwLimit(filteredCorpRewash.length)}
+                        itemLabel="rewash entries"
+                      />
+                    }
+                    renderExpanded={() => (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse erp-table">
+                          <thead>
+                            <tr className="border-b border-slate-200/70 dark:border-white/12">
+                              <th className="py-2.5 px-3">Date</th>
+                              <th className="py-2.5 px-3">Item &amp; Details</th>
+                              <th className="py-2.5 px-3">Origin Refs</th>
+                              <th className="py-2.5 px-3 text-right">Qty</th>
+                              <th className="py-2.5 px-3">Reason</th>
+                              <th className="py-2.5 px-3">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                            {filteredCorpRewash.map((rec) => (
+                              <tr key={rec.id}>
+                                <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                  {new Date(rec.loggedDate).toLocaleDateString()}
+                                </td>
+                                <td className="py-2.5 px-3 font-semibold">{rec.itemName}</td>
+                                <td className="py-2.5 px-3 font-mono text-[11px]">
+                                  {[rec.originalOrderRef, rec.originalInvoiceRef].filter(Boolean).join(' · ') || '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                                  {rec.quantity}
+                                </td>
+                                <td className="py-2.5 px-3">{rec.reason}</td>
+                                <td className="py-2.5 px-3 font-semibold">{rec.status}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  >
                     {filteredCorpRewash.length === 0 ? (
                       <p className="text-center text-slate-500 dark:text-slate-400 py-8">
                         {corpRewashRecords.length === 0
@@ -2370,7 +2762,7 @@ export function CorporateView({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                            {filteredCorpRewash.map((rec) => {
+                            {filteredCorpRewash.slice(0, rwLimit).map((rec) => {
                               const isRwExpanded = expandedRewashId === rec.id;
                               return (
                                 <Fragment key={rec.id}>
@@ -2533,7 +2925,7 @@ export function CorporateView({
                         </table>
                       </div>
                     )}
-                  </div>
+                  </ExpandableHistoryCard>
                 </div>
               )}
             </>

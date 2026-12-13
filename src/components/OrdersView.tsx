@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  Download,
   FileText,
+  Filter,
   PackageCheck,
   Pencil,
   Plus,
@@ -38,12 +40,17 @@ import {
 } from '../utils/smartId';
 import { getOrderStageBadgeStyle } from '../utils/theme';
 import { useScrollMetrics } from '../hooks/useScrollMetrics';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { SlidingTabs } from './SlidingTabs';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
 import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 import { ZeroPriceAffectedLine, ZeroPriceWarningModal } from './ZeroPriceWarningModal';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { MobileSwipeActionCard } from './MobileSwipeActionCard';
+import { MobileSheetDragBar } from './MobileSheetDragBar';
+import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 interface OrdersViewProps {
   state: ErpState;
@@ -149,7 +156,9 @@ export function OrdersView({
   const sym = state.settings.currencySymbol;
   const theme = state.settings.appearanceTheme || 'colorful';
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 150);
   const [stageFilter, setStageFilter] = useState<string>('ALL');
+  const [orderLimit, setOrderLimit] = useState(25);
   const [showCreate, setShowCreate] = useState(initialOpenCreate);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(
     initialSelectedOrderId || state.orders[0]?.id || ''
@@ -157,7 +166,17 @@ export function OrdersView({
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(
     initialSelectedOrderId || null
   );
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const dismissMobileFilter = useCallback(() => setMobileFilterOpen(false), []);
+  const filterSheetPull = useBottomSheetPull({
+    isOpen: mobileFilterOpen,
+    onDismiss: dismissMobileFilter,
+  });
   const { isScrolled } = useScrollMetrics(40, 300);
+
+  useEffect(() => {
+    setOrderLimit(25);
+  }, [debouncedSearch, stageFilter]);
 
   useEffect(() => {
     if (initialSelectedOrderId && state.orders.some((o) => o.id === initialSelectedOrderId)) {
@@ -397,16 +416,45 @@ export function OrdersView({
     return Math.max(0, Number((lineSum - orderDiscount + extra).toFixed(2)));
   }, [draftLines, orderDiscount, additionalCharge, addAdditionalToOrder]);
 
-  const filteredOrders = state.orders.filter((o) => {
-    const matchesStage = stageFilter === 'ALL' || o.stage === stageFilter;
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      o.id.toLowerCase().includes(q) ||
-      o.customerName.toLowerCase().includes(q) ||
-      o.customerId.toLowerCase().includes(q);
-    return matchesStage && matchesSearch;
-  });
+  const filteredOrders = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return state.orders.filter((o) => {
+      const matchesStage = stageFilter === 'ALL' || o.stage === stageFilter;
+      const matchesSearch =
+        !q ||
+        o.id.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.customerId.toLowerCase().includes(q);
+      return matchesStage && matchesSearch;
+    });
+  }, [state.orders, stageFilter, debouncedSearch]);
+
+  const exportFilteredOrdersCsv = useCallback(() => {
+    const headers = ['Order ID', 'Date', 'Customer', 'Delivery Option', 'Stage', 'Total', 'Paid', 'Due'];
+    const rows = filteredOrders.map((o) => {
+      const due = Math.max(0, o.totalAmount - o.paidAmount);
+      return [
+        o.id,
+        new Date(o.createdAt).toLocaleDateString(),
+        o.customerName,
+        o.deliveryOptionName,
+        o.stage,
+        o.totalAmount.toFixed(2),
+        o.paidAmount.toFixed(2),
+        due.toFixed(2),
+      ];
+    });
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rinse-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [filteredOrders]);
 
   const activeOrder: Order | null =
     state.orders.find((o) => o.id === selectedOrderId) || filteredOrders[0] || null;
@@ -1168,37 +1216,162 @@ export function OrdersView({
           isScrolled ? 'py-1.5 px-3 liquid-glass-elevated' : 'p-2.5 liquid-glass'
         }`}
       >
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search order ID or customer..."
-            className="w-full pl-9 pr-3 py-1.5 min-h-[36px] text-xs rounded-xl border text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#0071E3]"
-          />
+        <div className="flex items-center gap-2 flex-1 md:max-w-sm">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search order ID or customer..."
+              className="w-full pl-9 pr-3 py-1.5 min-h-[38px] text-xs rounded-full md:rounded-xl border text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#0071E3]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileFilterOpen(true)}
+            className={`md:hidden crystal-capsule shrink-0 inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${
+              stageFilter !== 'ALL' ? 'btn-primary' : 'liquid-glass-subtle text-slate-900 dark:text-white'
+            }`}
+            aria-label="Open order stage filters"
+          >
+            <Filter className="w-3.5 h-3.5 shrink-0" />
+            <span>{stageFilter === 'ALL' ? 'Filters' : stageFilter}</span>
+          </button>
         </div>
 
-        <SlidingTabs
-          options={stages.map((st) => ({
-            id: st,
-            label: st === 'ALL' ? 'All' : st,
-          }))}
-          value={stageFilter as 'ALL' | OrderStage}
-          onChange={(next) => setStageFilter(next)}
-          ariaLabel="Filter orders by stage"
-        />
+        <div className="hidden md:block">
+          <SlidingTabs
+            options={stages.map((st) => ({
+              id: st,
+              label: st === 'ALL' ? 'All' : st,
+            }))}
+            value={stageFilter as 'ALL' | OrderStage}
+            onChange={(next) => setStageFilter(next)}
+            ariaLabel="Filter orders by stage"
+          />
+        </div>
       </div>
 
       {/* Order Queue + Detail Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
-        <div className="lg:col-span-5 liquid-glass rounded-2xl overflow-hidden divide-y divide-slate-200/60 dark:divide-white/10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <ExpandableHistoryCard
+          className="lg:col-span-5"
+          title="Orders Queue"
+          icon={<PackageCheck className="w-4 h-4" />}
+          countBadge={
+            <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+              {filteredOrders.length}
+            </span>
+          }
+          maxHeightClass="max-h-[420px]"
+          bodyClassName="divide-y divide-slate-200/60 dark:divide-white/10"
+          modalTitle="Retail Orders History & Queue"
+          modalSubtitle={`${filteredOrders.length} orders · Net ${formatMoney(filteredTotalNet, sym)} · Due ${formatMoney(filteredTotalDue, sym)}`}
+          headerActions={
+            <button
+              type="button"
+              onClick={exportFilteredOrdersCsv}
+              className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium"
+              title="Export filtered orders CSV"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">CSV</span>
+            </button>
+          }
+          footer={
+            <WindowPaginationFooter
+              shownCount={Math.min(orderLimit, filteredOrders.length)}
+              totalCount={filteredOrders.length}
+              onShowMore={() => setOrderLimit((n) => n + 25)}
+              onShowAll={() => setOrderLimit(filteredOrders.length)}
+              itemLabel="orders"
+            />
+          }
+          renderExpanded={() => (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse erp-table">
+                <thead>
+                  <tr className="border-b border-slate-200/70 dark:border-white/12 font-semibold whitespace-nowrap">
+                    <th className="py-2.5 px-3">Order ID</th>
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Customer</th>
+                    <th className="py-2.5 px-3">Delivery</th>
+                    <th className="py-2.5 px-3">Stage</th>
+                    <th className="py-2.5 px-3 text-right">Total</th>
+                    <th className="py-2.5 px-3 text-right">Due</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                  {filteredOrders.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-slate-400">
+                        No orders match the current filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredOrders.map((o) => {
+                      const due = Math.max(0, o.totalAmount - o.paidAmount);
+                      return (
+                        <tr
+                          key={o.id}
+                          onClick={() => setSelectedOrderId(o.id)}
+                          className="cursor-pointer"
+                        >
+                          <td className="py-2.5 px-3 font-mono font-semibold whitespace-nowrap">
+                            {o.id}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {new Date(o.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="py-2.5 px-3 font-medium">{o.customerName}</td>
+                          <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                            {o.deliveryOptionName}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className={getOrderStageBadgeStyle(o.stage, theme)}>
+                              {o.stage}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                            {formatMoney(o.totalAmount, sym)}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
+                              due > 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                            }`}
+                          >
+                            {due > 0.01 ? formatMoney(due, sym) : 'Paid'}
+                          </td>
+                          <td
+                            className="py-2.5 px-3 text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onOpenDocument('token', o.id)}
+                              className="btn-secondary px-2 py-1 text-[11px] font-medium"
+                            >
+                              Token
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        >
           {filteredOrders.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
               No orders match the current filter.
             </div>
           ) : (
-            filteredOrders.map((o) => {
+            filteredOrders.slice(0, orderLimit).map((o) => {
               const isSelected = activeOrder?.id === o.id;
               const isExpanded = expandedOrderId === o.id;
               const due = Math.max(0, o.totalAmount - o.paidAmount);
@@ -1242,17 +1415,51 @@ export function OrdersView({
                         }
                       : null;
 
+              const orderCustomerPhone =
+                state.customers.find((c) => c.id === o.customerId)?.phone?.replace(/\D/g, '') || '';
+              const waText = encodeURIComponent(
+                `${state.settings.companyName || 'Rinse'} · Order ${o.id}\nCustomer: ${
+                  o.customerName
+                }\nStatus: ${o.stage}\nTotal: ${formatMoney(o.totalAmount, sym)}${
+                  due > 0.01 ? `\nBalance Due: ${formatMoney(due, sym)}` : '\nPaid in Full'
+                }`
+              );
+              const whatsappHref = orderCustomerPhone
+                ? `https://wa.me/${orderCustomerPhone}?text=${waText}`
+                : `https://wa.me/?text=${waText}`;
+
               return (
-                <div
+                <MobileSwipeActionCard
                   key={o.id}
-                  className={`transition-colors border-l-2 ${
-                    isExpanded
-                      ? 'border-l-[#0071E3] bg-sky-500/10'
-                      : isSelected
-                      ? 'border-l-[#0071E3]/70 bg-white/40 dark:bg-white/10'
-                      : 'border-l-transparent hover:bg-white/30 dark:hover:bg-white/[0.06]'
-                  }`}
+                  rightActionLabel={
+                    quickAdvance
+                      ? quickAdvance.label === 'Deliver All'
+                        ? 'Delivered'
+                        : quickAdvance.label
+                      : undefined
+                  }
+                  onRightAction={
+                    quickAdvance
+                      ? () => {
+                          setSelectedOrderId(o.id);
+                          quickAdvance.onRun();
+                        }
+                      : undefined
+                  }
+                  whatsappHref={whatsappHref}
+                  whatsappLabel="WhatsApp"
+                  onPrintAction={() => onOpenDocument('token', o.id)}
+                  printLabel="Token"
                 >
+                  <div
+                    className={`transition-colors border-l-2 ${
+                      isExpanded
+                        ? 'border-l-[#0071E3] bg-sky-500/10'
+                        : isSelected
+                        ? 'border-l-[#0071E3]/70 bg-white/40 dark:bg-white/10'
+                        : 'border-l-transparent hover:bg-white/30 dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
                   <div
                     role="button"
                     tabIndex={0}
@@ -1385,11 +1592,12 @@ export function OrdersView({
                       )}
                     </div>
                   </SqueezeExpandDrawer>
-                </div>
+                  </div>
+                </MobileSwipeActionCard>
               );
             })
           )}
-        </div>
+        </ExpandableHistoryCard>
 
         <div className="lg:col-span-7 space-y-4">
           {activeOrder ? (
@@ -2608,6 +2816,63 @@ export function OrdersView({
                   Save Rules
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile-Only (< 768px) Stage Filters Pull-to-Dismiss Crystal Bottom Sheet */}
+      {mobileFilterOpen && (
+        <div
+          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 backdrop-blur-[3px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter Retail Orders by Stage"
+          onClick={() => setMobileFilterOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={filterSheetPull.sheetStyle}
+            className="w-full liquid-glass-elevated rounded-t-[28px] rounded-b-none px-4 pb-[calc(18px+env(safe-area-inset-bottom,0px))] pt-0.5 space-y-3 animate-[sheetSlideUp_260ms_cubic-bezier(0.34,1.45,0.64,1)_both]"
+          >
+            <MobileSheetDragBar
+              dragHandlers={filterSheetPull.dragHandlers}
+              onDismiss={() => setMobileFilterOpen(false)}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Filter Orders by Stage
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen(false)}
+                className="crystal-capsule w-8 h-8 rounded-full liquid-glass-subtle flex items-center justify-center text-slate-600 dark:text-slate-300"
+                aria-label="Close stage filters"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {stages.map((st, idx) => {
+                const isActive = stageFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => {
+                      setStageFilter(st);
+                      setMobileFilterOpen(false);
+                    }}
+                    style={{ '--fan-index': idx } as React.CSSProperties}
+                    className={`crystal-capsule crystal-capsule-fan min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold text-left flex items-center justify-between ${
+                      isActive ? 'btn-primary' : 'liquid-glass-subtle text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    <span className="truncate">{st === 'ALL' ? 'All Orders' : st}</span>
+                    {isActive && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

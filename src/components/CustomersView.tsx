@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Search, SlidersHorizontal, Trash2, UserPlus, Wallet, X } from 'lucide-react';
+import { Clock, Pencil, Plus, Search, SlidersHorizontal, Trash2, UserPlus, Users, Wallet, X } from 'lucide-react';
 import { Customer, CustomerCategory, ErpState, PaymentSplit } from '../types/erp';
 import { formatMoney, getMoneySourceAccounts, toDateInputValue } from '../utils/accounting';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   DEFAULT_ID_FORMATS,
   generateNextSmartId,
@@ -11,6 +12,7 @@ import {
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { QuickAddMoneyAccountParams, SplitPaymentInput } from './SplitPaymentInput';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 interface CustomersViewProps {
   state: ErpState;
@@ -73,8 +75,11 @@ export function CustomersView({
 }: CustomersViewProps) {
   const sym = state.settings.currencySymbol;
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 150);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('ALL');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(state.customers[0]?.id || '');
+  const [custLimit, setCustLimit] = useState(25);
+  const [custOrderLimit, setCustOrderLimit] = useState(25);
   const [showNewForm, setShowNewForm] = useState(false);
 
   // New Customer Form
@@ -140,19 +145,29 @@ export function CustomersView({
   const [eAdjOffset, setEAdjOffset] = useState('3040');
   const [eAdjReason, setEAdjReason] = useState('Owner customer balance adjustment');
 
-  const filteredCustomers = state.customers.filter((c) => {
-    const matchesCat = selectedCategoryFilter === 'ALL' || c.categoryId === selectedCategoryFilter;
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      c.id.toLowerCase().includes(q) ||
-      c.name.toLowerCase().includes(q) ||
-      c.phone.toLowerCase().includes(q);
-    return matchesCat && matchesSearch;
-  });
+  const filteredCustomers = useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    return state.customers.filter((c) => {
+      const matchesCat = selectedCategoryFilter === 'ALL' || c.categoryId === selectedCategoryFilter;
+      const matchesSearch =
+        !q ||
+        c.id.toLowerCase().includes(q) ||
+        c.name.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q);
+      return matchesCat && matchesSearch;
+    });
+  }, [state.customers, selectedCategoryFilter, debouncedSearch]);
+
+  useEffect(() => {
+    setCustLimit(25);
+  }, [debouncedSearch, selectedCategoryFilter]);
 
   const activeCustomer =
     state.customers.find((c) => c.id === selectedCustomerId) || filteredCustomers[0] || null;
+
+  useEffect(() => {
+    setCustOrderLimit(25);
+  }, [activeCustomer?.id]);
 
   const activeCategory = activeCustomer
     ? state.categories.find((cat) => cat.id === activeCustomer.categoryId)
@@ -374,16 +389,78 @@ export function CustomersView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
-        {/* Customer Directory */}
-        <div className="lg:col-span-5 liquid-glass rounded-2xl overflow-hidden">
-          <div className="divide-y divide-slate-200/60 dark:divide-white/10">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Customer Directory + Category Manager */}
+        <div className="lg:col-span-5 space-y-4">
+          <ExpandableHistoryCard
+            title="Customer Directory"
+            icon={<Users className="w-4 h-4" />}
+            countBadge={
+              <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                {filteredCustomers.length}
+              </span>
+            }
+            maxHeightClass="max-h-[380px]"
+            bodyClassName="divide-y divide-slate-200/60 dark:divide-white/10"
+            modalTitle="Retail Customer Directory"
+            modalSubtitle={`${filteredCustomers.length} customers matching filter`}
+            footer={
+              <WindowPaginationFooter
+                shownCount={Math.min(custLimit, filteredCustomers.length)}
+                totalCount={filteredCustomers.length}
+                onShowMore={() => setCustLimit((n) => n + 25)}
+                onShowAll={() => setCustLimit(filteredCustomers.length)}
+                itemLabel="customers"
+              />
+            }
+            renderExpanded={() => (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse erp-table">
+                  <thead>
+                    <tr className="border-b border-slate-200/70 dark:border-white/12 font-semibold whitespace-nowrap">
+                      <th className="py-2.5 px-3">ID</th>
+                      <th className="py-2.5 px-3">Name</th>
+                      <th className="py-2.5 px-3">Phone</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-3 text-right">Due</th>
+                      <th className="py-2.5 px-3 text-right">Advance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                    {filteredCustomers.map((c) => {
+                      const cat = state.categories.find((ct) => ct.id === c.categoryId);
+                      return (
+                        <tr
+                          key={c.id}
+                          onClick={() => setSelectedCustomerId(c.id)}
+                          className="cursor-pointer"
+                        >
+                          <td className="py-2.5 px-3 font-mono font-semibold whitespace-nowrap">{c.id}</td>
+                          <td className="py-2.5 px-3 font-semibold">{c.name}</td>
+                          <td className="py-2.5 px-3 font-mono">{c.phone}</td>
+                          <td className="py-2.5 px-3 font-semibold" style={{ color: cat?.color || '#475569' }}>
+                            {cat?.name || 'Standard'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                            {formatMoney(c.outstandingBalance, sym)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[#0071E3] dark:text-[#38BDF8]">
+                            {formatMoney(c.advanceBalance, sym)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          >
             {filteredCustomers.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                 No matching retail customers found.
               </div>
             ) : (
-              filteredCustomers.map((c) => {
+              filteredCustomers.slice(0, custLimit).map((c) => {
                 const cat = state.categories.find((ct) => ct.id === c.categoryId);
                 const isSelected = activeCustomer?.id === c.id;
                 return (
@@ -420,10 +497,10 @@ export function CustomersView({
                 );
               })
             )}
-          </div>
+          </ExpandableHistoryCard>
 
           {/* Quick Category Creator + Removable Categories */}
-          <div className="p-3.5 border-t border-slate-200/70 dark:border-white/12 bg-white/15 dark:bg-white/[0.02] space-y-2.5">
+          <div className="liquid-glass rounded-[28px] p-4 space-y-2.5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -862,15 +939,73 @@ export function CustomersView({
               </div>
 
               {/* Customer Order History */}
-              <div className="liquid-glass rounded-2xl p-6">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 pb-3 border-b border-slate-200/70 dark:border-white/12">
-                  Order &amp; Service History ({customerOrders.length})
-                </h3>
+              <ExpandableHistoryCard
+                title="Order & Service History"
+                icon={<Clock className="w-4 h-4" />}
+                countBadge={
+                  <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                    {customerOrders.length}
+                  </span>
+                }
+                maxHeightClass="max-h-[320px]"
+                bodyClassName="px-4 sm:px-5 py-1"
+                modalTitle={`Order History · ${activeCustomer.name}`}
+                modalSubtitle={`${customerOrders.length} retail orders`}
+                footer={
+                  <WindowPaginationFooter
+                    shownCount={Math.min(custOrderLimit, customerOrders.length)}
+                    totalCount={customerOrders.length}
+                    onShowMore={() => setCustOrderLimit((n) => n + 25)}
+                    onShowAll={() => setCustOrderLimit(customerOrders.length)}
+                    itemLabel="orders"
+                  />
+                }
+                renderExpanded={() => (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse erp-table">
+                      <thead>
+                        <tr className="border-b border-slate-200/70 dark:border-white/12 font-semibold whitespace-nowrap">
+                          <th className="py-2.5 px-3">Order ID</th>
+                          <th className="py-2.5 px-3">Date</th>
+                          <th className="py-2.5 px-3">Stage</th>
+                          <th className="py-2.5 px-3">Items</th>
+                          <th className="py-2.5 px-3 text-right">Total</th>
+                          <th className="py-2.5 px-3 text-right">Paid</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                        {customerOrders.map((o) => (
+                          <tr key={o.id}>
+                            <td className="py-2.5 px-3 font-mono font-semibold whitespace-nowrap">{o.id}</td>
+                            <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                              {new Date(o.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="py-2.5 px-3 text-[#0071E3] dark:text-[#38BDF8] font-medium whitespace-nowrap">
+                              {o.stage}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                              {o.lines.map((l) => `${l.quantityOrdered}x ${l.productName} (${l.serviceName})`).join(', ')}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                              {formatMoney(o.totalAmount, sym)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                              {formatMoney(o.paidAmount, sym)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              >
                 {customerOrders.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">No retail orders recorded for this customer yet.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 py-8 text-center">
+                    No retail orders recorded for this customer yet.
+                  </p>
                 ) : (
-                  <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
-                    {customerOrders.map((o) => (
+                  <div className="divide-y divide-slate-200/60 dark:divide-white/10">
+                    {customerOrders.slice(0, custOrderLimit).map((o) => (
                       <div key={o.id} className="py-3 flex items-center justify-between gap-3 text-xs">
                         <div className="min-w-0">
                           <p className="font-mono font-semibold text-slate-900 dark:text-slate-100">
@@ -888,7 +1023,7 @@ export function CustomersView({
                     ))}
                   </div>
                 )}
-              </div>
+              </ExpandableHistoryCard>
             </>
           ) : (
             <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">

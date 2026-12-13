@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import {
   ArrowUpRight,
@@ -27,6 +27,8 @@ import { getCorporateBrandColor } from '../utils/migration';
 import { useScrollMetrics } from '../hooks/useScrollMetrics';
 import { SlidingTabs } from './SlidingTabs';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { MobileSheetDragBar } from './MobileSheetDragBar';
+import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
 
 interface AnalyticsViewProps {
   state: ErpState;
@@ -179,6 +181,12 @@ export function AnalyticsView({
   const [toDate, setToDate] = useState(todayStr);
   const [grouping, setGrouping] = useState<GroupingMode>('Weekly');
   const [customerScope, setCustomerScope] = useState<string>('ALL'); // 'ALL' | 'RETAIL' | corp.id
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const dismissMobileFilters = useCallback(() => setMobileFiltersOpen(false), []);
+  const filterPull = useBottomSheetPull({
+    isOpen: mobileFiltersOpen,
+    onDismiss: dismissMobileFilters,
+  });
   const { isScrolled } = useScrollMetrics(40, 300);
 
   const [showCashVolume, setShowCashVolume] = useState(true);
@@ -1400,7 +1408,18 @@ export function AnalyticsView({
       >
         <div className="flex flex-wrap items-center gap-1.5 max-md:w-full">
           <div className="flex items-center gap-1.5 max-md:w-full max-md:overflow-x-auto max-md:flex-nowrap glass-scroll-strip pb-0.5 md:pb-0">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-slate-300 pr-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(true)}
+              className={`md:hidden crystal-capsule shrink-0 inline-flex items-center gap-1.5 h-8 px-3 text-xs font-semibold rounded-full whitespace-nowrap ${
+                hasCustomFilters ? 'btn-primary' : 'liquid-glass-subtle text-slate-900 dark:text-white'
+              }`}
+              aria-label="Open analytics filters sheet"
+            >
+              <Filter className="w-3.5 h-3.5 shrink-0" />
+              <span>Filters</span>
+            </button>
+            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] dark:text-slate-300 pr-1 shrink-0">
               <Filter className="w-3.5 h-3.5 text-[#1677E8] dark:text-[#38BDF8]" />
               Range
             </span>
@@ -1424,7 +1443,7 @@ export function AnalyticsView({
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 pl-0.5 max-md:w-full">
+          <div className="hidden md:flex flex-wrap items-center gap-1.5 pl-0.5">
             <input
               type="date"
               aria-label="Start date"
@@ -1433,7 +1452,7 @@ export function AnalyticsView({
                 setPreset('Custom');
                 setFromDate(e.target.value);
               }}
-              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100 flex-1 min-w-[130px] md:flex-none md:min-w-0"
+              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100"
             />
             <span className="text-[11px] text-[#718096] dark:text-slate-400 shrink-0">to</span>
             <input
@@ -1444,12 +1463,12 @@ export function AnalyticsView({
                 setPreset('Custom');
                 setToDate(e.target.value);
               }}
-              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100 flex-1 min-w-[130px] md:flex-none md:min-w-0"
+              className="h-8 px-2 text-xs font-mono rounded-xl border text-[#172033] dark:text-slate-100"
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="hidden md:flex flex-wrap items-center gap-2">
           <SlidingTabs
             options={(['Daily', 'Weekly', 'Monthly', 'Yearly'] as const).map((g) => ({
               id: g,
@@ -2038,6 +2057,140 @@ export function AnalyticsView({
           </div>
         </div>
       </section>
+
+      {/* Mobile-Only (< 768px) Analytics Filters Pull-to-Dismiss Crystal Bottom Sheet */}
+      {mobileFiltersOpen && (
+        <div
+          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 backdrop-blur-[3px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Analytics Filters"
+          onClick={() => setMobileFiltersOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={filterPull.sheetStyle}
+            className="w-full liquid-glass-elevated rounded-t-[28px] rounded-b-none px-4 pb-[calc(18px+env(safe-area-inset-bottom,0px))] pt-0.5 space-y-3.5 animate-[sheetSlideUp_260ms_cubic-bezier(0.34,1.45,0.64,1)_both]"
+          >
+            <MobileSheetDragBar
+              dragHandlers={filterPull.dragHandlers}
+              onDismiss={() => setMobileFiltersOpen(false)}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Analytics Date &amp; Scope Filters
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="crystal-capsule w-8 h-8 rounded-full liquid-glass-subtle flex items-center justify-center text-slate-600 dark:text-slate-300"
+                aria-label="Close analytics filters"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => {
+                    setPreset('Custom');
+                    setFromDate(e.target.value);
+                  }}
+                  className="w-full min-h-[40px] px-2.5 py-1.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  End Date
+                </label>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => {
+                    setPreset('Custom');
+                    setToDate(e.target.value);
+                  }}
+                  className="w-full min-h-[40px] px-2.5 py-1.5 text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Chart Grouping
+              </span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {(['Daily', 'Weekly', 'Monthly', 'Yearly'] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => setGrouping(g)}
+                    className={`crystal-capsule min-h-[38px] px-2 text-xs font-semibold rounded-full ${
+                      grouping === g ? 'btn-primary' : 'liquid-glass-subtle text-slate-900 dark:text-white'
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Customer Scope
+              </span>
+              <LiquidGlassSelect
+                aria-label="Mobile customer scope"
+                value={customerScope}
+                onChange={(e) => {
+                  setCustomerScope(e.target.value);
+                  setDrillSlice(null);
+                }}
+                className="w-full min-h-[40px] px-3 text-xs font-medium rounded-xl text-slate-900 dark:text-slate-100"
+              >
+                <option value="ALL">All Customers (Retail + Corporate)</option>
+                <option value="RETAIL">Retail Customers Only</option>
+                {state.corporateCustomers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.billingBasis})
+                  </option>
+                ))}
+              </LiquidGlassSelect>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              {hasCustomFilters ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetFilters();
+                    setMobileFiltersOpen(false);
+                  }}
+                  className="crystal-capsule btn-secondary min-h-[42px] px-4 text-xs font-semibold rounded-full inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                className="crystal-capsule btn-primary min-h-[42px] px-6 text-xs font-semibold rounded-full"
+              >
+                Apply Filters
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

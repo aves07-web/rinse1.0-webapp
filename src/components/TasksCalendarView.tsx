@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BellRing,
   Calendar,
+  CalendarClock,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
 import { ErpState, ScheduledTask } from '../types/erp';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 interface TasksCalendarViewProps {
   state: ErpState;
@@ -48,6 +50,12 @@ export function TasksCalendarView({
   const [selectedDateStr, setSelectedDateStr] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [copiedFeed, setCopiedFeed] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const [taskLimit, setTaskLimit] = useState(25);
+  const [dayLimit, setDayLimit] = useState(25);
+
+  useEffect(() => {
+    setDayLimit(25);
+  }, [selectedDateStr]);
 
   // New Task Form State
   const [title, setTitle] = useState('');
@@ -272,11 +280,12 @@ export function TasksCalendarView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
+      <div className="bento-dense-grid grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
         {/* Left 8 Columns: Active Tab View */}
         <div className="lg:col-span-8 space-y-3.5 sm:space-y-4">
           {subTab === 'calendar' && (
-            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
+            <div className="space-y-4">
+              <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                   {currentMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
@@ -382,17 +391,115 @@ export function TasksCalendarView({
                 </div>
               </div>
 
-              {/* Selected Date Breakdown */}
-              <div className="mt-6 pt-5 border-t border-slate-200/70 dark:border-white/12">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                  Schedule for{' '}
-                  <span className="font-mono tabular-nums">{selectedDateStr}</span>
-                </h3>
+              </div>
+
+              {/* Selected Date Breakdown in Bounded Scroll Window */}
+              <ExpandableHistoryCard
+                title={`Schedule for ${selectedDateStr}`}
+                subtitle="Tasks & retail delivery deadlines scheduled on selected date"
+                icon={<CalendarClock className="w-4 h-4" />}
+                countBadge={
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                    {selectedEvents.tasksOnDate.length + selectedEvents.ordersOnDate.length} items
+                  </span>
+                }
+                maxHeightClass="max-h-[320px]"
+                bodyClassName="p-3.5 sm:p-4 space-y-2.5"
+                expandLabel="Expand Daily Schedule"
+                footer={
+                  selectedEvents.tasksOnDate.length + selectedEvents.ordersOnDate.length > 0 ? (
+                    <WindowPaginationFooter
+                      shownCount={Math.min(dayLimit, selectedEvents.tasksOnDate.length + selectedEvents.ordersOnDate.length)}
+                      totalCount={selectedEvents.tasksOnDate.length + selectedEvents.ordersOnDate.length}
+                      onShowMore={() => setDayLimit((n) => n + 25)}
+                      onShowAll={() => setDayLimit(selectedEvents.tasksOnDate.length + selectedEvents.ordersOnDate.length)}
+                      itemLabel="schedule items"
+                    />
+                  ) : undefined
+                }
+                renderExpanded={() =>
+                  selectedEvents.tasksOnDate.length === 0 && selectedEvents.ordersOnDate.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No tasks or delivery deadlines scheduled for this date.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {selectedEvents.tasksOnDate.map((t) => (
+                        <div
+                          key={t.id}
+                          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl liquid-glass-subtle"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                              <span className="font-semibold text-slate-700 dark:text-slate-200">{t.category}</span>
+                              <span>·</span>
+                              <span>{t.priority}</span>
+                              <span>·</span>
+                              <span className="font-mono tabular-nums">
+                                {new Date(t.dueAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              <span>·</span>
+                              <span>{t.assignee}</span>
+                            </div>
+                            <p
+                              className={`text-sm font-medium mt-0.5 ${
+                                t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'
+                              }`}
+                            >
+                              {t.title}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => downloadTaskIcs(t)}
+                              className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
+                              title="Export .ics calendar event"
+                            >
+                              <Download className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onToggleTaskStatus(t.id)}
+                              className={`px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg border transition-colors ${
+                                t.status === 'Completed'
+                                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-400'
+                                  : 'btn-secondary'
+                              }`}
+                            >
+                              {t.status === 'Completed' ? 'Done' : 'Mark Done'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {selectedEvents.ordersOnDate.map((o) => (
+                        <div
+                          key={o.id}
+                          className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl liquid-glass-subtle"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+                              Retail Order Delivery Deadline · {o.deliveryOptionName}
+                            </div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100 mt-0.5 truncate">
+                              {o.id} — {o.customerName} ({o.stage})
+                            </p>
+                          </div>
+                          <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                            {new Date(o.expectedDeliveryAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                }
+              >
                 {selectedEvents.tasksOnDate.length === 0 && selectedEvents.ordersOnDate.length === 0 ? (
                   <p className="text-xs text-slate-500 dark:text-slate-400">No tasks or delivery deadlines scheduled for this date.</p>
                 ) : (
-                  <div className="space-y-2.5">
-                    {selectedEvents.tasksOnDate.map((t) => (
+                  <>
+                    {selectedEvents.tasksOnDate.slice(0, dayLimit).map((t) => (
                       <div
                         key={t.id}
                         className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl liquid-glass-subtle"
@@ -438,7 +545,7 @@ export function TasksCalendarView({
                         </div>
                       </div>
                     ))}
-                    {selectedEvents.ordersOnDate.map((o) => (
+                    {selectedEvents.ordersOnDate.slice(0, Math.max(0, dayLimit - selectedEvents.tasksOnDate.length)).map((o) => (
                       <div
                         key={o.id}
                         className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 rounded-xl liquid-glass-subtle"
@@ -459,17 +566,24 @@ export function TasksCalendarView({
                         </span>
                       </div>
                     ))}
-                  </div>
+                  </>
                 )}
-              </div>
+              </ExpandableHistoryCard>
             </div>
           )}
 
           {subTab === 'tasks' && (
-            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/70 dark:border-white/12">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Operational Task Queue</h2>
+            <ExpandableHistoryCard
+              title="Operational Task Queue"
+              subtitle="Scheduled batch runs, delivery cutoffs & reminders"
+              icon={<CalendarClock className="w-4 h-4" />}
+              countBadge={
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {state.tasks.length} tasks
+                </span>
+              }
+              headerActions={
+                <div className="flex flex-wrap items-center gap-1.5">
                   {state.tasks.length > 0 && (
                     <button
                       type="button"
@@ -480,13 +594,11 @@ export function TasksCalendarView({
                           setSelectedTaskIds(state.tasks.map((t) => t.id));
                         }
                       }}
-                      className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline"
+                      className="text-xs font-medium text-[#0071E3] dark:text-[#38BDF8] hover:underline px-1.5"
                     >
-                      {selectedTaskIds.length === state.tasks.length ? 'Clear selection' : 'Select all'}
+                      {selectedTaskIds.length === state.tasks.length ? 'Clear' : 'Select all'}
                     </button>
                   )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
                   {selectedTaskIds.length > 0 && (
                     <button
                       type="button"
@@ -515,25 +627,120 @@ export function TasksCalendarView({
                           doBulk();
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg btn-danger"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg btn-danger"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete Selected ({selectedTaskIds.length})
+                      <Trash2 className="w-3 h-3" />
+                      Delete ({selectedTaskIds.length})
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={downloadAllTasksIcs}
-                    className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg"
+                    className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    Export All (.ics)
+                    <Download className="w-3 h-3" />
+                    .ics
                   </button>
                 </div>
-              </div>
+              }
+              maxHeightClass="max-h-[420px]"
+              bodyClassName="px-4 sm:px-5"
+              expandLabel="Expand Operational Task Queue"
+              footer={
+                <WindowPaginationFooter
+                  shownCount={Math.min(taskLimit, state.tasks.length)}
+                  totalCount={state.tasks.length}
+                  onShowMore={() => setTaskLimit((n) => n + 25)}
+                  onShowAll={() => setTaskLimit(state.tasks.length)}
+                  itemLabel="tasks"
+                />
+              }
+              renderExpanded={() => (
+                <div className="divide-y divide-slate-200/60 dark:divide-white/10">
+                  {state.tasks.map((t) => {
+                    const isChecked = selectedTaskIds.includes(t.id);
+                    return (
+                      <div key={t.id} className="py-3.5 flex flex-wrap sm:flex-nowrap items-start justify-between gap-4">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedTaskIds((prev) => [...prev, t.id]);
+                              } else {
+                                setSelectedTaskIds((prev) => prev.filter((id) => id !== t.id));
+                              }
+                            }}
+                            aria-label={`Select ${t.title}`}
+                            className="mt-1 rounded border-slate-300 dark:border-white/25 text-[#0071E3]"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                              <span
+                                className={`font-semibold ${
+                                  t.priority === 'Urgent'
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : t.priority === 'High'
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {t.priority}
+                              </span>
+                              <span>·</span>
+                              <span>{t.category}</span>
+                              <span>·</span>
+                              <span className="font-mono tabular-nums">
+                                {new Date(t.dueAt).toLocaleString([], {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              <span>·</span>
+                              <span>Assignee: {t.assignee}</span>
+                            </div>
+                            <p
+                              className={`text-sm font-semibold mt-1 ${
+                                t.status === 'Completed' ? 'line-through text-slate-400 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'
+                              }`}
+                            >
+                              {t.title}
+                            </p>
+                            {t.description && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{t.description}</p>}
+                          </div>
+                        </div>
 
-              <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2">
-                {state.tasks.map((t) => {
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={() => downloadTaskIcs(t)}
+                            className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0071E3] dark:hover:text-[#38BDF8] hover:bg-white/30 dark:hover:bg-white/10 transition-colors"
+                            title="Download .ics calendar invite"
+                          >
+                            <Calendar className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => onToggleTaskStatus(t.id)}
+                            className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[38px] text-xs font-medium rounded-lg border transition-colors ${
+                              t.status === 'Completed'
+                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-700 dark:text-emerald-400'
+                                : 'btn-secondary'
+                            }`}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {t.status === 'Completed' ? 'Completed' : 'Complete'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            >
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10">
+                {state.tasks.slice(0, taskLimit).map((t) => {
                   const isChecked = selectedTaskIds.includes(t.id);
                   return (
                     <div key={t.id} className="py-4 flex flex-wrap sm:flex-nowrap items-start justify-between gap-4">
@@ -637,7 +844,7 @@ export function TasksCalendarView({
                   );
                 })}
               </div>
-            </div>
+            </ExpandableHistoryCard>
           )}
 
           {subTab === 'sync' && (

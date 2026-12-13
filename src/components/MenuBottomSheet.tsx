@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { LogOut, Search, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { NavSection, UserAccount } from '../types/erp';
+import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
+import { MobileSheetDragBar } from './MobileSheetDragBar';
 
 export interface NavMenuItem {
   id: NavSection;
@@ -40,6 +42,8 @@ export function MenuBottomSheet({
   onOpenSearch,
   onLogout,
 }: MenuBottomSheetProps) {
+  const pull = useBottomSheetPull({ isOpen: open, onDismiss: onClose });
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -67,18 +71,16 @@ export function MenuBottomSheet({
         onClick={onClose}
       />
 
-      {/* Slide-Up Liquid Glass Bottom Sheet */}
+      {/* Slide-Up Crystal Bottom Sheet with Mobile Pull-to-Dismiss */}
       <div
         onClick={(e) => e.stopPropagation()}
+        style={pull.sheetStyle}
         className="liquid-sheet-enter liquid-glass-dock relative z-10 w-full sm:max-w-[540px] max-h-[85vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] pb-[calc(18px+env(safe-area-inset-bottom,0px))]"
       >
-        {/* Drag Handle */}
-        <div className="pt-2.5 pb-1 flex justify-center sm:hidden">
-          <span className="w-10 h-1 rounded-full bg-slate-400/50 dark:bg-white/25" />
-        </div>
+        <MobileSheetDragBar dragHandlers={pull.dragHandlers} onDismiss={onClose} />
 
         {/* Sheet Header */}
-        <div className="px-5 pt-3 pb-3.5 border-b border-slate-200/60 dark:border-white/12 flex items-center justify-between gap-3">
+        <div className="px-5 pt-2 sm:pt-4 pb-3.5 border-b border-slate-200/60 dark:border-white/12 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
               {companyName || 'Rinse'} · Workspace Menu

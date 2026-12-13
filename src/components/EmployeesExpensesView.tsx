@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Tag,
   Trash2,
   Users,
   Wallet,
@@ -15,11 +16,12 @@ import {
 } from 'lucide-react';
 import { Employee, ErpState, ExpenseRecord, PayrollRecord, StaffFineRecord } from '../types/erp';
 import { formatMoney, getMoneySourceAccounts, toDateInputValue } from '../utils/accounting';
-import { useScrollMetrics } from '../hooks/useScrollMetrics';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { SlidingTabs } from './SlidingTabs';
 import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 interface EmployeesExpensesViewProps {
   state: ErpState;
@@ -125,7 +127,14 @@ export function EmployeesExpensesView({
   const [subTab, setSubTab] = useState<'employees' | 'expenses'>('employees');
   const [expandedEmpId, setExpandedEmpId] = useState<string | null>(null);
   const [expandedExpId, setExpandedExpId] = useState<string | null>(null);
-  const { isScrolled } = useScrollMetrics(40, 300);
+  const [empSearch, setEmpSearch] = useState('');
+  const [payrollSearch, setPayrollSearch] = useState('');
+  const debouncedEmpSearch = useDebouncedValue(empSearch, 150);
+  const debouncedPayrollSearch = useDebouncedValue(payrollSearch, 150);
+  const [empLimit, setEmpLimit] = useState(25);
+  const [payrollLimit, setPayrollLimit] = useState(25);
+  const [finesLimit, setFinesLimit] = useState(25);
+  const [expLimit, setExpLimit] = useState(25);
 
   const moneyAccounts = useMemo(() => getMoneySourceAccounts(state.accounts), [state.accounts]);
   const defaultPayrollCode =
@@ -277,8 +286,32 @@ export function EmployeesExpensesView({
     });
   }, [staffFines, fineEmpFilter, fineStatusFilter]);
 
+  const debouncedExpSearch = useDebouncedValue(expSearch, 150);
+
+  const filteredEmployees = useMemo(() => {
+    const q = debouncedEmpSearch.trim().toLowerCase();
+    if (!q) return state.employees;
+    return state.employees.filter(
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        e.role.toLowerCase().includes(q) ||
+        e.phone.toLowerCase().includes(q),
+    );
+  }, [state.employees, debouncedEmpSearch]);
+
+  const filteredPayroll = useMemo(() => {
+    const q = debouncedPayrollSearch.trim().toLowerCase();
+    if (!q) return state.payrollRecords;
+    return state.payrollRecords.filter(
+      (pr) =>
+        pr.employeeName.toLowerCase().includes(q) ||
+        pr.type.toLowerCase().includes(q) ||
+        pr.note.toLowerCase().includes(q),
+    );
+  }, [state.payrollRecords, debouncedPayrollSearch]);
+
   const filteredExpenses = useMemo(() => {
-    const q = expSearch.trim().toLowerCase();
+    const q = debouncedExpSearch.trim().toLowerCase();
     return state.expenses.filter((exp) => {
       if (expCatFilter !== 'ALL' && exp.category !== expCatFilter) return false;
       if (!q) return true;
@@ -288,12 +321,28 @@ export function EmployeesExpensesView({
         exp.reference.toLowerCase().includes(q)
       );
     });
-  }, [state.expenses, expSearch, expCatFilter]);
+  }, [state.expenses, debouncedExpSearch, expCatFilter]);
 
   const filteredExpensesTotal = useMemo(
     () => Number(filteredExpenses.reduce((sum, e) => sum + e.amount, 0).toFixed(2)),
     [filteredExpenses]
   );
+
+  useEffect(() => {
+    setEmpLimit(25);
+  }, [debouncedEmpSearch]);
+
+  useEffect(() => {
+    setPayrollLimit(25);
+  }, [debouncedPayrollSearch]);
+
+  useEffect(() => {
+    setFinesLimit(25);
+  }, [fineEmpFilter, fineStatusFilter]);
+
+  useEffect(() => {
+    setExpLimit(25);
+  }, [debouncedExpSearch, expCatFilter]);
 
   useEffect(() => {
     if (!empId && state.employees.length > 0) {
@@ -652,25 +701,116 @@ export function EmployeesExpensesView({
             </form>
           </div>
 
-          {/* Staff Table + Payroll History */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5 items-start">
-            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-slate-400 dark:text-slate-400" />
-                  Staff Roster &amp; Running Balance
-                </h3>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-                  {state.employees.length} profiles
+          {/* Dense 12-Column Bento Grid: Staff Roster, Payroll Ledger, Fines Audit Log & Custom Roles */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 bento-dense-grid">
+            <ExpandableHistoryCard
+              className="lg:col-span-6"
+              title="Staff Roster & Running Balance"
+              icon={<Users className="w-4 h-4" />}
+              countBadge={
+                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {filteredEmployees.length} profiles
                 </span>
-              </div>
+              }
+              maxHeightClass="max-h-[360px]"
+              bodyClassName="px-4 sm:px-5 py-1"
+              modalTitle="Staff Roster & Running Balance"
+              modalSubtitle="Complete payroll standings, active fines, advances, and pay terms"
+              toolbar={
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={empSearch}
+                    onChange={(e) => setEmpSearch(e.target.value)}
+                    placeholder="Filter staff by name, role, or phone..."
+                    className="w-full min-h-[34px] pl-8 pr-3 py-1 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  />
+                </div>
+              }
+              footer={
+                <WindowPaginationFooter
+                  shownCount={Math.min(empLimit, filteredEmployees.length)}
+                  totalCount={filteredEmployees.length}
+                  onShowMore={() => setEmpLimit((n) => n + 25)}
+                  onShowAll={() => setEmpLimit(filteredEmployees.length)}
+                  itemLabel="staff profiles"
+                />
+              }
+              renderExpanded={() => (
+                <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
+                  {filteredEmployees.length === 0 ? (
+                    <p className="py-8 text-center text-slate-400 dark:text-slate-400">
+                      No matching staff profiles.
+                    </p>
+                  ) : (
+                    filteredEmployees.map((emp) => {
+                      const empActiveFines = activeFinesByEmpId[emp.id] || 0;
+                      const netPayable = Math.max(
+                        0,
+                        emp.baseRate + emp.salaryDue - emp.advanceBalance - empActiveFines
+                      );
+                      return (
+                        <div
+                          key={emp.id}
+                          className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-1.5">
+                              <span className={!emp.active ? 'line-through text-slate-400' : ''}>
+                                {emp.name}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-500/10 dark:bg-white/10 border border-slate-400/25 dark:border-white/15 text-[10px] font-medium">
+                                {emp.role}
+                              </span>
+                              {!emp.active && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-500">
+                                  Inactive
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                              {emp.payType} ({formatMoney(emp.baseRate, sym)})
+                              {emp.phone ? ` · ${emp.phone}` : ''}
+                              {emp.customPayTerms ? ` · ${emp.customPayTerms}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 font-mono tabular-nums">
+                            <div className="text-right">
+                              <p className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">
+                                Net: {formatMoney(netPayable, sym)}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                Due: {formatMoney(emp.salaryDue, sym)} · Adv: {formatMoney(emp.advanceBalance, sym)}
+                                {empActiveFines > 0 ? ` · Fines: -${formatMoney(empActiveFines, sym)}` : ''}
+                              </p>
+                            </div>
+                            {onApplyStaffFine && (
+                              <button
+                                type="button"
+                                onClick={() => openFineModalFor(emp.id)}
+                                className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 text-[11px] font-medium rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300"
+                              >
+                                <Gavel className="w-3 h-3" />
+                                Fine
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            >
               <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
-                {state.employees.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
-                    No staff profiles added yet. Use &ldquo;Add Staff Profile&rdquo; to register employees.
+                {filteredEmployees.length === 0 && (
+                  <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                    {state.employees.length === 0
+                      ? 'No staff profiles added yet. Use “Add Staff Profile” to register employees.'
+                      : 'No staff profiles match your search.'}
                   </p>
                 )}
-                {state.employees.map((emp) => {
+                {filteredEmployees.slice(0, empLimit).map((emp) => {
                   const hasPayroll = state.payrollRecords.some((pr) => pr.employeeId === emp.id);
                   const empActiveFines = activeFinesByEmpId[emp.id] || 0;
                   const netPayable = Math.max(
@@ -693,7 +833,7 @@ export function EmployeesExpensesView({
                           : 'border-l-transparent'
                       }`}
                     >
-                      <div className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -727,7 +867,7 @@ export function EmployeesExpensesView({
                             </p>
                           </div>
                         </button>
-                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
                           <div className="text-right font-mono tabular-nums space-y-0.5">
                             <p className="text-slate-900 dark:text-slate-100">
                               Net Est:{' '}
@@ -875,27 +1015,101 @@ export function EmployeesExpensesView({
                   );
                 })}
               </div>
-            </div>
+            </ExpandableHistoryCard>
 
-            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">Payroll Ledger History</h3>
+            <ExpandableHistoryCard
+              className="lg:col-span-6"
+              title="Wage & Salary Disbursements"
+              icon={<Wallet className="w-4 h-4" />}
+              countBadge={
+                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {filteredPayroll.length} entries
+                </span>
+              }
+              maxHeightClass="max-h-[360px]"
+              bodyClassName="px-4 sm:px-5 py-1"
+              modalTitle="Wage & Salary Disbursements Ledger"
+              modalSubtitle="Complete timestamped payroll history with deductions and payment accounts"
+              toolbar={
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={payrollSearch}
+                    onChange={(e) => setPayrollSearch(e.target.value)}
+                    placeholder="Search disbursements by staff, type, or note..."
+                    className="w-full min-h-[34px] pl-8 pr-3 py-1 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  />
+                </div>
+              }
+              footer={
+                <WindowPaginationFooter
+                  shownCount={Math.min(payrollLimit, filteredPayroll.length)}
+                  totalCount={filteredPayroll.length}
+                  onShowMore={() => setPayrollLimit((n) => n + 25)}
+                  onShowAll={() => setPayrollLimit(filteredPayroll.length)}
+                  itemLabel="disbursements"
+                />
+              }
+              renderExpanded={() => (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse erp-table">
+                    <thead>
+                      <tr className="border-b border-slate-200/70 dark:border-white/12 font-semibold whitespace-nowrap">
+                        <th className="py-2.5 px-3">Date</th>
+                        <th className="py-2.5 px-3">Staff</th>
+                        <th className="py-2.5 px-3">Type</th>
+                        <th className="py-2.5 px-3">Note</th>
+                        <th className="py-2.5 px-3 text-right">Gross</th>
+                        <th className="py-2.5 px-3 text-right">Deduction</th>
+                        <th className="py-2.5 px-3 text-right">Net Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                      {filteredPayroll.map((pr) => (
+                        <tr key={pr.id}>
+                          <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                            {new Date(pr.date).toLocaleDateString()}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold">{pr.employeeName}</td>
+                          <td className="py-2.5 px-3 text-[#0071E3] dark:text-[#38BDF8] font-medium">
+                            {pr.type}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">{pr.note}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                            {formatMoney(pr.grossAmount, sym)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                            {pr.deductionAmount > 0 ? `-${formatMoney(pr.deductionAmount, sym)}` : '—'}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                            {formatMoney(pr.netPaid, sym)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            >
               <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
-                {state.payrollRecords.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
-                    No payroll entries recorded yet.
+                {filteredPayroll.length === 0 && (
+                  <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                    {state.payrollRecords.length === 0
+                      ? 'No payroll entries recorded yet.'
+                      : 'No disbursements match your search.'}
                   </p>
                 )}
-                {state.payrollRecords.map((pr) => (
+                {filteredPayroll.slice(0, payrollLimit).map((pr) => (
                   <div key={pr.id} className="py-3 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {pr.employeeName} · <span className="text-[#0071E3] dark:text-[#38BDF8]">{pr.type}</span>
                       </p>
-                      <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                         {new Date(pr.date).toLocaleDateString()} — {pr.note}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(pr.netPaid, sym)}
                       </span>
@@ -958,27 +1172,27 @@ export function EmployeesExpensesView({
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
+            </ExpandableHistoryCard>
 
-          {/* Instant Fines Audit Log + Custom Staff Roles */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
-            <div className="lg:col-span-7 liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                    <Gavel className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                    Salary Fines &amp; Deductions Audit Log
-                  </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Timestamped fine records for staff balance reconciliation and dispute checks
-                  </p>
-                </div>
+            <ExpandableHistoryCard
+              className="lg:col-span-7"
+              title="Salary Fines & Deductions Audit Log"
+              subtitle="Timestamped fine records for balance reconciliation"
+              icon={<Gavel className="w-4 h-4 text-rose-600 dark:text-rose-400" />}
+              countBadge={
+                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300">
+                  {filteredFines.length}
+                </span>
+              }
+              maxHeightClass="max-h-[340px]"
+              bodyClassName="px-4 sm:px-5 py-1"
+              modalTitle="Salary Fines & Deductions Audit Log"
+              toolbar={
                 <div className="flex flex-wrap items-center gap-2">
                   <LiquidGlassSelect
                     value={fineEmpFilter}
                     onChange={(e) => setFineEmpFilter(e.target.value)}
-                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
+                    className="min-h-[34px] px-2.5 py-1 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">All Staff</option>
                     {state.employees.map((e) => (
@@ -990,22 +1204,66 @@ export function EmployeesExpensesView({
                   <LiquidGlassSelect
                     value={fineStatusFilter}
                     onChange={(e) => setFineStatusFilter(e.target.value as 'ALL' | 'Active' | 'Waived')}
-                    className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
+                    className="min-h-[34px] px-2.5 py-1 text-xs rounded-lg text-slate-900 dark:text-slate-100"
                   >
                     <option value="ALL">All Status</option>
                     <option value="Active">Active</option>
                     <option value="Waived">Waived</option>
                   </LiquidGlassSelect>
                 </div>
-              </div>
-
+              }
+              footer={
+                <WindowPaginationFooter
+                  shownCount={Math.min(finesLimit, filteredFines.length)}
+                  totalCount={filteredFines.length}
+                  onShowMore={() => setFinesLimit((n) => n + 25)}
+                  onShowAll={() => setFinesLimit(filteredFines.length)}
+                  itemLabel="fines"
+                />
+              }
+              renderExpanded={() => (
+                <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
+                  {filteredFines.map((fine) => (
+                    <div key={fine.id} className="py-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">{fine.employeeName}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-medium border ${
+                              fine.status === 'Active'
+                                ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-400/30 text-rose-700 dark:text-rose-300'
+                                : 'bg-slate-500/10 dark:bg-white/10 border-slate-400/25 dark:border-white/15 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {fine.status}
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-400">{fine.id}</span>
+                        </div>
+                        <p className="text-slate-700 dark:text-slate-200 mt-1">{fine.reason}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {new Date(fine.date).toLocaleString()} · Logged by {fine.createdBy}
+                          {fine.status === 'Waived' && fine.waivedReason ? ` · Waived (${fine.waivedReason})` : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono tabular-nums font-semibold shrink-0 ${
+                          fine.status === 'Active' ? 'text-rose-700 dark:text-rose-400' : 'line-through text-slate-400'
+                        }`}
+                      >
+                        -{formatMoney(fine.amount, sym)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            >
               <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {filteredFines.length === 0 && (
-                  <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
+                  <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
                     No salary fines or deductions match the current filter.
                   </p>
                 )}
-                {filteredFines.map((fine) => (
+                {filteredFines.slice(0, finesLimit).map((fine) => (
                   <div key={fine.id} className="py-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1070,42 +1328,48 @@ export function EmployeesExpensesView({
                   </div>
                 ))}
               </div>
-            </div>
+            </ExpandableHistoryCard>
 
             {/* Custom Staff Roles Manager */}
-            <div className="lg:col-span-5 liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Custom Staff Roles</h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Create, rename, or remove custom staff roles used across your roster
-                </p>
-              </div>
-
-              {onAddStaffRole && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!newRoleInput.trim()) return;
-                    onAddStaffRole(newRoleInput.trim());
-                    setNewRoleInput('');
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <input
-                    value={newRoleInput}
-                    onChange={(e) => setNewRoleInput(e.target.value)}
-                    placeholder="New role (e.g., Spotter, Night Rider)"
-                    className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
-                  />
-                  <button
-                    type="submit"
-                    className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl btn-primary whitespace-nowrap shrink-0 active:scale-[0.97]"
+            <ExpandableHistoryCard
+              className="lg:col-span-5"
+              title="Custom Staff Roles"
+              subtitle="Create, rename, or remove roster roles"
+              icon={<Tag className="w-4 h-4" />}
+              countBadge={
+                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {staffRoles.length}
+                </span>
+              }
+              maxHeightClass="max-h-[280px]"
+              bodyClassName="px-4 sm:px-5 py-1"
+              toolbar={
+                onAddStaffRole ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!newRoleInput.trim()) return;
+                      onAddStaffRole(newRoleInput.trim());
+                      setNewRoleInput('');
+                    }}
+                    className="flex items-center gap-2"
                   >
-                    Add Role
-                  </button>
-                </form>
-              )}
-
+                    <input
+                      value={newRoleInput}
+                      onChange={(e) => setNewRoleInput(e.target.value)}
+                      placeholder="New role (e.g., Spotter, Night Rider)"
+                      className="flex-1 min-h-[34px] px-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-xl btn-primary whitespace-nowrap shrink-0"
+                    >
+                      Add Role
+                    </button>
+                  </form>
+                ) : undefined
+              }
+            >
               <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
                 {staffRoles.map((roleName) => {
                   const assignedCount = state.employees.filter((e) => e.role === roleName).length;
@@ -1192,43 +1456,37 @@ export function EmployeesExpensesView({
                   );
                 })}
               </div>
-            </div>
+            </ExpandableHistoryCard>
           </div>
         </div>
       )}
 
       {subTab === 'expenses' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
-          <div className="lg:col-span-7 liquid-glass rounded-2xl p-3.5 sm:p-5">
-            <div
-              className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border ${
-                isScrolled
-                  ? 'py-2 px-3.5 liquid-glass-elevated'
-                  : 'pb-3 border-x-0 border-t-0 rounded-none border-b border-slate-200/70 dark:border-white/12'
-              }`}
-            >
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                  Recorded Business Expenses
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
-                  {filteredExpenses.length} entries · Total: {formatMoney(filteredExpensesTotal, sym)}
-                </p>
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 bento-dense-grid">
+          <ExpandableHistoryCard
+            className="lg:col-span-7"
+            title="Recorded Business Expenses"
+            subtitle={`${filteredExpenses.length} entries · Total: ${formatMoney(filteredExpensesTotal, sym)}`}
+            icon={<Receipt className="w-4 h-4" />}
+            maxHeightClass="max-h-[400px]"
+            bodyClassName="px-4 sm:px-5 py-1"
+            modalTitle="Recorded Business Expenses Ledger"
+            modalSubtitle={`${filteredExpenses.length} entries · Total: ${formatMoney(filteredExpensesTotal, sym)}`}
+            toolbar={
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
+                <div className="relative flex-1 min-w-[160px]">
                   <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     value={expSearch}
                     onChange={(e) => setExpSearch(e.target.value)}
                     placeholder="Search bill or ref..."
-                    className="min-h-[36px] pl-7 pr-2.5 py-1.5 text-xs rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 w-40"
+                    className="w-full min-h-[34px] pl-8 pr-2.5 py-1 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
                   />
                 </div>
                 <LiquidGlassSelect
                   value={expCatFilter}
                   onChange={(e) => setExpCatFilter(e.target.value)}
-                  className="min-h-[36px] px-2.5 py-1.5 text-xs rounded-lg text-slate-900 dark:text-slate-100"
+                  className="min-h-[34px] px-2.5 py-1 text-xs rounded-xl text-slate-900 dark:text-slate-100"
                 >
                   <option value="ALL">All Categories</option>
                   {state.settings.expenseCategories.map((cat) => (
@@ -1238,16 +1496,65 @@ export function EmployeesExpensesView({
                   ))}
                 </LiquidGlassSelect>
               </div>
-            </div>
-            <div className="divide-y divide-slate-200/60 dark:divide-white/10 mt-2 text-xs">
+            }
+            footer={
+              <WindowPaginationFooter
+                shownCount={Math.min(expLimit, filteredExpenses.length)}
+                totalCount={filteredExpenses.length}
+                onShowMore={() => setExpLimit((n) => n + 25)}
+                onShowAll={() => setExpLimit(filteredExpenses.length)}
+                itemLabel="expenses"
+              />
+            }
+            renderExpanded={() => (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse erp-table">
+                  <thead>
+                    <tr className="border-b border-slate-200/70 dark:border-white/12 font-semibold whitespace-nowrap">
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Category</th>
+                      <th className="py-2.5 px-3">Reference</th>
+                      <th className="py-2.5 px-3">Description</th>
+                      <th className="py-2.5 px-3">Paid Via</th>
+                      <th className="py-2.5 px-3 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                    {filteredExpenses.map((exp) => {
+                      const payAccObj = state.accounts.find((a) => a.code === exp.paymentAccountCode);
+                      return (
+                        <tr key={exp.id}>
+                          <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                            {new Date(exp.date).toLocaleDateString()}
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold">{exp.category}</td>
+                          <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400">
+                            {exp.reference}
+                          </td>
+                          <td className="py-2.5 px-3">{exp.description}</td>
+                          <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+                            {payAccObj ? payAccObj.name : exp.paymentAccountCode}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+                            {formatMoney(exp.amount, sym)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          >
+            <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
               {filteredExpenses.length === 0 && (
-                <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-400">
+                <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
                   {state.expenses.length === 0
                     ? 'No business expenses recorded yet.'
                     : 'No expenses match your search or category filter.'}
                 </p>
               )}
-              {filteredExpenses.map((exp) => {
+              {filteredExpenses.slice(0, expLimit).map((exp) => {
                 const isExpExpanded = expandedExpId === exp.id;
                 const payAccObj = state.accounts.find((a) => a.code === exp.paymentAccountCode);
                 return (
@@ -1259,7 +1566,7 @@ export function EmployeesExpensesView({
                         : 'border-l-transparent'
                     }`}
                   >
-                    <div className="py-3.5 flex items-start justify-between gap-4">
+                    <div className="py-3 flex items-start justify-between gap-4">
                       <button
                         type="button"
                         onClick={() =>
@@ -1378,9 +1685,9 @@ export function EmployeesExpensesView({
                 );
               })}
             </div>
-          </div>
+          </ExpandableHistoryCard>
 
-          <div className="lg:col-span-5 space-y-3.5 sm:space-y-4">
+          <div className="lg:col-span-5 space-y-4">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1486,124 +1793,138 @@ export function EmployeesExpensesView({
               </button>
             </form>
 
-            <div className="liquid-glass rounded-2xl p-4 space-y-3">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newExpCategory.trim()) return;
-                  onAddExpenseCategory(newExpCategory.trim());
-                  setNewExpCategory('');
-                }}
-                className="flex items-center gap-2"
-              >
-                <input
-                  value={newExpCategory}
-                  onChange={(e) => setNewExpCategory(e.target.value)}
-                  placeholder="Custom expense category..."
-                  className="flex-1 min-h-[38px] px-3 py-2 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[38px] px-3.5 py-2 text-xs font-medium rounded-xl btn-primary whitespace-nowrap shrink-0 active:scale-[0.97]"
+            <ExpandableHistoryCard
+              title="Expense Categories"
+              icon={<Tag className="w-4 h-4" />}
+              countBadge={
+                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-slate-500/10 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {state.settings.expenseCategories.length}
+                </span>
+              }
+              maxHeightClass="max-h-[240px]"
+              bodyClassName="px-4 sm:px-5 py-1"
+              toolbar={
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newExpCategory.trim()) return;
+                    onAddExpenseCategory(newExpCategory.trim());
+                    setNewExpCategory('');
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  Add Category
-                </button>
-              </form>
-
-              {state.settings.expenseCategories.length > 0 && (
-                <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
-                  {state.settings.expenseCategories.map((cat) => {
-                    const usedCount = state.expenses.filter((e) => e.category === cat).length;
-                    const isEditingCat = editingExpCat === cat;
-                    return (
-                      <div key={cat} className="py-2 flex items-center justify-between gap-2">
-                        {isEditingCat ? (
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              if (onRenameExpenseCategory && editingExpCatValue.trim()) {
-                                onRenameExpenseCategory(cat, editingExpCatValue.trim());
-                                if (expCategory === cat) {
-                                  setExpCategory(editingExpCatValue.trim());
-                                }
+                  <input
+                    value={newExpCategory}
+                    onChange={(e) => setNewExpCategory(e.target.value)}
+                    placeholder="Custom expense category..."
+                    className="flex-1 min-h-[34px] px-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                  />
+                  <button
+                    type="submit"
+                    className="min-h-[34px] px-3 py-1.5 text-xs font-medium rounded-xl btn-primary whitespace-nowrap shrink-0"
+                  >
+                    Add Category
+                  </button>
+                </form>
+              }
+            >
+              <div className="divide-y divide-slate-200/60 dark:divide-white/10 text-xs">
+                {state.settings.expenseCategories.length === 0 && (
+                  <p className="py-6 text-center text-slate-400 dark:text-slate-400">
+                    No expense categories added.
+                  </p>
+                )}
+                {state.settings.expenseCategories.map((cat) => {
+                  const usedCount = state.expenses.filter((e) => e.category === cat).length;
+                  const isEditingCat = editingExpCat === cat;
+                  return (
+                    <div key={cat} className="py-2 flex items-center justify-between gap-2">
+                      {isEditingCat ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (onRenameExpenseCategory && editingExpCatValue.trim()) {
+                              onRenameExpenseCategory(cat, editingExpCatValue.trim());
+                              if (expCategory === cat) {
+                                setExpCategory(editingExpCatValue.trim());
                               }
-                              setEditingExpCat(null);
-                            }}
-                            className="flex-1 flex items-center gap-2"
+                            }
+                            setEditingExpCat(null);
+                          }}
+                          className="flex-1 flex items-center gap-2"
+                        >
+                          <input
+                            autoFocus
+                            value={editingExpCatValue}
+                            onChange={(e) => setEditingExpCatValue(e.target.value)}
+                            className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
+                          />
+                          <button
+                            type="submit"
+                            className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-primary whitespace-nowrap shrink-0"
                           >
-                            <input
-                              autoFocus
-                              value={editingExpCatValue}
-                              onChange={(e) => setEditingExpCatValue(e.target.value)}
-                              className="flex-1 min-h-[34px] px-2.5 py-1 text-xs rounded-lg border text-slate-900 dark:text-slate-100"
-                            />
-                            <button
-                              type="submit"
-                              className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold rounded-lg btn-primary whitespace-nowrap shrink-0"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingExpCat(null)}
-                              className="min-h-[34px] px-2 py-1 text-[11px] rounded-lg btn-secondary"
-                            >
-                              Cancel
-                            </button>
-                          </form>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-slate-800 dark:text-slate-200">{cat}</span>
-                              <span className="text-[11px] text-slate-400 dark:text-slate-400 font-mono tabular-nums">
-                                ({usedCount})
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              {onRenameExpenseCategory && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingExpCat(cat);
-                                    setEditingExpCatValue(cat);
-                                  }}
-                                  className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                                  title={`Rename ${cat}`}
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                </button>
-                              )}
-                              {onRequestDelete && onDeleteExpenseCategory && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onRequestDelete({
-                                      itemType: 'Expense Category',
-                                      itemNameOrId: cat,
-                                      bodyText:
-                                        usedCount > 0
-                                          ? `Category "${cat}" is used on ${usedCount} recorded expense(s). Removing it hides it from new expense entries while preserving past bills.`
-                                          : `Delete expense category "${cat}"?`,
-                                      linkedInfo:
-                                        usedCount > 0 ? `Used in ${usedCount} recorded expense(s).` : undefined,
-                                      onConfirmDelete: () => onDeleteExpenseCategory(cat),
-                                    })
-                                  }
-                                  className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                                  title={`Remove ${cat}`}
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingExpCat(null)}
+                            className="min-h-[34px] px-2 py-1 text-[11px] rounded-lg btn-secondary"
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-slate-800 dark:text-slate-200">{cat}</span>
+                            <span className="text-[11px] text-slate-400 dark:text-slate-400 font-mono tabular-nums">
+                              ({usedCount})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {onRenameExpenseCategory && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingExpCat(cat);
+                                  setEditingExpCatValue(cat);
+                                }}
+                                className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                title={`Rename ${cat}`}
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            )}
+                            {onRequestDelete && onDeleteExpenseCategory && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onRequestDelete({
+                                    itemType: 'Expense Category',
+                                    itemNameOrId: cat,
+                                    bodyText:
+                                      usedCount > 0
+                                        ? `Category "${cat}" is used on ${usedCount} recorded expense(s). Removing it hides it from new expense entries while preserving past bills.`
+                                        : `Delete expense category "${cat}"?`,
+                                    linkedInfo:
+                                      usedCount > 0 ? `Used in ${usedCount} recorded expense(s).` : undefined,
+                                    onConfirmDelete: () => onDeleteExpenseCategory(cat),
+                                  })
+                                }
+                                className="p-1.5 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                                title={`Remove ${cat}`}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </ExpandableHistoryCard>
           </div>
         </div>
       )}

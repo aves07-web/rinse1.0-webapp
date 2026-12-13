@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Calendar, FlaskConical, Plus, Trash2, Truck, Wallet } from 'lucide-react';
+import { AlertTriangle, Calendar, FlaskConical, Plus, Search, Trash2, Truck, Wallet } from 'lucide-react';
 import { ChemicalItem, ErpState, StockMovement, Supplier } from '../types/erp';
 import {
   formatMoney,
@@ -7,10 +7,11 @@ import {
   isDateKeyInRange,
   toDateInputValue,
 } from '../utils/accounting';
-import { useScrollMetrics } from '../hooks/useScrollMetrics';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { SlidingTabs } from './SlidingTabs';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 interface InventoryViewProps {
   state: ErpState;
@@ -56,7 +57,13 @@ export function InventoryView({
   const [subTab, setSubTab] = useState<'stock' | 'suppliers' | 'movements'>(
     initialSubTab || 'stock'
   );
-  const { isScrolled } = useScrollMetrics(40, 300);
+  const [stockSearch, setStockSearch] = useState('');
+  const [ledgerSearch, setLedgerSearch] = useState('');
+  const debouncedStockSearch = useDebouncedValue(stockSearch, 150);
+  const debouncedLedgerSearch = useDebouncedValue(ledgerSearch, 150);
+  const [stockLimit, setStockLimit] = useState(25);
+  const [ledgerLimit, setLedgerLimit] = useState(25);
+  const [supplierLimit, setSupplierLimit] = useState(25);
 
   useEffect(() => {
     if (initialSubTab) {
@@ -151,6 +158,53 @@ export function InventoryView({
     if (rangePreset === 'All') return state.stockMovements;
     return state.stockMovements.filter((m) => isDateKeyInRange(m.date, startDate, endDate));
   }, [state.stockMovements, rangePreset, startDate, endDate]);
+
+  useEffect(() => {
+    setStockLimit(25);
+  }, [debouncedStockSearch]);
+
+  useEffect(() => {
+    setLedgerLimit(25);
+  }, [debouncedLedgerSearch, rangePreset, startDate, endDate]);
+
+  const filteredChemicals = useMemo(() => {
+    const q = debouncedStockSearch.trim().toLowerCase();
+    if (!q) return state.chemicals;
+    return state.chemicals.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.category.toLowerCase().includes(q) ||
+        c.batchNumber.toLowerCase().includes(q)
+    );
+  }, [state.chemicals, debouncedStockSearch]);
+
+  const visibleChemicals = useMemo(
+    () => filteredChemicals.slice(0, stockLimit),
+    [filteredChemicals, stockLimit]
+  );
+
+  const filteredLedgerMovements = useMemo(() => {
+    const rev = [...filteredMovements].reverse();
+    const q = debouncedLedgerSearch.trim().toLowerCase();
+    if (!q) return rev;
+    return rev.filter(
+      (m) =>
+        m.itemName.toLowerCase().includes(q) ||
+        m.type.toLowerCase().includes(q) ||
+        m.reference.toLowerCase().includes(q) ||
+        m.reason.toLowerCase().includes(q)
+    );
+  }, [filteredMovements, debouncedLedgerSearch]);
+
+  const visibleLedgerMovements = useMemo(
+    () => filteredLedgerMovements.slice(0, ledgerLimit),
+    [filteredLedgerMovements, ledgerLimit]
+  );
+
+  const visibleSuppliers = useMemo(
+    () => state.suppliers.slice(0, supplierLimit),
+    [state.suppliers, supplierLimit]
+  );
 
   const consumptionByCategory = useMemo(() => {
     const chemMap = new Map(state.chemicals.map((c) => [c.id, c]));
@@ -292,36 +346,27 @@ export function InventoryView({
 
       {/* Custom Date Range Filter Bar + Category Consumption Breakdown */}
       {subTab !== 'suppliers' && (
-        <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-          <div
-            className={`sticky-filter-bar md:sticky md:top-[4.25rem] z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 rounded-2xl ${
-              isScrolled
-                ? 'py-1.5 px-3 liquid-glass-elevated'
-                : 'pb-2.5 border-b border-slate-200/70 dark:border-white/12 rounded-none'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#0071E3] dark:text-[#38BDF8] shrink-0" />
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Category Consumption Breakdown
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Grouped by chemical category (Consumed, Issued &amp; Damaged) within selected dates
-                </p>
-              </div>
-            </div>
-
+        <ExpandableHistoryCard
+          title="Category Consumption Breakdown"
+          subtitle="Grouped by chemical category (Consumed, Issued & Damaged)"
+          icon={<Calendar className="w-4 h-4" />}
+          countBadge={
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+              {consumptionByCategory.categories.length} categories
+            </span>
+          }
+          maxHeightClass="max-h-[300px]"
+          bodyClassName="p-3.5 sm:p-4"
+          expandLabel="Expand Category Consumption Breakdown"
+          toolbar={
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {(['Today', '7D', '30D', 'Month', 'All'] as const).map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => applyChemRangePreset(preset)}
-                  className={`px-3 py-1.5 min-h-[38px] rounded-lg transition-all ${
-                    rangePreset === preset
-                      ? 'btn-primary'
-                      : 'btn-secondary'
+                  className={`px-3 py-1.5 min-h-[36px] rounded-lg ${
+                    rangePreset === preset ? 'btn-primary' : 'btn-secondary'
                   }`}
                 >
                   {preset === '7D'
@@ -341,7 +386,7 @@ export function InventoryView({
                   setRangePreset('Custom');
                   setStartDate(e.target.value);
                 }}
-                className="px-2.5 py-1.5 min-h-[38px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono"
+                className="px-2.5 py-1.5 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono"
               />
               <span className="text-slate-400 dark:text-slate-400">to</span>
               <input
@@ -352,11 +397,58 @@ export function InventoryView({
                   setRangePreset('Custom');
                   setEndDate(e.target.value);
                 }}
-                className="px-2.5 py-1.5 min-h-[38px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono"
+                className="px-2.5 py-1.5 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono"
               />
             </div>
-          </div>
-
+          }
+          renderExpanded={() =>
+            consumptionByCategory.categories.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+                No chemical consumption movements recorded in the selected date range.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {consumptionByCategory.categories.map((cat) => (
+                  <div
+                    key={cat.category}
+                    className="liquid-glass-subtle rounded-xl p-4 space-y-2.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{cat.category}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                          {cat.unitSummary} · {cat.movementCount} movement(s)
+                        </p>
+                      </div>
+                      <div className="text-right font-mono tabular-nums">
+                        <p className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">
+                          {formatMoney(cat.totalCost, sym)}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">{cat.sharePct}% share</p>
+                      </div>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#0071E3]"
+                        style={{ width: `${Math.min(100, Math.max(4, cat.sharePct))}%` }}
+                      />
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 dark:border-white/12 space-y-1 tabular-nums">
+                      {cat.items.map((item) => (
+                        <div key={item.itemId || item.itemName} className="flex justify-between gap-2 text-[11px]">
+                          <span className="text-slate-700 dark:text-slate-300 truncate">{item.itemName}</span>
+                          <span className="font-mono text-slate-900 dark:text-slate-100 shrink-0">
+                            {item.qty} {item.unit} ({formatMoney(item.cost, sym)})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          }
+        >
           {consumptionByCategory.categories.length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400 py-3">
               No chemical consumption movements recorded in the selected date range.
@@ -402,7 +494,7 @@ export function InventoryView({
               ))}
             </div>
           )}
-        </div>
+        </ExpandableHistoryCard>
       )}
 
       {subTab === 'stock' && (
@@ -629,9 +721,40 @@ export function InventoryView({
             </form>
           )}
 
-          {/* Stock Table */}
-          <div className="liquid-glass rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+          {/* Stock Table inside Compact Bounded Scroll Window */}
+          <ExpandableHistoryCard
+            title="Chemical & Consumable Stock Matrix"
+            subtitle="Live on-hand quantities, low-stock thresholds, expiry countdowns & valuations"
+            icon={<FlaskConical className="w-4 h-4" />}
+            countBadge={
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                {filteredChemicals.length} SKUs
+              </span>
+            }
+            maxHeightClass="max-h-[380px]"
+            expandLabel="Expand Chemical Stock Matrix"
+            toolbar={
+              <div className="relative max-w-md">
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={stockSearch}
+                  onChange={(e) => setStockSearch(e.target.value)}
+                  placeholder="Search chemical, category, or batch..."
+                  className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
+                />
+              </div>
+            }
+            footer={
+              <WindowPaginationFooter
+                shownCount={visibleChemicals.length}
+                totalCount={filteredChemicals.length}
+                onShowMore={() => setStockLimit((n) => n + 25)}
+                onShowAll={() => setStockLimit(filteredChemicals.length)}
+                itemLabel="chemicals"
+              />
+            }
+            renderExpanded={() => (
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
                   <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold whitespace-nowrap">
@@ -645,17 +768,17 @@ export function InventoryView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                  {state.chemicals.length === 0 && (
+                  {filteredChemicals.length === 0 && (
                     <tr>
                       <td
                         colSpan={onRequestDelete ? 7 : 6}
                         className="py-8 text-center text-xs text-slate-400 dark:text-slate-400"
                       >
-                        No chemical SKUs added yet. Click &ldquo;Add Chemical SKU&rdquo; above to add your inventory items.
+                        No chemical SKUs match your filter.
                       </td>
                     </tr>
                   )}
-                  {state.chemicals.map((c) => {
+                  {filteredChemicals.map((c) => {
                     const isLow = c.currentQty <= c.lowStockThreshold;
                     const daysToExp = Math.ceil(
                       (new Date(c.expiryDate).getTime() - Date.now()) / 86400000
@@ -745,138 +868,319 @@ export function InventoryView({
                   })}
                 </tbody>
               </table>
-            </div>
-          </div>
+            )}
+          >
+            <table className="w-full text-left text-xs border-collapse erp-table">
+              <thead>
+                <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold whitespace-nowrap">
+                  <th className="py-3 px-4">Chemical / Consumable</th>
+                  <th className="py-3 px-4">Category · Batch</th>
+                  <th className="py-3 px-4">Expiry</th>
+                  <th className="py-3 px-4 text-right">Stock on Hand</th>
+                  <th className="py-3 px-4 text-right">Unit Cost</th>
+                  <th className="py-3 px-4 text-right">Valuation</th>
+                  {onRequestDelete && <th className="py-3 px-4 text-right">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                {visibleChemicals.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={onRequestDelete ? 7 : 6}
+                      className="py-8 text-center text-xs text-slate-400 dark:text-slate-400"
+                    >
+                      {state.chemicals.length === 0
+                        ? 'No chemical SKUs added yet. Click "Add Chemical SKU" above to add your inventory items.'
+                        : 'No chemical SKUs match your search.'}
+                    </td>
+                  </tr>
+                )}
+                {visibleChemicals.map((c) => {
+                  const isLow = c.currentQty <= c.lowStockThreshold;
+                  const daysToExp = Math.ceil(
+                    (new Date(c.expiryDate).getTime() - Date.now()) / 86400000
+                  );
+                  const expiringSoon = daysToExp <= 30;
+                  const hasMovements = state.stockMovements.some((m) => m.itemId === c.id);
+
+                  return (
+                    <tr key={c.id} className={c.active === false ? 'opacity-55' : ''}>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <FlaskConical className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
+                          <span className={c.active === false ? 'line-through text-slate-400 dark:text-slate-400' : ''}>
+                            {c.name}
+                          </span>
+                          {c.active === false && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded liquid-glass-subtle text-slate-600 dark:text-slate-300">
+                              Inactive
+                            </span>
+                          )}
+                        </p>
+                        {isLow && c.active !== false && (
+                          <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1 mt-0.5">
+                            <AlertTriangle className="w-3 h-3" />
+                            Low stock (below {c.lowStockThreshold} {c.unit})
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {c.category} · <span className="font-mono">{c.batchNumber}</span>
+                      </td>
+                      <td
+                        className={`py-3 px-4 font-mono tabular-nums whitespace-nowrap ${
+                          expiringSoon ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {new Date(c.expiryDate).toLocaleDateString()} ({daysToExp}d)
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        {c.currentQty} {c.unit}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {formatMoney(c.purchaseCost, sym)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        {formatMoney(c.currentQty * c.purchaseCost, sym)}
+                      </td>
+                      {onRequestDelete && (
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onRequestDelete({
+                                itemType: 'Stock Item',
+                                itemNameOrId: `${c.name} (${c.batchNumber})`,
+                                bodyText:
+                                  hasMovements || c.currentQty > 0
+                                    ? `"${c.name}" has ${c.currentQty} ${c.unit} on hand or posted stock ledger movements.`
+                                    : `Delete chemical SKU "${c.name}"?`,
+                                linkedInfo:
+                                  hasMovements || c.currentQty > 0
+                                    ? 'Inventory items with stock history or valuation should be deactivated to preserve asset records.'
+                                    : undefined,
+                                alternativeLabel:
+                                  c.active !== false && onDeactivateChemical
+                                    ? 'Deactivate Instead'
+                                    : undefined,
+                                onAlternative:
+                                  c.active !== false && onDeactivateChemical
+                                    ? () => onDeactivateChemical(c.id)
+                                    : undefined,
+                                onConfirmDelete:
+                                  !hasMovements && c.currentQty <= 0 && onDeleteChemical
+                                    ? () => onDeleteChemical(c.id)
+                                    : undefined,
+                              })
+                            }
+                            className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors"
+                            title={`Delete or deactivate ${c.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ExpandableHistoryCard>
         </div>
       )}
 
       {subTab === 'suppliers' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7 space-y-4">
-            {state.suppliers.length === 0 && (
-              <div className="liquid-glass rounded-2xl p-8 text-center text-xs text-slate-400 dark:text-slate-400">
-                No suppliers added yet. Use the form on the right to add a supplier.
-              </div>
-            )}
-            {state.suppliers.map((sup) => (
-              <div key={sup.id} className="liquid-glass rounded-2xl p-6 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-mono font-semibold">{sup.id}</span>
-                      <span>·</span>
-                      <span>{sup.phone}</span>
+        <div className="bento-dense-grid grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-7">
+            <ExpandableHistoryCard
+              title="Chemical & Consumable Suppliers"
+              subtitle="Payable balances & direct settlement channels"
+              icon={<Truck className="w-4 h-4" />}
+              countBadge={
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {state.suppliers.length} suppliers
+                </span>
+              }
+              maxHeightClass="max-h-[420px]"
+              bodyClassName="p-3.5 sm:p-4 space-y-3"
+              expandLabel="Expand Suppliers Directory"
+              footer={
+                <WindowPaginationFooter
+                  shownCount={visibleSuppliers.length}
+                  totalCount={state.suppliers.length}
+                  onShowMore={() => setSupplierLimit((n) => n + 25)}
+                  onShowAll={() => setSupplierLimit(state.suppliers.length)}
+                  itemLabel="suppliers"
+                />
+              }
+              renderExpanded={() => (
+                <div className="space-y-3">
+                  {state.suppliers.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                      No suppliers added yet.
                     </div>
-                    <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
-                      <Truck className="w-4 h-4 text-slate-400 dark:text-slate-400" />
-                      {sup.name}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {sup.address} · Supplies: {sup.suppliedProducts}
-                    </p>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <div className="text-right tabular-nums">
-                      <span className="text-xs text-slate-500 dark:text-slate-400">Payable Due</span>
-                      <p
-                        className={`text-lg font-mono font-semibold ${
-                          sup.dueBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
-                        }`}
-                      >
-                        {formatMoney(sup.dueBalance, sym)}
+                  ) : (
+                    state.suppliers.map((sup) => (
+                      <div key={sup.id} className="liquid-glass-subtle rounded-2xl p-4 sm:p-5 space-y-3.5">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div>
+                            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                              <span className="font-mono font-semibold">{sup.id}</span>
+                              <span>·</span>
+                              <span>{sup.phone}</span>
+                            </div>
+                            <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
+                              <Truck className="w-4 h-4 text-slate-400 dark:text-slate-400" />
+                              {sup.name}
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                              {sup.address} · Supplies: {sup.suppliedProducts}
+                            </p>
+                          </div>
+                          <div className="flex items-start gap-3">
+                            <div className="text-right tabular-nums">
+                              <span className="text-xs text-slate-500 dark:text-slate-400">Payable Due</span>
+                              <p
+                                className={`text-lg font-mono font-semibold ${
+                                  sup.dueBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                                }`}
+                              >
+                                {formatMoney(sup.dueBalance, sym)}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            >
+              {state.suppliers.length === 0 && (
+                <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                  No suppliers added yet. Use the form on the right to add a supplier.
+                </div>
+              )}
+              {visibleSuppliers.map((sup) => (
+                <div key={sup.id} className="liquid-glass-subtle rounded-2xl p-4 sm:p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="font-mono font-semibold">{sup.id}</span>
+                        <span>·</span>
+                        <span>{sup.phone}</span>
+                      </div>
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
+                        <Truck className="w-4 h-4 text-slate-400 dark:text-slate-400" />
+                        {sup.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {sup.address} · Supplies: {sup.suppliedProducts}
                       </p>
                     </div>
-                    {onRequestDelete && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const linkedChems = state.chemicals.filter(
-                            (ch) => ch.supplierId === sup.id
-                          ).length;
-                          const hasPayable = sup.dueBalance > 0;
-                          onRequestDelete({
-                            itemType: 'Supplier',
-                            itemNameOrId: `${sup.name} (${sup.id})`,
-                            bodyText:
-                              hasPayable || linkedChems > 0
-                                ? `Supplier "${sup.name}" has ${linkedChems} linked chemical(s) and ${formatMoney(sup.dueBalance, sym)} payable balance.`
-                                : `Permanently delete supplier "${sup.name}"?`,
-                            linkedInfo:
-                              hasPayable || linkedChems > 0
-                                ? 'Suppliers with outstanding payables or linked stock items should be deactivated instead of deleted.'
-                                : undefined,
-                            alternativeLabel:
-                              sup.active !== false && onDeactivateSupplier
-                                ? 'Deactivate Instead'
-                                : undefined,
-                            onAlternative:
-                              sup.active !== false && onDeactivateSupplier
-                                ? () => onDeactivateSupplier(sup.id)
-                                : undefined,
-                            accountingProtected: hasPayable,
-                            onConfirmDelete:
-                              !hasPayable && linkedChems === 0 && onDeleteSupplier
-                                ? () => onDeleteSupplier(sup.id)
-                                : undefined,
-                          });
-                        }}
-                        className="p-2 rounded-lg border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
-                        title="Delete or Deactivate supplier"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
 
-                {sup.dueBalance > 0 && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const amt = Number(payAmounts[sup.id] || 0);
-                      if (Number.isNaN(amt) || amt <= 0) return;
-                      const chosenCode = payAccounts[sup.id] || defaultBankOrFirstCode;
-                      onPaySupplier(sup.id, amt, chosenCode);
-                      setPayAmounts((prev) => ({ ...prev, [sup.id]: '' }));
-                    }}
-                    className="pt-3 border-t border-slate-200/70 dark:border-white/12 flex flex-wrap items-center justify-end gap-2"
-                  >
-                    <LiquidGlassSelect
-                      value={payAccounts[sup.id] || defaultBankOrFirstCode}
-                      onChange={(e) =>
-                        setPayAccounts((prev) => ({ ...prev, [sup.id]: e.target.value }))
-                      }
-                      className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg text-slate-900 dark:text-slate-100"
+                    <div className="flex items-start gap-3">
+                      <div className="text-right tabular-nums">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Payable Due</span>
+                        <p
+                          className={`text-lg font-mono font-semibold ${
+                            sup.dueBalance > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                          }`}
+                        >
+                          {formatMoney(sup.dueBalance, sym)}
+                        </p>
+                      </div>
+                      {onRequestDelete && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const linkedChems = state.chemicals.filter(
+                              (ch) => ch.supplierId === sup.id
+                            ).length;
+                            const hasPayable = sup.dueBalance > 0;
+                            onRequestDelete({
+                              itemType: 'Supplier',
+                              itemNameOrId: `${sup.name} (${sup.id})`,
+                              bodyText:
+                                hasPayable || linkedChems > 0
+                                  ? `Supplier "${sup.name}" has ${linkedChems} linked chemical(s) and ${formatMoney(sup.dueBalance, sym)} payable balance.`
+                                  : `Permanently delete supplier "${sup.name}"?`,
+                              linkedInfo:
+                                hasPayable || linkedChems > 0
+                                  ? 'Suppliers with outstanding payables or linked stock items should be deactivated instead of deleted.'
+                                  : undefined,
+                              alternativeLabel:
+                                sup.active !== false && onDeactivateSupplier
+                                  ? 'Deactivate Instead'
+                                  : undefined,
+                              onAlternative:
+                                sup.active !== false && onDeactivateSupplier
+                                  ? () => onDeactivateSupplier(sup.id)
+                                  : undefined,
+                              accountingProtected: hasPayable,
+                              onConfirmDelete:
+                                !hasPayable && linkedChems === 0 && onDeleteSupplier
+                                  ? () => onDeleteSupplier(sup.id)
+                                  : undefined,
+                            });
+                          }}
+                          className="p-2 rounded-lg border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition-colors"
+                          title="Delete or Deactivate supplier"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {sup.dueBalance > 0 && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const amt = Number(payAmounts[sup.id] || 0);
+                        if (Number.isNaN(amt) || amt <= 0) return;
+                        const chosenCode = payAccounts[sup.id] || defaultBankOrFirstCode;
+                        onPaySupplier(sup.id, amt, chosenCode);
+                        setPayAmounts((prev) => ({ ...prev, [sup.id]: '' }));
+                      }}
+                      className="pt-3 border-t border-slate-200/70 dark:border-white/12 flex flex-wrap items-center justify-end gap-2"
                     >
-                      {moneyAccounts.map((acc) => (
-                        <option key={acc.code} value={acc.code}>
-                          {acc.name} ({acc.channel || 'Asset'})
-                        </option>
-                      ))}
-                    </LiquidGlassSelect>
-                    <input
-                      type="number"
-                      min={1}
-                      max={sup.dueBalance}
-                      value={payAmounts[sup.id] || ''}
-                      onChange={(e) =>
-                        setPayAmounts((prev) => ({ ...prev, [sup.id]: e.target.value }))
-                      }
-                      placeholder={`Pay (${sym})`}
-                      className="w-28 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
-                    />
-                    <button
-                      type="submit"
-                      className="btn-primary inline-flex items-center gap-1 px-3.5 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg"
-                    >
-                      <Wallet className="w-3.5 h-3.5" />
-                      Pay Payable
-                    </button>
-                  </form>
-                )}
-              </div>
-            ))}
+                      <LiquidGlassSelect
+                        value={payAccounts[sup.id] || defaultBankOrFirstCode}
+                        onChange={(e) =>
+                          setPayAccounts((prev) => ({ ...prev, [sup.id]: e.target.value }))
+                        }
+                        className="px-2.5 py-1.5 min-h-[38px] text-xs rounded-lg text-slate-900 dark:text-slate-100"
+                      >
+                        {moneyAccounts.map((acc) => (
+                          <option key={acc.code} value={acc.code}>
+                            {acc.name} ({acc.channel || 'Asset'})
+                          </option>
+                        ))}
+                      </LiquidGlassSelect>
+                      <input
+                        type="number"
+                        min={1}
+                        max={sup.dueBalance}
+                        value={payAmounts[sup.id] || ''}
+                        onChange={(e) =>
+                          setPayAmounts((prev) => ({ ...prev, [sup.id]: e.target.value }))
+                        }
+                        placeholder={`Pay (${sym})`}
+                        className="w-28 px-2.5 py-1.5 min-h-[38px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400"
+                      />
+                      <button
+                        type="submit"
+                        className="btn-primary inline-flex items-center gap-1 px-3.5 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg"
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        Pay Payable
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </ExpandableHistoryCard>
           </div>
 
           <form
@@ -934,8 +1238,39 @@ export function InventoryView({
       )}
 
       {subTab === 'movements' && (
-        <div className="liquid-glass rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
+        <ExpandableHistoryCard
+          title="Stock Movement Ledger"
+          subtitle="Audit-protected chemical purchases, washroom consumption, issues & adjustments"
+          icon={<FlaskConical className="w-4 h-4" />}
+          countBadge={
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+              {filteredLedgerMovements.length} entries
+            </span>
+          }
+          maxHeightClass="max-h-[400px]"
+          expandLabel="Expand Stock Movement Ledger"
+          toolbar={
+            <div className="relative max-w-md">
+              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={ledgerSearch}
+                onChange={(e) => setLedgerSearch(e.target.value)}
+                placeholder="Search item, event type, reference, or reason..."
+                className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
+              />
+            </div>
+          }
+          footer={
+            <WindowPaginationFooter
+              shownCount={visibleLedgerMovements.length}
+              totalCount={filteredLedgerMovements.length}
+              onShowMore={() => setLedgerLimit((n) => n + 25)}
+              onShowAll={() => setLedgerLimit(filteredLedgerMovements.length)}
+              itemLabel="movements"
+            />
+          }
+          renderExpanded={() => (
             <table className="w-full text-left text-xs border-collapse erp-table">
               <thead>
                 <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold whitespace-nowrap">
@@ -949,7 +1284,7 @@ export function InventoryView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
-                {filteredMovements.length === 0 && (
+                {filteredLedgerMovements.length === 0 && (
                   <tr>
                     <td
                       colSpan={onRequestDelete ? 7 : 6}
@@ -959,7 +1294,7 @@ export function InventoryView({
                     </td>
                   </tr>
                 )}
-                {[...filteredMovements].reverse().map((m) => (
+                {filteredLedgerMovements.map((m) => (
                   <tr key={m.id}>
                     <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                       {new Date(m.date).toLocaleDateString()}
@@ -1003,8 +1338,76 @@ export function InventoryView({
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
+          )}
+        >
+          <table className="w-full text-left text-xs border-collapse erp-table">
+            <thead>
+              <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold whitespace-nowrap">
+                <th className="py-3 px-4">Date</th>
+                <th className="py-3 px-4">Item</th>
+                <th className="py-3 px-4">Event</th>
+                <th className="py-3 px-4">Reference &amp; Reason</th>
+                <th className="py-3 px-4 text-right">Qty</th>
+                <th className="py-3 px-4 text-right">Value</th>
+                {onRequestDelete && <th className="py-3 px-4 text-right">Action</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+              {visibleLedgerMovements.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={onRequestDelete ? 7 : 6}
+                    className="py-8 text-center text-xs text-slate-400 dark:text-slate-400"
+                  >
+                    No stock movements found in this date range.
+                  </td>
+                </tr>
+              )}
+              {visibleLedgerMovements.map((m) => (
+                <tr key={m.id}>
+                  <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    {new Date(m.date).toLocaleDateString()}
+                  </td>
+                  <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{m.itemName}</td>
+                  <td className="py-2.5 px-4 font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">{m.type}</td>
+                  <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">
+                    {m.reference} — {m.reason}
+                  </td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">{m.qty}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    {formatMoney(m.qty * m.unitCost, sym)}
+                  </td>
+                  {onRequestDelete && (
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRequestDelete({
+                            itemType: 'Stock Movement',
+                            itemNameOrId: `${m.reference} (${m.itemName} · ${m.type})`,
+                            bodyText:
+                              'Posted stock movements update chemical inventory asset balances and supplier payables in the General Ledger.',
+                            linkedInfo:
+                              'Cannot plain-delete posted stock movements. Post an opposite Stock Adjustment or reverse the ledger journal entry in Accounting.',
+                            accountingProtected: true,
+                            alternativeLabel: onGoToAccounting
+                              ? 'Reverse in Accounting'
+                              : undefined,
+                            onAlternative: onGoToAccounting,
+                          })
+                        }
+                        className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors"
+                        title="Audit-protected stock ledger entry"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ExpandableHistoryCard>
       )}
     </div>
   );

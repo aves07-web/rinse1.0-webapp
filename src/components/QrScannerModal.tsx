@@ -19,6 +19,8 @@ import { ErpState, OrderStage } from '../types/erp';
 import { formatMoney } from '../utils/accounting';
 import { LIVE_ORDER_STAGES, lookupLiveRecordByQr, parseQrLookupCode } from '../utils/qrOrderLookup';
 import { getOrderStageBadgeStyle } from '../utils/theme';
+import { MobileSheetDragBar } from './MobileSheetDragBar';
+import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
 
 interface QrScannerModalProps {
   open: boolean;
@@ -273,6 +275,19 @@ export function QrScannerModal({
     [state.orders]
   );
 
+  const dismissScanner = useCallback(() => {
+    if (onMinimize) {
+      onMinimize();
+    } else {
+      onClose();
+    }
+  }, [onMinimize, onClose]);
+
+  const pull = useBottomSheetPull({
+    isOpen: open && !minimized,
+    onDismiss: dismissScanner,
+  });
+
   if (!open) return null;
 
   const currentStage = liveResult?.order?.stage;
@@ -304,15 +319,18 @@ export function QrScannerModal({
         />
       )}
 
-      {/* Floating Glass Scanner Window positioned cleanly above bottom dock */}
+      {/* Floating Glass Scanner Window (pull-to-dismiss bottom sheet on mobile, floating card on desktop) */}
       <div
         data-state={minimized ? 'minimized' : 'expanded'}
         role="dialog"
         aria-modal={!minimized}
         aria-label="QR Scanner and Live Order Status"
         onClick={(e) => e.stopPropagation()}
-        className="floating-window-panel liquid-glass-elevated fixed left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] bottom-[calc(14px+env(safe-area-inset-bottom,0px))] md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-md:max-h-[88dvh] max-h-[82vh] overflow-y-auto rounded-[26px]"
+        style={pull.sheetStyle}
+        className="floating-window-panel liquid-glass-elevated fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-[28px] max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom,0px)] sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-[680px] md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] z-10 max-md:max-h-[90dvh] max-h-[82vh] overflow-y-auto md:rounded-[28px]"
       >
+        <MobileSheetDragBar dragHandlers={pull.dragHandlers} onDismiss={dismissScanner} />
+
         {/* Header */}
         <div className="sticky top-0 z-10 liquid-glass-subtle border-b border-slate-200/70 dark:border-white/12 px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">

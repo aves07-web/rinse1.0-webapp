@@ -6,6 +6,8 @@ import {
   Plus,
   PlusCircle,
   RotateCcw,
+  Scale,
+  Search,
   SlidersHorizontal,
   Trash2,
   Wallet,
@@ -29,8 +31,10 @@ import {
   getMoneySourceAccounts,
   toDateInputValue,
 } from '../utils/accounting';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
+import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
 
 const JOURNAL_CATEGORIES: JournalEntry['category'][] = [
   'Transfer',
@@ -203,6 +207,64 @@ export function AccountingView({
       setSubTab(initialSubTab);
     }
   }, [initialSubTab]);
+
+  // Bounded scroll window search & DOM windowing
+  const [journalSearch, setJournalSearch] = useState('');
+  const [journalCatFilter, setJournalCatFilter] = useState<string>('ALL');
+  const debouncedJournalSearch = useDebouncedValue(journalSearch, 150);
+  const [journalLimit, setJournalLimit] = useState(25);
+  const [coaSearch, setCoaSearch] = useState('');
+  const debouncedCoaSearch = useDebouncedValue(coaSearch, 150);
+  const [coaLimit, setCoaLimit] = useState(30);
+
+  useEffect(() => {
+    setJournalLimit(25);
+  }, [debouncedJournalSearch, journalCatFilter]);
+
+  useEffect(() => {
+    setCoaLimit(30);
+  }, [debouncedCoaSearch]);
+
+  const filteredJournals = useMemo(() => {
+    const q = debouncedJournalSearch.trim().toLowerCase();
+    return state.journalEntries.filter((je) => {
+      if (journalCatFilter !== 'ALL' && je.category !== journalCatFilter) return false;
+      if (!q) return true;
+      return (
+        je.id.toLowerCase().includes(q) ||
+        je.description.toLowerCase().includes(q) ||
+        je.reference.toLowerCase().includes(q) ||
+        je.category.toLowerCase().includes(q) ||
+        je.lines.some(
+          (l) =>
+            l.accountCode.toLowerCase().includes(q) ||
+            l.accountName.toLowerCase().includes(q)
+        )
+      );
+    });
+  }, [state.journalEntries, debouncedJournalSearch, journalCatFilter]);
+
+  const visibleJournals = useMemo(
+    () => filteredJournals.slice(0, journalLimit),
+    [filteredJournals, journalLimit]
+  );
+
+  const filteredAccounts = useMemo(() => {
+    const q = debouncedCoaSearch.trim().toLowerCase();
+    if (!q) return state.accounts;
+    return state.accounts.filter(
+      (acc) =>
+        acc.code.toLowerCase().includes(q) ||
+        acc.name.toLowerCase().includes(q) ||
+        acc.type.toLowerCase().includes(q) ||
+        (acc.channel || '').toLowerCase().includes(q)
+    );
+  }, [state.accounts, debouncedCoaSearch]);
+
+  const visibleAccounts = useMemo(
+    () => filteredAccounts.slice(0, coaLimit),
+    [filteredAccounts, coaLimit]
+  );
 
   const cashBankAccounts = useMemo(
     () => getMoneySourceAccounts(state.accounts),
@@ -413,249 +475,298 @@ export function AccountingView({
       </div>
 
       {subTab === 'statements' && (
-        <div className="space-y-3.5 sm:space-y-4">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5">
-            {/* Profit & Loss Statement */}
-            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-              <div className="pb-3 border-b border-slate-200/70 dark:border-white/12 space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                      Profit &amp; Loss Statement (Accrual)
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Discounts, Owner Draw &amp; Loans are strictly excluded from Net Revenue
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl liquid-glass-subtle text-[11px]">
-                    {(['Weekly', 'Monthly', 'Custom', 'All'] as const).map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => applyPnlPreset(preset)}
-                        className={`px-2.5 py-1 min-h-[32px] rounded-lg font-medium transition-all whitespace-nowrap ${
-                          pnlPreset === preset
-                            ? 'btn-primary'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        {preset === 'All' ? 'All Time' : preset}
-                      </button>
-                    ))}
-                  </div>
+        <div className="bento-dense-grid grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+          {/* Profit & Loss Statement */}
+          <div className="lg:col-span-6 liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+            <div className="pb-3 border-b border-slate-200/70 dark:border-white/12 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    Profit &amp; Loss Statement (Accrual)
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Discounts, Owner Draw &amp; Loans are strictly excluded from Net Revenue
+                  </p>
                 </div>
-
-                {pnlPreset !== 'All' && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400">From</span>
-                    <input
-                      type="date"
-                      value={pnlFromDate}
-                      onChange={(e) => {
-                        setPnlPreset('Custom');
-                        setPnlFromDate(e.target.value);
-                      }}
-                      className="px-2.5 py-1 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono text-xs"
-                    />
-                    <span className="text-slate-500 dark:text-slate-400">To</span>
-                    <input
-                      type="date"
-                      value={pnlToDate}
-                      onChange={(e) => {
-                        setPnlPreset('Custom');
-                        setPnlToDate(e.target.value);
-                      }}
-                      className="px-2.5 py-1 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono text-xs"
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Gross -> Discount -> Net Sales Transparency Box */}
-              <div className="rounded-xl liquid-glass-subtle p-3 space-y-1.5 text-xs tabular-nums">
-                <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                  <span>Gross Billed Charges (Before Discounts)</span>
-                  <span className="font-mono">{formatMoney(periodPnl.grossBilled, sym)}</span>
-                </div>
-                <div className="flex justify-between text-amber-700 dark:text-amber-400">
-                  <span>Less: Discounts Allowed (Excluded from Revenue)</span>
-                  <span className="font-mono">-{formatMoney(periodPnl.totalDiscountsAllowed, sym)}</span>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
-                  <span>Net Billable Sales (Gross − Discounts)</span>
-                  <span className="font-mono text-[#0071E3] dark:text-[#38BDF8]">
-                    {formatMoney(periodPnl.netSalesBilled, sym)}
-                  </span>
+                <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl liquid-glass-subtle text-[11px]">
+                  {(['Weekly', 'Monthly', 'Custom', 'All'] as const).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => applyPnlPreset(preset)}
+                      className={`px-2.5 py-1 min-h-[32px] rounded-lg font-medium whitespace-nowrap ${
+                        pnlPreset === preset
+                          ? 'btn-primary'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {preset === 'All' ? 'All Time' : preset}
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs">
-                <p className="font-semibold text-slate-500 dark:text-slate-400">Net Operating Revenue (Ledger)</p>
-                {periodPnl.revenueAccounts.map((a) => (
-                  <div key={a.code} className="flex justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">
-                      {a.code} · {a.name}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                      {formatMoney(a.amount, sym)}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
-                  <span>Total Net Operating Revenue</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoney(periodPnl.totalRevenue, sym)}
-                  </span>
+              {pnlPreset !== 'All' && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-slate-500 dark:text-slate-400">From</span>
+                  <input
+                    type="date"
+                    value={pnlFromDate}
+                    onChange={(e) => {
+                      setPnlPreset('Custom');
+                      setPnlFromDate(e.target.value);
+                    }}
+                    className="px-2.5 py-1 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono text-xs"
+                  />
+                  <span className="text-slate-500 dark:text-slate-400">To</span>
+                  <input
+                    type="date"
+                    value={pnlToDate}
+                    onChange={(e) => {
+                      setPnlPreset('Custom');
+                      setPnlToDate(e.target.value);
+                    }}
+                    className="px-2.5 py-1 min-h-[36px] rounded-lg border text-slate-900 dark:text-slate-100 font-mono text-xs"
+                  />
                 </div>
-              </div>
+              )}
+            </div>
 
-              <div className="space-y-2 text-xs pt-2">
-                <p className="font-semibold text-slate-500 dark:text-slate-400">Operating Expenses</p>
-                {periodPnl.expenseAccounts.map((a) => (
-                  <div key={a.code} className="flex justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">
-                      {a.code} · {a.name}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                      {formatMoney(a.amount, sym)}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
-                  <span>Total Operating Expenses</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoney(periodPnl.totalExpense, sym)}
-                  </span>
-                </div>
+            {/* Gross -> Discount -> Net Sales Transparency Box */}
+            <div className="rounded-xl liquid-glass-subtle p-3 space-y-1.5 text-xs tabular-nums">
+              <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                <span>Gross Billed Charges (Before Discounts)</span>
+                <span className="font-mono">{formatMoney(periodPnl.grossBilled, sym)}</span>
               </div>
-
-              <div className="pt-3 border-t border-slate-300 dark:border-white/15 flex justify-between items-center text-sm font-semibold">
-                <span className="text-slate-900 dark:text-slate-100">
-                  Net Operating {periodPnl.netProfit >= 0 ? 'Profit' : 'Loss'} (
-                  {pnlPreset === 'All' ? 'All Time' : `${pnlFromDate} → ${pnlToDate}`})
-                </span>
-                <span
-                  className={`font-mono tabular-nums ${
-                    periodPnl.netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-                  }`}
-                >
-                  {formatMoney(periodPnl.netProfit, sym)}
+              <div className="flex justify-between text-amber-700 dark:text-amber-400">
+                <span>Less: Discounts Allowed (Excluded from Revenue)</span>
+                <span className="font-mono">-{formatMoney(periodPnl.totalDiscountsAllowed, sym)}</span>
+              </div>
+              <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
+                <span>Net Billable Sales (Gross − Discounts)</span>
+                <span className="font-mono text-[#0071E3] dark:text-[#38BDF8]">
+                  {formatMoney(periodPnl.netSalesBilled, sym)}
                 </span>
               </div>
             </div>
 
-            {/* Balance Sheet */}
-            <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-              <div className="pb-3 border-b border-slate-200/70 dark:border-white/12 flex items-center justify-between">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Balance Sheet</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Assets = Liabilities + Equity</p>
+            <div className="space-y-2 text-xs">
+              <p className="font-semibold text-slate-500 dark:text-slate-400">Net Operating Revenue (Ledger)</p>
+              {periodPnl.revenueAccounts.map((a) => (
+                <div key={a.code} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {a.code} · {a.name}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    {formatMoney(a.amount, sym)}
+                  </span>
                 </div>
-                <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                  Diff: {formatMoney(statements.balanceSheetDiff, sym)}
+              ))}
+              <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
+                <span>Total Net Operating Revenue</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoney(periodPnl.totalRevenue, sym)}
                 </span>
               </div>
+            </div>
 
-              <div className="space-y-1.5 text-xs">
-                <p className="font-semibold text-slate-500 dark:text-slate-400">Assets</p>
-                {statements.assets.map((a) => (
-                  <div key={a.code} className="flex justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">
-                      {a.code} · {a.name}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
-                  <span>Total Assets</span>
-                  <span className="font-mono tabular-nums">{formatMoney(statements.totalAssets, sym)}</span>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 text-xs pt-2">
-                <p className="font-semibold text-slate-500 dark:text-slate-400">Liabilities</p>
-                {statements.liabilities.map((a) => (
-                  <div key={a.code} className="flex justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">
-                      {a.code} · {a.name}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
-                  <span>Total Liabilities</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoney(statements.totalLiabilities, sym)}
+            <div className="space-y-2 text-xs pt-2">
+              <p className="font-semibold text-slate-500 dark:text-slate-400">Operating Expenses</p>
+              {periodPnl.expenseAccounts.map((a) => (
+                <div key={a.code} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {a.code} · {a.name}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    {formatMoney(a.amount, sym)}
                   </span>
                 </div>
+              ))}
+              <div className="flex justify-between pt-2 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
+                <span>Total Operating Expenses</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoney(periodPnl.totalExpense, sym)}
+                </span>
               </div>
+            </div>
 
-              <div className="space-y-1.5 text-xs pt-2">
-                <p className="font-semibold text-slate-500 dark:text-slate-400">Equity (incl. Current Net Profit)</p>
-                {statements.equityAccounts.map((a) => (
-                  <div key={a.code} className="flex justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">
-                      {a.code} · {a.name}
-                    </span>
-                    <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>Current Period Net Profit</span>
-                  <span className="font-mono tabular-nums">{formatMoney(statements.netProfit, sym)}</span>
-                </div>
-                <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
-                  <span>Total Liabilities + Equity</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMoney(statements.totalLiabilities + statements.totalEquityWithProfit, sym)}
+            <div className="pt-3 border-t border-slate-300 dark:border-white/15 flex justify-between items-center text-sm font-semibold">
+              <span className="text-slate-900 dark:text-slate-100">
+                Net Operating {periodPnl.netProfit >= 0 ? 'Profit' : 'Loss'} (
+                {pnlPreset === 'All' ? 'All Time' : `${pnlFromDate} → ${pnlToDate}`})
+              </span>
+              <span
+                className={`font-mono tabular-nums ${
+                  periodPnl.netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                }`}
+              >
+                {formatMoney(periodPnl.netProfit, sym)}
+              </span>
+            </div>
+          </div>
+
+          {/* Balance Sheet */}
+          <div className="lg:col-span-6 liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
+            <div className="pb-3 border-b border-slate-200/70 dark:border-white/12 flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Balance Sheet</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Assets = Liabilities + Equity</p>
+              </div>
+              <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                Diff: {formatMoney(statements.balanceSheetDiff, sym)}
+              </span>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <p className="font-semibold text-slate-500 dark:text-slate-400">Assets</p>
+              {statements.assets.map((a) => (
+                <div key={a.code} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {a.code} · {a.name}
                   </span>
+                  <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
                 </div>
+              ))}
+              <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
+                <span>Total Assets</span>
+                <span className="font-mono tabular-nums">{formatMoney(statements.totalAssets, sym)}</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-xs pt-2">
+              <p className="font-semibold text-slate-500 dark:text-slate-400">Liabilities</p>
+              {statements.liabilities.map((a) => (
+                <div key={a.code} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {a.code} · {a.name}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
+                <span>Total Liabilities</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoney(statements.totalLiabilities, sym)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 text-xs pt-2">
+              <p className="font-semibold text-slate-500 dark:text-slate-400">Equity (incl. Current Net Profit)</p>
+              {statements.equityAccounts.map((a) => (
+                <div key={a.code} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {a.code} · {a.name}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(a.balance, sym)}</span>
+                </div>
+              ))}
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                <span>Current Period Net Profit</span>
+                <span className="font-mono tabular-nums">{formatMoney(statements.netProfit, sym)}</span>
+              </div>
+              <div className="flex justify-between pt-1.5 border-t border-slate-200/70 dark:border-white/12 font-semibold text-slate-900 dark:text-slate-100">
+                <span>Total Liabilities + Equity</span>
+                <span className="font-mono tabular-nums">
+                  {formatMoney(statements.totalLiabilities + statements.totalEquityWithProfit, sym)}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Trial Balance */}
-          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-3">Trial Balance</h2>
-            <div className="overflow-x-auto">
+          {/* Trial Balance inside Compact Bounded Scroll Window */}
+          <div className="lg:col-span-12">
+            <ExpandableHistoryCard
+              title="Trial Balance"
+              subtitle="Verified debit & credit equality across all general ledger accounts"
+              icon={<Scale className="w-4 h-4" />}
+              countBadge={
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                  {statements.trialBalance.length} accounts
+                </span>
+              }
+              maxHeightClass="max-h-[360px]"
+              expandLabel="Expand Trial Balance"
+              footer={
+                <div className="w-full flex flex-wrap items-center justify-between gap-2 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <span>Trial Balance Totals</span>
+                  <span>
+                    Dr {formatMoney(statements.trialDebitTotal, sym)} · Cr {formatMoney(statements.trialCreditTotal, sym)}
+                  </span>
+                </div>
+              }
+              renderExpanded={() => (
+                <table className="w-full text-left text-xs border-collapse erp-table">
+                  <thead>
+                    <tr className="border-b border-slate-200/80 dark:border-white/12 whitespace-nowrap">
+                      <th className="py-2.5 px-3">Code</th>
+                      <th className="py-2.5 px-3">Account</th>
+                      <th className="py-2.5 px-3">Type</th>
+                      <th className="py-2.5 px-3 text-right">Debit</th>
+                      <th className="py-2.5 px-3 text-right">Credit</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
+                    {statements.trialBalance.map((row) => (
+                      <tr key={row.code}>
+                        <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.code}</td>
+                        <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{row.name}</td>
+                        <td className="py-2 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.type}</td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          {row.debit > 0 ? formatMoney(row.debit, sym) : '—'}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                          {row.credit > 0 ? formatMoney(row.credit, sym) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t-2 border-slate-300 dark:border-white/20 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      <td colSpan={3} className="py-2.5 px-3">Trial Balance Totals</td>
+                      <td className="py-2.5 px-3 text-right font-mono">{formatMoney(statements.trialDebitTotal, sym)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono">{formatMoney(statements.trialCreditTotal, sym)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+            >
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
                   <tr className="border-b border-slate-200/80 dark:border-white/12 whitespace-nowrap">
-                    <th className="py-2 px-2">Code</th>
-                    <th className="py-2 px-2">Account</th>
-                    <th className="py-2 px-2">Type</th>
-                    <th className="py-2 px-2 text-right">Debit</th>
-                    <th className="py-2 px-2 text-right">Credit</th>
+                    <th className="py-2.5 px-3">Code</th>
+                    <th className="py-2.5 px-3">Account</th>
+                    <th className="py-2.5 px-3">Type</th>
+                    <th className="py-2.5 px-3 text-right">Debit</th>
+                    <th className="py-2.5 px-3 text-right">Credit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
                   {statements.trialBalance.map((row) => (
                     <tr key={row.code}>
-                      <td className="py-2 px-2 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.code}</td>
-                      <td className="py-2 px-2 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{row.name}</td>
-                      <td className="py-2 px-2 text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.type}</td>
-                      <td className="py-2 px-2 text-right font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.code}</td>
+                      <td className="py-2 px-3 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{row.name}</td>
+                      <td className="py-2 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{row.type}</td>
+                      <td className="py-2 px-3 text-right font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {row.debit > 0 ? formatMoney(row.debit, sym) : '—'}
                       </td>
-                      <td className="py-2 px-2 text-right font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                      <td className="py-2 px-3 text-right font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {row.credit > 0 ? formatMoney(row.credit, sym) : '—'}
                       </td>
                     </tr>
                   ))}
                   <tr className="border-t-2 border-slate-300 dark:border-white/20 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                    <td colSpan={3} className="py-2.5 px-2">
+                    <td colSpan={3} className="py-2.5 px-3">
                       Trial Balance Totals
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono">
+                    <td className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(statements.trialDebitTotal, sym)}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono">
+                    <td className="py-2.5 px-3 text-right font-mono">
                       {formatMoney(statements.trialCreditTotal, sym)}
                     </td>
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </ExpandableHistoryCard>
           </div>
         </div>
       )}
@@ -774,12 +885,130 @@ export function AccountingView({
             </div>
           </form>
 
-          <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-3.5">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              General Journal (Posted Entries Are Corrected by Auditable Reversal Only)
-            </h2>
-            <div className="space-y-2.5">
-              {state.journalEntries.map((je) => (
+          <ExpandableHistoryCard
+            title="General Journal"
+            subtitle="Posted entries are corrected by auditable reversal only"
+            icon={<BookOpen className="w-4 h-4" />}
+            countBadge={
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                {filteredJournals.length} entries
+              </span>
+            }
+            maxHeightClass="max-h-[420px]"
+            bodyClassName="p-3.5 sm:p-4 space-y-2.5"
+            expandLabel="Expand General Journal"
+            toolbar={
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={journalSearch}
+                    onChange={(e) => setJournalSearch(e.target.value)}
+                    placeholder="Search ID, narration, ref, or account..."
+                    className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
+                  />
+                </div>
+                <LiquidGlassSelect
+                  value={journalCatFilter}
+                  onChange={(e) => setJournalCatFilter(e.target.value)}
+                  className="px-3 py-1.5 min-h-[36px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
+                >
+                  <option value="ALL">All Categories</option>
+                  {JOURNAL_CATEGORIES.concat(['Reversal', 'Opening Balance']).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </LiquidGlassSelect>
+              </div>
+            }
+            footer={
+              <WindowPaginationFooter
+                shownCount={visibleJournals.length}
+                totalCount={filteredJournals.length}
+                onShowMore={() => setJournalLimit((n) => n + 25)}
+                onShowAll={() => setJournalLimit(filteredJournals.length)}
+                itemLabel="journal entries"
+              />
+            }
+            renderExpanded={() => (
+              <div className="space-y-2.5">
+                {filteredJournals.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                    No journal entries match your filter.
+                  </p>
+                ) : (
+                  filteredJournals.map((je) => (
+                    <div key={je.id} className="p-3 sm:p-3.5 rounded-xl liquid-glass-subtle">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
+                        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                          <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{je.id}</span>
+                          <span>·</span>
+                          <span className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">{je.category}</span>
+                          <span>·</span>
+                          <span className="font-mono text-slate-500 dark:text-slate-400">
+                            {new Date(je.date).toLocaleDateString()}
+                          </span>
+                          <span>·</span>
+                          <span className="text-slate-600 dark:text-slate-300">Ref: {je.reference}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {!je.reversedByEntryId && je.category !== 'Reversal' ? (
+                            <button
+                              onClick={() => onReverseJournal(je.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg btn-secondary hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Reverse Entry
+                            </button>
+                          ) : (
+                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              {je.reversedByEntryId
+                                ? `Reversed by ${je.reversedByEntryId}`
+                                : `Reversal of ${je.reversesEntryId}`}
+                            </span>
+                          )}
+                          {isOwner && onOwnerCustomizeJournal && (
+                            <button
+                              type="button"
+                              onClick={() => openCustomizeJournal(je)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
+                              title="Customize journal entry (Owner)"
+                            >
+                              <SlidersHorizontal className="w-3 h-3" />
+                              Customize
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs font-medium text-slate-800 dark:text-slate-200 mt-2">{je.description}</p>
+                      <div className="mt-2 space-y-1 text-xs font-mono tabular-nums">
+                        {je.lines.map((l, i) => (
+                          <div key={i} className="flex justify-between text-slate-600 dark:text-slate-300">
+                            <span className={l.credit > 0 ? 'pl-4' : ''}>
+                              {l.accountCode} · {l.accountName}
+                            </span>
+                            <span>
+                              {l.debit > 0
+                                ? `Dr ${formatMoney(l.debit, sym)}`
+                                : `Cr ${formatMoney(l.credit, sym)}`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          >
+            {visibleJournals.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                No journal entries match your filter.
+              </p>
+            ) : (
+              visibleJournals.map((je) => (
                 <div key={je.id} className="p-3 sm:p-3.5 rounded-xl liquid-glass-subtle">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
                     <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
@@ -877,9 +1106,9 @@ export function AccountingView({
                     ))}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
+              ))
+            )}
+          </ExpandableHistoryCard>
         </div>
       )}
 
@@ -1547,8 +1776,40 @@ export function AccountingView({
             </div>
           </form>
 
-          <div className="liquid-glass rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
+          <ExpandableHistoryCard
+            title="Chart of Accounts"
+            subtitle="All active & archived asset, liability, equity, revenue and expense accounts"
+            icon={<BookOpen className="w-4 h-4" />}
+            countBadge={
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                {filteredAccounts.length} accounts
+              </span>
+            }
+            maxHeightClass="max-h-[400px]"
+            expandLabel="Expand Chart of Accounts"
+            toolbar={
+              <div className="relative max-w-md">
+                <Search className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={coaSearch}
+                  onChange={(e) => setCoaSearch(e.target.value)}
+                  placeholder="Search account code, name, type, or channel..."
+                  className="w-full min-h-[36px] pl-8 pr-3 py-1.5 text-xs rounded-xl border text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none"
+                />
+              </div>
+            }
+            footer={
+              <WindowPaginationFooter
+                shownCount={visibleAccounts.length}
+                totalCount={filteredAccounts.length}
+                step={30}
+                onShowMore={() => setCoaLimit((n) => n + 30)}
+                onShowAll={() => setCoaLimit(filteredAccounts.length)}
+                itemLabel="accounts"
+              />
+            }
+            renderExpanded={() => (
               <table className="w-full text-left text-xs border-collapse erp-table">
                 <thead>
                   <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold">
@@ -1562,114 +1823,169 @@ export function AccountingView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
-                  {state.accounts.map((acc: Account) => {
-                    const hasJournals = state.journalEntries.some((j) =>
-                      j.lines.some((l) => l.accountCode === acc.code)
-                    );
-                    const isZeroBalance = Math.abs(acc.balance) < 0.009;
-                    const canHardDelete = !hasJournals && isZeroBalance && Boolean(onDeleteAccount);
-                    const isCoreSystem = [
-                      '1100',
-                      '1110',
-                      '1200',
-                      '2010',
-                      '2100',
-                      '3010',
-                      '3020',
-                      '3030',
-                      '4010',
-                      '4020',
-                    ].includes(acc.code);
-                    return (
-                      <tr key={acc.code} className={acc.active === false ? 'opacity-60' : ''}>
-                        <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{acc.code}</td>
-                        <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
-                            <span>{acc.name}</span>
-                            {acc.channel && acc.channel !== 'Other' && (
-                              <span className="px-1.5 py-0.5 text-[10px] rounded bg-blue-50 dark:bg-sky-500/15 text-[#0071E3] dark:text-[#38BDF8] font-medium">
-                                {acc.channel}
-                              </span>
+                  {filteredAccounts.map((acc: Account) => (
+                    <tr key={acc.code} className={acc.active === false ? 'opacity-60' : ''}>
+                      <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{acc.code}</td>
+                      <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
+                          <span>{acc.name}</span>
+                          {acc.channel && acc.channel !== 'Other' && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded bg-blue-50 dark:bg-sky-500/15 text-[#0071E3] dark:text-[#38BDF8] font-medium">
+                              {acc.channel}
+                            </span>
+                          )}
+                          {acc.active === false && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-medium">
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{acc.type}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        {formatMoney(acc.balance, sym)}
+                      </td>
+                      {(onRequestDelete || (isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance))) && (
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          {isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance) && (
+                            <button
+                              type="button"
+                              onClick={() => openCustomizeAccount(acc)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
+                            >
+                              <SlidersHorizontal className="w-3 h-3" />
+                              Customize
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          >
+            <table className="w-full text-left text-xs border-collapse erp-table">
+              <thead>
+                <tr className="border-b border-slate-200/80 dark:border-white/12 font-semibold">
+                  <th className="py-3 px-4 whitespace-nowrap">Code</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Account Name</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Type</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Current Balance</th>
+                  {(onRequestDelete || (isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance))) && (
+                    <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/60 dark:divide-white/10 tabular-nums">
+                {visibleAccounts.map((acc: Account) => {
+                  const hasJournals = state.journalEntries.some((j) =>
+                    j.lines.some((l) => l.accountCode === acc.code)
+                  );
+                  const isZeroBalance = Math.abs(acc.balance) < 0.009;
+                  const canHardDelete = !hasJournals && isZeroBalance && Boolean(onDeleteAccount);
+                  const isCoreSystem = [
+                    '1100',
+                    '1110',
+                    '1200',
+                    '2010',
+                    '2100',
+                    '3010',
+                    '3020',
+                    '3030',
+                    '4010',
+                    '4020',
+                  ].includes(acc.code);
+                  return (
+                    <tr key={acc.code} className={acc.active === false ? 'opacity-60' : ''}>
+                      <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">{acc.code}</td>
+                      <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <BookOpen className="w-3.5 h-3.5 text-slate-400 dark:text-slate-400" />
+                          <span>{acc.name}</span>
+                          {acc.channel && acc.channel !== 'Other' && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded bg-blue-50 dark:bg-sky-500/15 text-[#0071E3] dark:text-[#38BDF8] font-medium">
+                              {acc.channel}
+                            </span>
+                          )}
+                          {acc.active === false && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-medium">
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{acc.type}</td>
+                      <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        {formatMoney(acc.balance, sym)}
+                      </td>
+                      {(onRequestDelete || (isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance))) && (
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance) && (
+                              <button
+                                type="button"
+                                onClick={() => openCustomizeAccount(acc)}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
+                                title="Customize account or adjust balance (Owner)"
+                              >
+                                <SlidersHorizontal className="w-3 h-3" />
+                                Customize
+                              </button>
                             )}
-                            {acc.active === false && (
-                              <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-500/15 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-medium">
-                                Inactive
-                              </span>
+                            {onRequestDelete && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onRequestDelete({
+                                    itemType: 'Chart of Accounts Entry',
+                                    itemNameOrId: `${acc.code} · ${acc.name}`,
+                                    bodyText: canHardDelete
+                                      ? `Delete unused account "${acc.code} · ${acc.name}"? It has zero balance and no journal history.`
+                                      : `Ledger account ${acc.code} (${acc.name}) has balance ${formatMoney(acc.balance, sym)} or historical journal entries.`,
+                                    linkedInfo: canHardDelete
+                                      ? undefined
+                                      : 'Accounts with ledger history stay protected to keep Trial Balance & historical journals accurate. You can deactivate non-core payment accounts to hide them from new forms.',
+                                    accountingProtected: !canHardDelete,
+                                    onConfirmDelete: canHardDelete
+                                      ? () => onDeleteAccount?.(acc.code)
+                                      : undefined,
+                                    alternativeLabel:
+                                      !canHardDelete &&
+                                      !isCoreSystem &&
+                                      acc.active !== false &&
+                                      onDeactivateAccount
+                                        ? 'Deactivate Payment Account'
+                                        : undefined,
+                                    onAlternative:
+                                      !canHardDelete &&
+                                      !isCoreSystem &&
+                                      acc.active !== false &&
+                                      onDeactivateAccount
+                                        ? () => onDeactivateAccount(acc.code)
+                                        : undefined,
+                                  })
+                                }
+                                className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                                title={
+                                  canHardDelete
+                                    ? 'Delete unused account'
+                                    : 'Deactivate or inspect ledger protection'
+                                }
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             )}
                           </div>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{acc.type}</td>
-                        <td className="py-2.5 px-4 text-right font-mono font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                          {formatMoney(acc.balance, sym)}
-                        </td>
-                        {(onRequestDelete || (isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance))) && (
-                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              {isOwner && (onOwnerUpdateAccount || onOwnerAdjustAccountBalance) && (
-                                <button
-                                  type="button"
-                                  onClick={() => openCustomizeAccount(acc)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
-                                  title="Customize account or adjust balance (Owner)"
-                                >
-                                  <SlidersHorizontal className="w-3 h-3" />
-                                  Customize
-                                </button>
-                              )}
-                              {onRequestDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onRequestDelete({
-                                      itemType: 'Chart of Accounts Entry',
-                                      itemNameOrId: `${acc.code} · ${acc.name}`,
-                                      bodyText: canHardDelete
-                                        ? `Delete unused account "${acc.code} · ${acc.name}"? It has zero balance and no journal history.`
-                                        : `Ledger account ${acc.code} (${acc.name}) has balance ${formatMoney(acc.balance, sym)} or historical journal entries.`,
-                                      linkedInfo: canHardDelete
-                                        ? undefined
-                                        : 'Accounts with ledger history stay protected to keep Trial Balance & historical journals accurate. You can deactivate non-core payment accounts to hide them from new forms.',
-                                      accountingProtected: !canHardDelete,
-                                      onConfirmDelete: canHardDelete
-                                        ? () => onDeleteAccount?.(acc.code)
-                                        : undefined,
-                                      alternativeLabel:
-                                        !canHardDelete &&
-                                        !isCoreSystem &&
-                                        acc.active !== false &&
-                                        onDeactivateAccount
-                                          ? 'Deactivate Payment Account'
-                                          : undefined,
-                                      onAlternative:
-                                        !canHardDelete &&
-                                        !isCoreSystem &&
-                                        acc.active !== false &&
-                                        onDeactivateAccount
-                                          ? () => onDeactivateAccount(acc.code)
-                                          : undefined,
-                                    })
-                                  }
-                                  className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                                  title={
-                                    canHardDelete
-                                      ? 'Delete unused account'
-                                      : 'Deactivate or inspect ledger protection'
-                                  }
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ExpandableHistoryCard>
         </div>
       )}
 
