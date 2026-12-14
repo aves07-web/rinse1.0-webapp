@@ -1,228 +1,797 @@
-import { AppSettings, Invoice } from '../types/erp';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { AppSettings, Invoice, LogoSizePreset } from '../types/erp';
 import { amountToWords, computeLineNetAmount, derivePaymentModeLabel, formatMoney } from '../utils/accounting';
 import { buildInvoiceQrPayload } from '../utils/qrOrderLookup';
-import { getLogoMaxHeightMm } from '../utils/theme';
 import { QrCanvas } from './QrCanvas';
 
-interface A4InvoiceDocumentProps {
+export const A4_WIDTH_PX = 794;
+export const A4_MIN_HEIGHT_PX = 1123;
+
+function getA4LogoMaxHeightPx(size?: LogoSizePreset): number {
+  if (size === 'Small') return 52;
+  if (size === 'Large') return 80;
+  return 64;
+}
+
+export interface A4InvoiceDocumentProps {
   invoice: Invoice;
   settings: AppSettings;
   isPreviewFrame?: boolean;
 }
 
-export function A4InvoiceDocument({
-  invoice,
-  settings,
-  isPreviewFrame = false,
-}: A4InvoiceDocumentProps) {
-  const sym = settings.currencySymbol;
-  const logoUrl = invoice.logoSnapshotDataUrl ?? settings.companyLogoDataUrl;
-  const logoSize = invoice.logoSizeSnapshot ?? settings.companyLogoSize ?? 'Medium';
-  const showBrandName = invoice.showBrandNameSnapshot ?? settings.showBrandNameWithLogo ?? true;
-  const brandName = invoice.companyNameSnapshot || settings.companyName;
-  const brandAddress = invoice.companyAddressSnapshot || settings.companyAddress;
-  const brandPhone = invoice.companyPhoneSnapshot || settings.companyPhone;
-  const maxLogoMm = getLogoMaxHeightMm(logoSize);
-  const hasPerItemDiscount = invoice.lines.some((l) => Number(l.discount) > 0);
-  const paymentMode = derivePaymentModeLabel(
-    invoice.paidAmount,
-    invoice.grandTotal,
-    undefined,
-    invoice.paymentMode
-  );
-  const amountWords = amountToWords(invoice.grandTotal, settings.currencyCode);
-  const qrPayload = buildInvoiceQrPayload(invoice);
+export const A4InvoiceDocument = forwardRef<HTMLDivElement, A4InvoiceDocumentProps>(
+  function A4InvoiceDocument({ invoice, settings }, ref) {
+    const sym = settings.currencySymbol;
+    const logoUrl = invoice.logoSnapshotDataUrl ?? settings.companyLogoDataUrl;
+    const logoSize = invoice.logoSizeSnapshot ?? settings.companyLogoSize ?? 'Medium';
+    const showBrandName = invoice.showBrandNameSnapshot ?? settings.showBrandNameWithLogo ?? true;
+    const brandName = invoice.companyNameSnapshot || settings.companyName;
+    const brandAddress = invoice.companyAddressSnapshot || settings.companyAddress;
+    const brandPhone = invoice.companyPhoneSnapshot || settings.companyPhone;
+    const logoMaxPx = getA4LogoMaxHeightPx(logoSize);
+    const hasPerItemDiscount = invoice.lines.some((l) => Number(l.discount) > 0);
+    const paymentMode = derivePaymentModeLabel(
+      invoice.paidAmount,
+      invoice.grandTotal,
+      undefined,
+      invoice.paymentMode
+    );
+    const amountWords = amountToWords(invoice.grandTotal, settings.currencyCode);
+    const qrPayload = buildInvoiceQrPayload(invoice);
+    const termsText = invoice.termsAndConditions || settings.invoiceTerms || '';
 
-  return (
-    <div
-      className={`print-only-container a4-invoice-sheet bg-white text-slate-900 mx-auto ${
-        isPreviewFrame ? 'border border-slate-200 shadow-lg rounded-sm' : 'border border-slate-200 shadow-sm'
-      }`}
-    >
-      {/* Header: Logo at far top-left BEFORE business name; thin blue accent divider */}
-      <div className="flex flex-wrap justify-between items-start gap-6 pb-4 border-b-2 border-[#0071E3]">
-        <div className="flex items-center gap-4 min-w-0 max-w-[60%]">
-          {logoUrl && (
-            <img
-              src={logoUrl}
-              alt={`${brandName} logo`}
-              style={{ maxHeight: `${maxLogoMm}mm`, width: 'auto', maxWidth: '72mm' }}
-              className="object-contain shrink-0 block"
-            />
-          )}
-          <div className="min-w-0">
-            {(!logoUrl || showBrandName) && (
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 leading-tight">
-                {brandName}
-              </h2>
-            )}
-            {brandAddress && <p className="text-[13px] text-slate-600 mt-1">{brandAddress}</p>}
-            {brandPhone && <p className="text-[13px] text-slate-600">{brandPhone}</p>}
-          </div>
-        </div>
-
-        <div className="flex items-start gap-3 shrink-0">
-          <div className="text-right text-[13px] space-y-0.5">
-            <p className="text-[15px] font-bold tracking-wider text-[#0071E3] uppercase">Invoice</p>
-            <p className="text-[15px] font-bold text-slate-900 font-mono">{invoice.id}</p>
-            {invoice.orderId && (
-              <p className="text-slate-600 font-mono text-xs">Order: {invoice.orderId}</p>
-            )}
-            <p className="text-slate-600">
-              Issued: {new Date(invoice.issuedAt).toLocaleDateString()}
-            </p>
-            <p className="text-slate-600">
-              Due: {new Date(invoice.dueDate).toLocaleDateString()}
-            </p>
-          </div>
-          <QrCanvas value={qrPayload} size={72} />
-        </div>
-      </div>
-
-      {/* Customer & Billing Details */}
-      <div className="grid grid-cols-2 gap-6 py-4 border-b border-slate-200 text-[13px]">
+    return (
+      <div
+        ref={ref}
+        data-a4-invoice-id={invoice.id}
+        className="print-only-container a4-invoice-sheet"
+        style={{
+          width: `${A4_WIDTH_PX}px`,
+          minWidth: `${A4_WIDTH_PX}px`,
+          maxWidth: `${A4_WIDTH_PX}px`,
+          minHeight: `${A4_MIN_HEIGHT_PX}px`,
+          padding: '40px 44px',
+          boxSizing: 'border-box',
+          backgroundColor: '#FFFFFF',
+          color: '#0F172A',
+          fontFamily: "'DM Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          margin: '0 auto',
+          border: 'none',
+          boxShadow: 'none',
+          transform: 'none',
+        }}
+      >
+        {/* Top Flow: Header + Customer/Billing Details + Items Table + Totals */}
         <div>
-          <p className="font-semibold text-slate-500 uppercase tracking-wide text-[11px]">Billed To</p>
-          <p className="text-[15px] font-semibold text-slate-900 mt-1">{invoice.customerName}</p>
-          <p className="text-slate-600 font-mono text-xs">{invoice.customerId}</p>
-          {invoice.customerPhone && <p className="text-slate-600">{invoice.customerPhone}</p>}
-          {invoice.customerAddress && <p className="text-slate-600">{invoice.customerAddress}</p>}
-        </div>
-        <div className="text-right space-y-1">
-          <p className="font-semibold text-slate-500 uppercase tracking-wide text-[11px]">
-            Billing Details
-          </p>
-          <p className="text-slate-800">
-            Account Type: <strong>{invoice.isCorporate ? 'Corporate' : 'Retail'}</strong>
-          </p>
-          {invoice.isCorporate && invoice.billingBasis && (
-            <p className="text-[#0071E3] font-semibold">
-              Billing Basis: {invoice.billingBasis}
-            </p>
-          )}
-          {invoice.periodCovered && (
-            <p className="text-slate-700">Period: {invoice.periodCovered}</p>
-          )}
-          <p className="text-slate-800">
-            Payment Mode: <strong>{paymentMode}</strong>
-          </p>
-          <p className="text-slate-600">Terms: {invoice.paymentTerms}</p>
-        </div>
-      </div>
-
-      {/* Items Table: repeats header on page break, never splits rows; Discount column auto-hidden when all items have 0 discount */}
-      <table className="w-full text-left text-[13px] border-collapse my-5 a4-invoice-table">
-        <thead>
-          <tr className="border-b-2 border-[#0071E3] bg-slate-50 text-slate-700 font-semibold">
-            <th className="py-2.5 px-2 w-10">S.N.</th>
-            <th className="py-2.5 px-2">Name</th>
-            <th className="py-2.5 px-2 text-right">Quantity</th>
-            <th className="py-2.5 px-2 text-right">Rate</th>
-            {hasPerItemDiscount && <th className="py-2.5 px-2 text-right">Discount</th>}
-            <th className="py-2.5 px-2 text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-200 tabular-nums">
-          {invoice.lines.map((line, i) => {
-            const calc = computeLineNetAmount(line.quantity, line.unitPrice, line.discount);
-            return (
-              <tr key={i}>
-                <td className="py-3 px-2 font-mono text-slate-500 align-top">{i + 1}</td>
-                <td className="py-3 px-2 align-top">
-                  <p className="font-semibold text-slate-900 text-[13.5px]">{line.productName}</p>
-                  {line.serviceName && (
-                    <p className="text-xs text-slate-500">{line.serviceName}</p>
-                  )}
-                </td>
-                <td className="py-3 px-2 text-right font-mono align-top">{line.quantity}</td>
-                <td className="py-3 px-2 text-right font-mono align-top">
-                  {formatMoney(line.unitPrice, sym)}
-                </td>
-                {hasPerItemDiscount && (
-                  <td className="py-3 px-2 text-right font-mono align-top">
-                    {calc.discount > 0 ? (
-                      <div>
-                        <span className="text-emerald-700 font-medium">
-                          {formatMoney(calc.discount, sym)}
-                        </span>
-                        <span className="block text-[11px] text-slate-500">
-                          ({calc.discountPct}%)
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-slate-400">—</span>
-                    )}
-                  </td>
+          {/* Header */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              flexWrap: 'nowrap',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '24px',
+              paddingBottom: '18px',
+              borderBottom: '2px solid #0071E3',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: '16px',
+                minWidth: 0,
+                maxWidth: '58%',
+              }}
+            >
+              {logoUrl && (
+                <img
+                  src={logoUrl}
+                  alt={`${brandName} logo`}
+                  style={{
+                    height: `${logoMaxPx}px`,
+                    width: 'auto',
+                    maxWidth: '180px',
+                    objectFit: 'contain',
+                    flexShrink: 0,
+                    display: 'block',
+                  }}
+                />
+              )}
+              <div style={{ minWidth: 0 }}>
+                {(!logoUrl || showBrandName) && (
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontSize: '23px',
+                      fontWeight: 700,
+                      letterSpacing: '-0.02em',
+                      color: '#0F172A',
+                      lineHeight: 1.18,
+                    }}
+                  >
+                    {brandName}
+                  </h2>
                 )}
-                <td className="py-3 px-2 text-right font-mono font-semibold align-top">
-                  {formatMoney(line.total, sym)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                {brandAddress && (
+                  <p
+                    style={{
+                      margin: '4px 0 0 0',
+                      fontSize: '12.5px',
+                      color: '#475569',
+                      lineHeight: 1.38,
+                    }}
+                  >
+                    {brandAddress}
+                  </p>
+                )}
+                {brandPhone && (
+                  <p
+                    style={{
+                      margin: '2px 0 0 0',
+                      fontSize: '12.5px',
+                      color: '#475569',
+                      lineHeight: 1.38,
+                    }}
+                  >
+                    {brandPhone}
+                  </p>
+                )}
+              </div>
+            </div>
 
-      {/* Totals + Amount in Words + Terms + Signature Block kept together */}
-      <div className="a4-signature-keep">
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start border-t border-slate-200 pt-4">
-          <div className="sm:col-span-6 p-3.5 rounded-md bg-slate-50 border border-slate-200 text-[13px]">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Amount in Words
-            </p>
-            <p className="text-slate-900 font-medium mt-1 leading-relaxed">{amountWords}</p>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: '14px',
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  textAlign: 'right',
+                  fontSize: '12.5px',
+                  lineHeight: 1.45,
+                }}
+              >
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '16px',
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    color: '#0071E3',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  INVOICE
+                </p>
+                <p
+                  style={{
+                    margin: '2px 0 0 0',
+                    fontSize: '15px',
+                    fontWeight: 700,
+                    color: '#0F172A',
+                    fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                  }}
+                >
+                  {invoice.id}
+                </p>
+                {invoice.orderId && (
+                  <p
+                    style={{
+                      margin: '2px 0 0 0',
+                      fontSize: '11.5px',
+                      color: '#475569',
+                      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    Order: {invoice.orderId}
+                  </p>
+                )}
+                <p style={{ margin: '2px 0 0 0', color: '#475569' }}>
+                  Issued: {new Date(invoice.issuedAt).toLocaleDateString()}
+                </p>
+                <p style={{ margin: '1px 0 0 0', color: '#475569' }}>
+                  Due: {new Date(invoice.dueDate).toLocaleDateString()}
+                </p>
+              </div>
+              <QrCanvas value={qrPayload} size={76} />
+            </div>
           </div>
 
-          <div className="sm:col-span-6 flex justify-end">
-            <div className="w-76 space-y-1.5 text-[13px] tabular-nums">
-              <div className="flex justify-between items-center px-3 py-1.5 rounded-md bg-violet-50 text-violet-700 font-semibold">
-                <span>Subtotal</span>
-                <span className="font-mono">{formatMoney(invoice.subtotal, sym)}</span>
-              </div>
-              {invoice.extraCharges > 0 && (
-                <div className="flex justify-between items-center px-3 py-0.5 text-slate-600">
-                  <span>Additional Charges</span>
-                  <span className="font-mono">{formatMoney(invoice.extraCharges, sym)}</span>
-                </div>
+          {/* Customer & Billing Details */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '24px',
+              padding: '16px 0',
+              borderBottom: '1px solid #E2E8F0',
+              fontSize: '12.5px',
+              lineHeight: 1.45,
+            }}
+          >
+            <div>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                Billed To
+              </p>
+              <p
+                style={{
+                  margin: '4px 0 0 0',
+                  fontSize: '15px',
+                  fontWeight: 600,
+                  color: '#0F172A',
+                }}
+              >
+                {invoice.customerName}
+              </p>
+              <p
+                style={{
+                  margin: '2px 0 0 0',
+                  fontSize: '11.5px',
+                  color: '#475569',
+                  fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                }}
+              >
+                {invoice.customerId}
+              </p>
+              {invoice.customerPhone && (
+                <p style={{ margin: '2px 0 0 0', color: '#475569' }}>{invoice.customerPhone}</p>
               )}
-              {Number(invoice.discountTotal) > 0 && (
-                <div className="flex justify-between items-center px-3 py-1.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold">
-                  <span>Discount</span>
-                  <span className="font-mono">-{formatMoney(invoice.discountTotal, sym)}</span>
-                </div>
+              {invoice.customerAddress && (
+                <p style={{ margin: '2px 0 0 0', color: '#475569' }}>{invoice.customerAddress}</p>
               )}
-              <div className="flex justify-between items-center text-[15px] font-bold px-3 py-2 rounded-md bg-blue-50 text-[#0071E3] border-t-2 border-[#0071E3]">
-                <span>Total Amount</span>
-                <span className="font-mono">{formatMoney(invoice.grandTotal, sym)}</span>
-              </div>
-              <div className="flex justify-between items-center px-3 pt-0.5 text-slate-700">
-                <span>Received Amount</span>
-                <span className="font-mono">{formatMoney(invoice.paidAmount, sym)}</span>
-              </div>
-              <div className="flex justify-between items-center px-3 font-semibold text-slate-900">
-                <span>Amount Due</span>
-                <span className="font-mono">{formatMoney(invoice.dueAmount, sym)}</span>
+            </div>
+
+            <div style={{ textAlign: 'right' }}>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                }}
+              >
+                Billing Details
+              </p>
+              <p style={{ margin: '4px 0 0 0', color: '#1E293B' }}>
+                Account Type:{' '}
+                <strong style={{ color: '#0F172A', fontWeight: 700 }}>
+                  {invoice.isCorporate ? 'Corporate' : 'Retail'}
+                </strong>
+              </p>
+              {invoice.isCorporate && invoice.billingBasis && (
+                <p style={{ margin: '3px 0 0 0', color: '#0071E3', fontWeight: 600 }}>
+                  Billing Basis: {invoice.billingBasis}
+                </p>
+              )}
+              {invoice.periodCovered && (
+                <p style={{ margin: '3px 0 0 0', color: '#334155' }}>
+                  Period: {invoice.periodCovered}
+                </p>
+              )}
+              <p style={{ margin: '3px 0 0 0', color: '#1E293B' }}>
+                Payment Mode:{' '}
+                <strong style={{ color: '#0F172A', fontWeight: 700 }}>{paymentMode}</strong>
+              </p>
+              <p style={{ margin: '3px 0 0 0', color: '#475569' }}>Terms: {invoice.paymentTerms}</p>
+            </div>
+          </div>
+
+          {/* Items Table */}
+          <table
+            className="a4-invoice-table"
+            style={{
+              width: '100%',
+              textAlign: 'left',
+              fontSize: '12.5px',
+              borderCollapse: 'collapse',
+              margin: '18px 0',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            <thead>
+              <tr
+                style={{
+                  borderBottom: '2px solid #0071E3',
+                  backgroundColor: '#F8FAFC',
+                  color: '#334155',
+                  fontWeight: 600,
+                }}
+              >
+                <th style={{ padding: '10px 8px', width: '44px', fontWeight: 600 }}>S.N.</th>
+                <th style={{ padding: '10px 8px', fontWeight: 600 }}>Name</th>
+                <th style={{ padding: '10px 8px', textAlign: 'right', width: '76px', fontWeight: 600 }}>
+                  Quantity
+                </th>
+                <th style={{ padding: '10px 8px', textAlign: 'right', width: '104px', fontWeight: 600 }}>
+                  Rate
+                </th>
+                {hasPerItemDiscount && (
+                  <th style={{ padding: '10px 8px', textAlign: 'right', width: '96px', fontWeight: 600 }}>
+                    Discount
+                  </th>
+                )}
+                <th style={{ padding: '10px 8px', textAlign: 'right', width: '112px', fontWeight: 600 }}>
+                  Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {invoice.lines.map((line, i) => {
+                const calc = computeLineNetAmount(line.quantity, line.unitPrice, line.discount);
+                return (
+                  <tr
+                    key={i}
+                    style={{
+                      borderBottom: '1px solid #E2E8F0',
+                      backgroundColor: i % 2 === 1 ? '#FAFCFF' : '#FFFFFF',
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding: '11px 8px',
+                        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                        color: '#64748B',
+                        verticalAlign: 'top',
+                      }}
+                    >
+                      {i + 1}
+                    </td>
+                    <td style={{ padding: '11px 8px', verticalAlign: 'top' }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          color: '#0F172A',
+                          fontSize: '13.5px',
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {line.productName}
+                      </div>
+                      {line.serviceName && (
+                        <div
+                          style={{
+                            fontSize: '12px',
+                            color: '#64748B',
+                            marginTop: '2px',
+                            lineHeight: 1.3,
+                          }}
+                        >
+                          {line.serviceName}
+                        </div>
+                      )}
+                    </td>
+                    <td
+                      style={{
+                        padding: '11px 8px',
+                        textAlign: 'right',
+                        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                        color: '#0F172A',
+                        verticalAlign: 'top',
+                      }}
+                    >
+                      {line.quantity}
+                    </td>
+                    <td
+                      style={{
+                        padding: '11px 8px',
+                        textAlign: 'right',
+                        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                        color: '#0F172A',
+                        verticalAlign: 'top',
+                      }}
+                    >
+                      {formatMoney(line.unitPrice, sym)}
+                    </td>
+                    {hasPerItemDiscount && (
+                      <td
+                        style={{
+                          padding: '11px 8px',
+                          textAlign: 'right',
+                          fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                          verticalAlign: 'top',
+                        }}
+                      >
+                        {calc.discount > 0 ? (
+                          <div>
+                            <span style={{ color: '#047857', fontWeight: 600 }}>
+                              {formatMoney(calc.discount, sym)}
+                            </span>
+                            <span
+                              style={{
+                                display: 'block',
+                                fontSize: '11px',
+                                color: '#64748B',
+                              }}
+                            >
+                              ({calc.discountPct}%)
+                            </span>
+                          </div>
+                        ) : (
+                          <span style={{ color: '#94A3B8' }}>—</span>
+                        )}
+                      </td>
+                    )}
+                    <td
+                      style={{
+                        padding: '11px 8px',
+                        textAlign: 'right',
+                        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                        fontWeight: 700,
+                        color: '#0F172A',
+                        verticalAlign: 'top',
+                      }}
+                    >
+                      {formatMoney(line.total, sym)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {/* Amount in Words + Totals Summary */}
+          <div
+            className="a4-signature-keep"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '20px',
+              alignItems: 'start',
+              borderTop: '1px solid #E2E8F0',
+              paddingTop: '16px',
+            }}
+          >
+            <div
+              style={{
+                padding: '14px',
+                borderRadius: '8px',
+                backgroundColor: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                fontSize: '12.5px',
+              }}
+            >
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: '#64748B',
+                }}
+              >
+                Amount in Words
+              </p>
+              <p
+                style={{
+                  margin: '5px 0 0 0',
+                  color: '#0F172A',
+                  fontWeight: 500,
+                  lineHeight: 1.5,
+                }}
+              >
+                {amountWords}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <div
+                style={{
+                  width: '304px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontSize: '13px',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '7px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: '#F5F3FF',
+                    color: '#6D28D9',
+                    fontWeight: 600,
+                  }}
+                >
+                  <span>Subtotal</span>
+                  <span
+                    style={{
+                      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    {formatMoney(invoice.subtotal, sym)}
+                  </span>
+                </div>
+
+                {invoice.extraCharges > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '3px 12px',
+                      color: '#475569',
+                    }}
+                  >
+                    <span>Additional Charges</span>
+                    <span
+                      style={{
+                        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                      }}
+                    >
+                      {formatMoney(invoice.extraCharges, sym)}
+                    </span>
+                  </div>
+                )}
+
+                {Number(invoice.discountTotal) > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '7px 12px',
+                      borderRadius: '8px',
+                      backgroundColor: '#ECFDF5',
+                      color: '#047857',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>Discount</span>
+                    <span
+                      style={{
+                        fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                      }}
+                    >
+                      -{formatMoney(invoice.discountTotal, sym)}
+                    </span>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: '15px',
+                    fontWeight: 700,
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    backgroundColor: '#EFF6FF',
+                    color: '#0071E3',
+                    border: '1px solid #BFDBFE',
+                    borderTop: '2px solid #0071E3',
+                  }}
+                >
+                  <span>Total Amount</span>
+                  <span
+                    style={{
+                      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    {formatMoney(invoice.grandTotal, sym)}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '3px 12px',
+                    color: '#334155',
+                  }}
+                >
+                  <span>Received Amount</span>
+                  <span
+                    style={{
+                      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    {formatMoney(invoice.paidAmount, sym)}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '2px 12px',
+                    fontWeight: 700,
+                    color: '#0F172A',
+                  }}
+                >
+                  <span>Amount Due</span>
+                  <span
+                    style={{
+                      fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    {formatMoney(invoice.dueAmount, sym)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-slate-200 text-xs text-slate-500 space-y-10">
-          <div>
-            <p className="font-semibold text-slate-700 mb-1">Terms &amp; Conditions</p>
-            <p className="leading-relaxed">{invoice.termsAndConditions || settings.invoiceTerms}</p>
-          </div>
+        {/* Bottom Anchored Section: Terms & Conditions + Signatures */}
+        <div
+          className="a4-signature-keep"
+          style={{
+            marginTop: '28px',
+            paddingTop: '16px',
+            borderTop: '1px solid #E2E8F0',
+            fontSize: '12px',
+            color: '#64748B',
+          }}
+        >
+          {termsText && (
+            <div>
+              <p style={{ margin: '0 0 4px 0', fontWeight: 600, color: '#334155' }}>
+                Terms &amp; Conditions
+              </p>
+              <p style={{ margin: 0, lineHeight: 1.55 }}>{termsText}</p>
+            </div>
+          )}
 
-          <div className="grid grid-cols-2 gap-12 pt-4">
-            <div className="border-t border-slate-400 pt-2 text-center text-slate-700 font-medium">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '48px',
+              marginTop: '46px',
+              paddingTop: '8px',
+            }}
+          >
+            <div
+              style={{
+                borderTop: '1px solid #94A3B8',
+                paddingTop: '8px',
+                textAlign: 'center',
+                color: '#334155',
+                fontWeight: 500,
+              }}
+            >
               Customer Signature
             </div>
-            <div className="border-t border-slate-400 pt-2 text-center text-slate-700 font-medium">
+            <div
+              style={{
+                borderTop: '1px solid #94A3B8',
+                paddingTop: '8px',
+                textAlign: 'center',
+                color: '#334155',
+                fontWeight: 500,
+              }}
+            >
               Laundry Authority Signature
             </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
+);
+
+export interface ScaledA4InvoicePreviewProps {
+  invoice: Invoice;
+  settings: AppSettings;
+  isPreviewFrame?: boolean;
 }
+
+/**
+ * Scales the exact locked 794px x 1123px A4 sheet proportionally using CSS transform: scale(...)
+ * so mobile and desktop viewports see identical typography, wrapping, and 1:1.414 aspect ratio.
+ */
+export const ScaledA4InvoicePreview = forwardRef<HTMLDivElement, ScaledA4InvoicePreviewProps>(
+  function ScaledA4InvoicePreview({ invoice, settings, isPreviewFrame = false }, forwardedRef) {
+    const containerRef = useRef<HTMLDivElement | null>(null);
+    const sheetRef = useRef<HTMLDivElement | null>(null);
+    const [scale, setScale] = useState(1);
+    const [sheetHeight, setSheetHeight] = useState(A4_MIN_HEIGHT_PX);
+
+    useImperativeHandle(forwardedRef, () => sheetRef.current as HTMLDivElement, []);
+
+    useLayoutEffect(() => {
+      const container = containerRef.current;
+      const sheet = sheetRef.current;
+      if (!container || !sheet) return;
+
+      const updateMetrics = () => {
+        const availableWidth = Math.max(0, container.clientWidth - 2);
+        if (availableWidth > 0) {
+          const nextScale = Math.min(1, availableWidth / A4_WIDTH_PX);
+          setScale(Number(nextScale.toFixed(4)));
+        }
+        const measuredHeight = Math.max(
+          A4_MIN_HEIGHT_PX,
+          sheet.scrollHeight || sheet.offsetHeight || A4_MIN_HEIGHT_PX
+        );
+        setSheetHeight(measuredHeight);
+      };
+
+      updateMetrics();
+
+      if (typeof ResizeObserver === 'undefined') {
+        window.addEventListener('resize', updateMetrics);
+        return () => window.removeEventListener('resize', updateMetrics);
+      }
+
+      const ro = new ResizeObserver(updateMetrics);
+      ro.observe(container);
+      ro.observe(sheet);
+      return () => ro.disconnect();
+    }, [invoice, settings]);
+
+    const scaledWidth = Math.round(A4_WIDTH_PX * scale);
+    const scaledHeight = Math.ceil(sheetHeight * scale);
+
+    return (
+      <div
+        ref={containerRef}
+        style={{
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+        }}
+      >
+        <div
+          style={{
+            width: `${scaledWidth}px`,
+            height: `${scaledHeight}px`,
+            position: 'relative',
+            overflow: 'hidden',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: isPreviewFrame ? '4px' : '6px',
+            boxShadow: isPreviewFrame
+              ? '0 12px 32px rgba(15, 23, 42, 0.16)'
+              : '0 6px 20px rgba(15, 23, 42, 0.08)',
+            flexShrink: 0,
+          }}
+        >
+          <div
+            style={{
+              width: `${A4_WIDTH_PX}px`,
+              transform: scale < 1 ? `scale(${scale})` : 'none',
+              transformOrigin: 'top left',
+            }}
+          >
+            <A4InvoiceDocument
+              ref={sheetRef}
+              invoice={invoice}
+              settings={settings}
+              isPreviewFrame={isPreviewFrame}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+);

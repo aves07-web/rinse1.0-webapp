@@ -52,7 +52,7 @@ import {
 import { exportInvoiceToA4Pdf } from '../utils/pdfExport';
 import { DEFAULT_ID_FORMATS, formatSmartId } from '../utils/smartId';
 import { getLogoMaxHeightPx, THEME_OPTIONS } from '../utils/theme';
-import { A4InvoiceDocument } from './A4InvoiceDocument';
+import { ScaledA4InvoicePreview } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 
 interface SettingsViewProps {
@@ -237,6 +237,7 @@ export function SettingsView({
   const [logoError, setLogoError] = useState('');
   const [logoDiag, setLogoDiag] = useState<LogoDiagnostics | null>(null);
   const [samplePreviewOpen, setSamplePreviewOpen] = useState(false);
+  const sampleInvoiceRef = useRef<HTMLDivElement | null>(null);
 
   // Owner Role Permissions Editor
   const [managedRole, setManagedRole] = useState<Exclude<UserRole, 'Owner'>>('Counter Staff');
@@ -1538,7 +1539,11 @@ export function SettingsView({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => exportInvoiceToA4Pdf(sampleInvoice, state.settings)}
+                  onClick={() =>
+                    exportInvoiceToA4Pdf(sampleInvoice, state.settings, {
+                      sourceElement: sampleInvoiceRef.current,
+                    })
+                  }
                   className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg btn-secondary"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -1561,8 +1566,13 @@ export function SettingsView({
                 </button>
               </div>
             </div>
-            <div className="p-4 sm:p-6 overflow-x-auto max-h-[82vh] overflow-y-auto">
-              <A4InvoiceDocument invoice={sampleInvoice} settings={state.settings} isPreviewFrame />
+            <div className="p-3 sm:p-6 max-h-[82vh] overflow-y-auto">
+              <ScaledA4InvoicePreview
+                ref={sampleInvoiceRef}
+                invoice={sampleInvoice}
+                settings={state.settings}
+                isPreviewFrame
+              />
             </div>
           </div>
         </div>

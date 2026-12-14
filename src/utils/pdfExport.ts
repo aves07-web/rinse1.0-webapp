@@ -1,15 +1,53 @@
 import { jsPDF } from 'jspdf';
 import { AppSettings, Invoice } from '../types/erp';
 import {
+  captureA4InvoiceCanvas,
+  type InvoiceCaptureOptions,
   MAX_EXPORT_BYTES,
-  MIN_EXPORT_BYTES,
-  renderInvoicePageCanvases,
-  TARGET_EXPORT_BYTES,
 } from './invoiceImageExport';
 
 export interface PdfExportResult {
   fileName: string;
   bytes: number;
+}
+
+const A4_WIDTH_MM = 210;
+const A4_HEIGHT_MM = 297;
+
+function sliceCanvasIntoA4Pages(sourceCanvas: HTMLCanvasElement): HTMLCanvasElement[] {
+  const pagePixelHeight = Math.round(sourceCanvas.width * (A4_HEIGHT_MM / A4_WIDTH_MM));
+  // Single-page A4 sheet (allow minor 1.5% sub-pixel tolerance)
+  if (sourceCanvas.height <= Math.round(pagePixelHeight * 1.015)) {
+    return [sourceCanvas];
+  }
+
+  const pages: HTMLCanvasElement[] = [];
+  let offsetY = 0;
+  while (offsetY < sourceCanvas.height) {
+    const sliceH = Math.min(pagePixelHeight, sourceCanvas.height - offsetY);
+    const pageCanvas = document.createElement('canvas');
+    pageCanvas.width = sourceCanvas.width;
+    pageCanvas.height = pagePixelHeight;
+    const ctx = pageCanvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+      ctx.drawImage(
+        sourceCanvas,
+        0,
+        offsetY,
+        sourceCanvas.width,
+        sliceH,
+        0,
+        0,
+        sourceCanvas.width,
+        sliceH
+      );
+    }
+    pages.push(pageCanvas);
+    offsetY += pagePixelHeight;
+  }
+  return pages;
 }
 
 function buildPdfFromCanvases(
@@ -26,7 +64,7 @@ function buildPdfFromCanvases(
   pageCanvases.forEach((canvas, idx) => {
     if (idx > 0) doc.addPage();
     const imgData = canvas.toDataURL('image/jpeg', jpegQuality);
-    doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    doc.addImage(imgData, 'JPEG', 0, 0, A4_WIDTH_MM, A4_HEIGHT_MM, undefined, 'FAST');
   });
 
   const blob = doc.output('blob');
@@ -34,76 +72,27 @@ function buildPdfFromCanvases(
 }
 
 /**
- * Generates an A4 PDF matching the crisp upgraded invoice typography and live-lookup QR code,
- * dynamically tuning canvas DPI & JPEG quality so exported file sizes target ~950 KB within 300 KB – 1.2 MB.
+ * Generates an A4 PDF by embedding the exact captured 794x1123 html2canvas output
+ * into jsPDF (0, 0, 210, 297 mm) so PDF, JPG/PNG, and Preview are 100% pixel-identical.
  */
 export async function exportInvoiceToA4Pdf(
   invoice: Invoice,
-  settings: AppSettings
+  settings: AppSettings,
+  options: InvoiceCaptureOptions = {}
 ): Promise<PdfExportResult> {
   const fileName = `${invoice.id}.pdf`;
+  const sourceCanvas = await captureA4InvoiceCanvas(invoice, settings, {
+    ...options,
+    scale: options.scale ?? 2.5,
+  });
+  const pageCanvases = sliceCanvasIntoA4Pages(sourceCanvas);
 
-  let best: { doc: jsPDF; bytes: number } | null = null;
-  const pickBest = (candidate: { doc: jsPDF; bytes: number }) => {
-    if (!best) {
-      best = candidate;
-      return;
-    }
-    const inBest = best.bytes >= MIN_EXPORT_BYTES && best.bytes <= MAX_EXPORT_BYTES;
-    const inCand = candidate.bytes >= MIN_EXPORT_BYTES && candidate.bytes <= MAX_EXPORT_BYTES;
-    if (inCand && !inBest) {
-      best = candidate;
-      return;
-    }
-    if (inCand && inBest) {
-      if (Math.abs(candidate.bytes - TARGET_EXPORT_BYTES) < Math.abs(best.bytes - TARGET_EXPORT_BYTES)) {
-        best = candidate;
-      }
-      return;
-    }
-    if (!inBest) {
-      if (candidate.bytes <= MAX_EXPORT_BYTES && best.bytes > MAX_EXPORT_BYTES) {
-        best = candidate;
-      } else if (
-        Math.abs(candidate.bytes - TARGET_EXPORT_BYTES) < Math.abs(best.bytes - TARGET_EXPORT_BYTES)
-      ) {
-        best = candidate;
-      }
-    }
-  };
-
-  const baseCanvases = await renderInvoicePageCanvases(invoice, settings, 2.2);
-  for (const q of [0.95, 0.9, 0.84, 0.76, 0.66]) {
-    const attempt = buildPdfFromCanvases(baseCanvases, q);
-    pickBest(attempt);
-    if (attempt.bytes >= MIN_EXPORT_BYTES && attempt.bytes <= MAX_EXPORT_BYTES && attempt.bytes <= TARGET_EXPORT_BYTES + 120_000) {
-      break;
-    }
-    if (attempt.bytes < MIN_EXPORT_BYTES) break;
+  let finalResult = buildPdfFromCanvases(pageCanvases, 0.94);
+  for (const q of [0.9, 0.85, 0.78, 0.7]) {
+    if (finalResult.bytes <= MAX_EXPORT_BYTES) break;
+    finalResult = buildPdfFromCanvases(pageCanvases, q);
   }
 
-  // If sparse single-page invoice fell below 300 KB, bump render scale for crisp ultra-HD print resolution
-  if (best && (best as { doc: jsPDF; bytes: number }).bytes < MIN_EXPORT_BYTES) {
-    const hiCanvases = await renderInvoicePageCanvases(invoice, settings, 3.0);
-    for (const q of [0.98, 0.95, 0.9]) {
-      const attempt = buildPdfFromCanvases(hiCanvases, q);
-      pickBest(attempt);
-      if (attempt.bytes >= MIN_EXPORT_BYTES && attempt.bytes <= MAX_EXPORT_BYTES) break;
-    }
-  }
-
-  // If tall multi-page invoice exceeded 1.2 MB, step down render scale cleanly
-  for (const lowScale of [1.65, 1.35, 1.1]) {
-    if (!best || (best as { doc: jsPDF; bytes: number }).bytes <= MAX_EXPORT_BYTES) break;
-    const lowCanvases = await renderInvoicePageCanvases(invoice, settings, lowScale);
-    for (const q of [0.84, 0.72, 0.62]) {
-      const attempt = buildPdfFromCanvases(lowCanvases, q);
-      pickBest(attempt);
-      if (attempt.bytes <= MAX_EXPORT_BYTES) break;
-    }
-  }
-
-  const finalResult = best!;
   finalResult.doc.save(fileName);
   return { fileName, bytes: finalResult.bytes };
 }

@@ -815,15 +815,18 @@ a.glass-interactive:active {
   font-variant-numeric: tabular-nums;
 }
 
-/* A4 Screen & Print Invoice Rules (always pure white paper) */
+/* A4 Screen & Print Invoice Rules (always pure white paper, locked 794x1123 @ 96 DPI) */
 .a4-invoice-sheet {
-  width: 210mm;
-  min-height: 297mm;
-  padding: 12mm;
+  width: 794px;
+  min-width: 794px;
+  max-width: 794px;
+  min-height: 1123px;
+  padding: 40px 44px;
+  box-sizing: border-box;
   background-color: #ffffff !important;
   color: #0f172a !important;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .a4-invoice-table thead {
@@ -971,7 +974,7 @@ a.glass-interactive:active {
   .no-print {
     display: none !important;
   }
-  .print-only-container {
+  .print-only-container:not(.a4-invoice-sheet) {
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
@@ -981,6 +984,15 @@ a.glass-interactive:active {
     max-width: none !important;
     min-height: auto !important;
     padding: 0 !important;
+  }
+  .a4-invoice-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .thermal-token-sheet {
     width: auto !important;

@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -10,13 +10,25 @@ import {
   doc,
   getDocFromServer,
   getFirestore,
+  initializeFirestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 // CRITICAL: Pass firestoreDatabaseId so Firestore connects to the provisioned named database.
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Force HTTP long-polling in browser contexts so proxies/firewalls/iframe sandboxes cannot buffer
+// WebChannel streams and trigger the 10-second "Could not reach Cloud Firestore backend" timeout.
+export const db =
+  typeof window !== 'undefined'
+    ? initializeFirestore(
+        app,
+        {
+          experimentalForceLongPolling: true,
+        },
+        firebaseConfig.firestoreDatabaseId
+      )
+    : getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

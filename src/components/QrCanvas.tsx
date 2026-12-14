@@ -11,9 +11,11 @@ export function QrCanvas({ value, size = 84, className = '' }: QrCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    if (!canvasRef.current || !value) return;
+    const canvas = canvasRef.current;
+    if (!canvas || !value) return;
+    canvas.dataset.qrReady = '0';
     QRCode.toCanvas(
-      canvasRef.current,
+      canvas,
       value,
       {
         width: size,
@@ -24,7 +26,13 @@ export function QrCanvas({ value, size = 84, className = '' }: QrCanvasProps) {
         },
       },
       (err) => {
-        if (err) console.error('QR render error:', err);
+        if (err) {
+          console.error('QR render error:', err);
+          return;
+        }
+        if (canvasRef.current) {
+          canvasRef.current.dataset.qrReady = '1';
+        }
       }
     );
   }, [value, size]);
@@ -34,7 +42,9 @@ export function QrCanvas({ value, size = 84, className = '' }: QrCanvasProps) {
       ref={canvasRef}
       width={size}
       height={size}
-      className={`rounded bg-white ${className}`}
+      data-qr-ready="0"
+      style={{ width: `${size}px`, height: `${size}px`, backgroundColor: '#FFFFFF', borderRadius: '4px' }}
+      className={className}
       aria-label={`QR code for ${value}`}
     />
   );

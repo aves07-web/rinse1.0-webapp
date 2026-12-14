@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Eye,
@@ -31,7 +31,7 @@ import {
   getExistingIdsForType,
   validateCustomSmartId,
 } from '../utils/smartId';
-import { A4InvoiceDocument } from './A4InvoiceDocument';
+import { ScaledA4InvoicePreview } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { QrCanvas } from './QrCanvas';
 import { LiquidGlassSelect } from './LiquidGlassSelect';
@@ -117,6 +117,8 @@ export function DocumentsPrintView({
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingImage, setExportingImage] = useState<null | 'png' | 'jpg' | 'share'>(null);
   const [exportStatusMsg, setExportStatusMsg] = useState('');
+  const inlineInvoiceRef = useRef<HTMLDivElement | null>(null);
+  const modalInvoiceRef = useRef<HTMLDivElement | null>(null);
 
   // Token Designer Customizations
   const [tokenWidthMm, setTokenWidthMm] = useState(state.settings.tokenWidthMm);
@@ -177,12 +179,19 @@ export function DocumentsPrintView({
     window.print();
   };
 
+  const getActiveInvoiceElement = useCallback(
+    () => (previewModalOpen && modalInvoiceRef.current ? modalInvoiceRef.current : inlineInvoiceRef.current),
+    [previewModalOpen]
+  );
+
   const handleExportPdf = async () => {
     if (!invoice) return;
     setExportingPdf(true);
     setExportStatusMsg('');
     try {
-      const res = await exportInvoiceToA4Pdf(invoice, state.settings);
+      const res = await exportInvoiceToA4Pdf(invoice, state.settings, {
+        sourceElement: getActiveInvoiceElement(),
+      });
       const kb = Math.max(1, Math.round(res.bytes / 1024));
       setExportStatusMsg(`Saved ${res.fileName} (${kb} KB)`);
     } catch (err) {
@@ -197,7 +206,9 @@ export function DocumentsPrintView({
     setExportingImage(format);
     setExportStatusMsg('');
     try {
-      const res = await exportInvoiceAsImage(invoice, state.settings, format);
+      const res = await exportInvoiceAsImage(invoice, state.settings, format, {
+        sourceElement: getActiveInvoiceElement(),
+      });
       const kb = Math.max(1, Math.round(res.bytes / 1024));
       setExportStatusMsg(`Saved ${res.fileName} (${kb} KB${res.fromCache ? ', cached' : ''})`);
     } catch (err) {
@@ -212,7 +223,9 @@ export function DocumentsPrintView({
     setExportingImage('share');
     setExportStatusMsg('');
     try {
-      const res = await shareInvoiceImage(invoice, state.settings, 'jpg');
+      const res = await shareInvoiceImage(invoice, state.settings, 'jpg', {
+        sourceElement: getActiveInvoiceElement(),
+      });
       const kb = Math.max(1, Math.round(res.bytes / 1024));
       setExportStatusMsg(
         res.shared
@@ -562,8 +575,12 @@ export function DocumentsPrintView({
           )}
 
           {invoice ? (
-            <div className="overflow-x-auto pb-4">
-              <A4InvoiceDocument invoice={invoice} settings={state.settings} />
+            <div className="pb-4">
+              <ScaledA4InvoicePreview
+                ref={inlineInvoiceRef}
+                invoice={invoice}
+                settings={state.settings}
+              />
             </div>
           ) : (
             <div className="liquid-glass rounded-2xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -972,8 +989,13 @@ export function DocumentsPrintView({
                 </button>
               </div>
             </div>
-            <div className="p-4 sm:p-6 overflow-x-auto max-h-[82vh] overflow-y-auto">
-              <A4InvoiceDocument invoice={invoice} settings={state.settings} isPreviewFrame />
+            <div className="p-3 sm:p-6 max-h-[82vh] overflow-y-auto">
+              <ScaledA4InvoicePreview
+                ref={modalInvoiceRef}
+                invoice={invoice}
+                settings={state.settings}
+                isPreviewFrame
+              />
             </div>
           </div>
         </div>
