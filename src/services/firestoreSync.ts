@@ -22,6 +22,7 @@ import {
   db,
   extractFirestoreErrorCode,
   handleFirestoreError,
+  logFirestoreWrite,
   OperationType,
 } from '../firebase';
 import { INITIAL_ERP_STATE } from '../data/seedData';
@@ -497,9 +498,14 @@ function stripHashExcludedKeys(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.map((item) => stripHashExcludedKeys(item));
   }
+  // Sort keys alphabetically so JSON hashes remain 100% deterministic after Firestore round-trips
   const out: Record<string, unknown> = {};
-  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+  const record = value as Record<string, unknown>;
+  const sortedKeys = Object.keys(record).sort();
+  for (const key of sortedKeys) {
     if (HASH_EXCLUDED_KEYS.has(key)) continue;
+    const val = record[key];
+    if (val === undefined) continue;
     out[key] = stripHashExcludedKeys(val);
   }
   return out;
@@ -555,8 +561,8 @@ function assembleErpStateFromDocs(
   if (rawDocs.length === 0) return null;
 
   const bySection = new Map<RinseSectionName, Array<{ chunkIndex: number; payload: Record<string, unknown> }>>();
-  let maxRevision = 1;
-  let metaOriginClientId = '';
+  let maxRevision = 0;
+  let maxRevOriginClientId = '';
   const docIds: string[] = [];
 
   for (const d of rawDocs) {
@@ -567,18 +573,20 @@ function assembleErpStateFromDocs(
     const chunkIndex = typeof data.chunkIndex === 'number' ? data.chunkIndex : 0;
     const payload = (data.payload as Record<string, unknown>) || {};
     const rev = typeof data.syncRevision === 'number' ? data.syncRevision : 1;
-    if (rev >= maxRevision) {
+    const docOrigin = typeof data.originClientId === 'string' ? data.originClientId : '';
+    if (rev > maxRevision) {
       maxRevision = rev;
-      if (section === 'meta' && typeof data.originClientId === 'string') {
-        metaOriginClientId = data.originClientId;
-      } else if (!metaOriginClientId && typeof data.originClientId === 'string') {
-        metaOriginClientId = data.originClientId;
+      if (docOrigin) {
+        maxRevOriginClientId = docOrigin;
       }
+    } else if (rev === maxRevision && docOrigin && (section === 'meta' || !maxRevOriginClientId)) {
+      maxRevOriginClientId = docOrigin;
     }
     const list = bySection.get(section) || [];
     list.push({ chunkIndex, payload });
     bySection.set(section, list);
   }
+  if (maxRevision === 0) maxRevision = 1;
 
   for (const list of bySection.values()) {
     list.sort((a, b) => a.chunkIndex - b.chunkIndex);
@@ -755,7 +763,7 @@ function assembleErpStateFromDocs(
   return {
     state: finalState,
     syncRevision: maxRevision,
-    originClientId: metaOriginClientId,
+    originClientId: maxRevOriginClientId,
     docIds,
     sectionHashes,
     businessJson,
@@ -787,6 +795,7 @@ export async function ensureWorkspaceAccess(
     const nextDisplayName = (user.displayName || email.split('@')[0] || 'User').slice(0, 120);
     const nextPhotoUrl = user.photoURL ? user.photoURL.slice(0, 1000) : '';
     if (!userSnap.exists()) {
+      logFirestoreWrite('profile-create', userDocPath);
       await setDoc(userRef, {
         uid: user.uid,
         email,
@@ -802,6 +811,7 @@ export async function ensureWorkspaceAccess(
         existingProfile.displayName !== nextDisplayName ||
         (existingProfile.photoURL || '') !== nextPhotoUrl;
       if (profileChanged) {
+        logFirestoreWrite('profile-update', userDocPath);
         await updateDoc(userRef, {
           email,
           displayName: nextDisplayName,
@@ -828,6 +838,7 @@ export async function ensureWorkspaceAccess(
     if (!wsSnap.exists()) {
       // Atomic first-owner bootstrap (workspace_config/primary + admins/{uid})
       const batch = writeBatch(db);
+      logFirestoreWrite('workspace-bootstrap', wsPath);
       batch.set(wsRef, {
         workspaceId: WORKSPACE_PRIMARY_DOC,
         ownerUid: user.uid,
@@ -837,6 +848,7 @@ export async function ensureWorkspaceAccess(
         updatedAt: serverTimestamp(),
       });
       const adminRef = doc(db, ADMINS_COLLECTION, user.uid);
+      logFirestoreWrite('admin-bootstrap', `${ADMINS_COLLECTION}/${user.uid}`);
       batch.set(adminRef, {
         uid: user.uid,
         email,
@@ -913,6 +925,7 @@ export async function ensureWorkspaceAccess(
     // Enroll UID into workspace_config/primary and existing rinse_state docs
     memberUids = Array.from(new Set([...memberUids, user.uid])).slice(0, 50);
     try {
+      logFirestoreWrite('workspace-enroll-member', wsPath);
       await updateDoc(doc(db, WORKSPACE_CONFIG_COLLECTION, WORKSPACE_PRIMARY_DOC), {
         memberUids,
         updatedAt: serverTimestamp(),
@@ -932,6 +945,7 @@ export async function ensureWorkspaceAccess(
           const d = snap.data();
           const currentMembers = Array.isArray(d.memberUids) ? d.memberUids.map(String) : [];
           if (!currentMembers.includes(user.uid)) {
+            logFirestoreWrite('member-enroll', `${RINSE_STATE_COLLECTION}/${sec}`);
             enrollBatch.update(ref, {
               memberUids: Array.from(new Set([...currentMembers, user.uid])).slice(0, 50),
               updatedByUid: user.uid,
@@ -947,6 +961,7 @@ export async function ensureWorkspaceAccess(
               const cd = chunkSnap.data();
               const cm = Array.isArray(cd.memberUids) ? cd.memberUids.map(String) : [];
               if (!cm.includes(user.uid)) {
+                logFirestoreWrite('member-enroll', `${RINSE_STATE_COLLECTION}/${sec}__${i}`);
                 enrollBatch.update(chunkRef, {
                   memberUids: Array.from(new Set([...cm, user.uid])).slice(0, 50),
                   updatedByUid: user.uid,
@@ -1023,6 +1038,7 @@ export async function saveStateToFirestoreBatch(params: {
   lastSyncedDocs?: Record<string, string>;
   lastSyncedJson?: string;
   forceAll?: boolean;
+  reason?: string;
 }): Promise<{
   docIds: string[];
   sectionHashes: Record<string, string>;
@@ -1043,6 +1059,7 @@ export async function saveStateToFirestoreBatch(params: {
     lastSyncedDocs,
     lastSyncedJson,
     forceAll = false,
+    reason = 'user-edit',
   } = params;
   const { docs: serializedDocs, sectionHashes, businessJson } = serializeStateSectionHashes(state);
 
@@ -1203,10 +1220,13 @@ export async function saveStateToFirestoreBatch(params: {
     if (ops.length === 1) {
       // Single-document update resolves directly via setDoc/deleteDoc without blocking on Listen/channel
       const singleOp = ops[0];
+      const docPath = `${RINSE_STATE_COLLECTION}/${singleOp.docId}`;
       const ref = doc(db, RINSE_STATE_COLLECTION, singleOp.docId);
       if (singleOp.kind === 'set') {
+        logFirestoreWrite(reason, docPath);
         await setDoc(ref, singleOp.data);
       } else {
+        logFirestoreWrite(`${reason}:cleanup-chunk`, docPath);
         await deleteDoc(ref);
       }
     } else {
@@ -1214,10 +1234,13 @@ export async function saveStateToFirestoreBatch(params: {
         const slice = ops.slice(i, i + MAX_BATCH_OPS);
         const batch = writeBatch(db);
         for (const op of slice) {
+          const docPath = `${RINSE_STATE_COLLECTION}/${op.docId}`;
           const ref = doc(db, RINSE_STATE_COLLECTION, op.docId);
           if (op.kind === 'set') {
+            logFirestoreWrite(reason, docPath);
             batch.set(ref, op.data);
           } else {
+            logFirestoreWrite(`${reason}:cleanup-chunk`, docPath);
             batch.delete(ref);
           }
         }
@@ -1299,6 +1322,7 @@ export async function migrateLocalStorageToFirestoreIfNeeded(params: {
     localBaseRevision: 0,
     originClientId: params.originClientId,
     forceAll: true,
+    reason: 'local-storage-migration',
   });
 
   if (batchResult.abortedReason || batchResult.writtenCount === 0) {
@@ -1478,6 +1502,7 @@ export async function inviteTeamEmail(params: {
   const normalized = params.email.trim().toLowerCase();
   const path = `${INVITES_COLLECTION}/${normalized}`;
   try {
+    logFirestoreWrite('invite-team-email', path);
     await setDoc(doc(db, INVITES_COLLECTION, normalized), {
       email: normalized,
       invitedByUid: params.invitedByUser.uid,
@@ -1493,6 +1518,7 @@ export async function revokeTeamInvite(email: string): Promise<void> {
   const normalized = email.trim().toLowerCase();
   const path = `${INVITES_COLLECTION}/${normalized}`;
   try {
+    logFirestoreWrite('revoke-team-invite', path);
     await deleteDoc(doc(db, INVITES_COLLECTION, normalized));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);

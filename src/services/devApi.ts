@@ -11,6 +11,7 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   handleFirestoreError,
+  logFirestoreWrite,
   OperationType,
 } from '../firebase';
 import type { MaintenanceControlState, StealthDeveloperSession } from '../types/erp';
@@ -164,6 +165,7 @@ export async function saveMaintenanceControl(params: {
       : null;
 
   try {
+    logFirestoreWrite('maintenance-control-save', path);
     await setDoc(doc(db, SYSTEM_CONTROL_COLLECTION, MAINTENANCE_DOC_ID), {
       isActive: Boolean(params.isActive),
       endTime: cleanEndTime,
@@ -306,6 +308,7 @@ export async function setupDeveloperCredential(params: {
   const path = `${SYSTEM_CONTROL_COLLECTION}/${DEV_AUTH_DOC_ID}`;
 
   try {
+    logFirestoreWrite('dev-auth-setup', path);
     await setDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID), {
       developerId: cleanId,
       salt,
@@ -419,6 +422,7 @@ export async function rotateDeveloperCredential(params: {
   const nextHash = await derivePasscodeHash(params.newPasscode, nextSalt);
 
   try {
+    logFirestoreWrite('dev-auth-rotate', path);
     await setDoc(doc(db, SYSTEM_CONTROL_COLLECTION, DEV_AUTH_DOC_ID), {
       developerId: nextId,
       salt: nextSalt,

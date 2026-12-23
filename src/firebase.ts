@@ -185,5 +185,16 @@ export async function signOutFirebase(): Promise<void> {
   await signOut(auth);
 }
 
+let sessionFirestoreWriteCount = 0;
+
+/**
+ * Logs every Firestore mutation in one concise line for loop/quota diagnostics:
+ * `[Firestore Write] <reason> (<docPath>)`
+ */
+export function logFirestoreWrite(reason: string, docPath: string): void {
+  sessionFirestoreWriteCount += 1;
+  console.log(`[Firestore Write] ${reason} (${docPath}) [count=${sessionFirestoreWriteCount}]`);
+}
+
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'itsdevilsaddress@gmail.com';
 export { firebaseConfig };
