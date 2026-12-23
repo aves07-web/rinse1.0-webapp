@@ -32,7 +32,12 @@ import {
   type WorkspaceContext,
   type WorkspaceInviteRecord,
 } from '../services/firestoreSync';
-import type { CloudSyncUiState, PendingSyncOperation } from '../services/offlineSyncQueue';
+import { formatFirestoreErrorMessage, extractFirestoreErrorCode } from '../firebase';
+import type {
+  CloudSyncUiState,
+  PendingSyncOperation,
+  SyncDiagnostics,
+} from '../services/offlineSyncQueue';
 import {
   AppearanceTheme,
   AppSettings,
@@ -79,6 +84,8 @@ interface SettingsViewProps {
   cloudSyncUiState?: CloudSyncUiState;
   pendingSyncQueue?: PendingSyncOperation[];
   syncNextRetryAt?: number | null;
+  syncDiagnostics?: SyncDiagnostics;
+  isSyncWriting?: boolean;
   onGoogleSignIn?: () => Promise<void>;
   onGoogleSignOut?: () => Promise<void>;
   onForceFirestoreSync?: () => Promise<void>;
@@ -195,6 +202,8 @@ export function SettingsView({
   cloudSyncUiState = 'offline_local',
   pendingSyncQueue = [],
   syncNextRetryAt = null,
+  syncDiagnostics,
+  isSyncWriting = false,
   onGoogleSignIn,
   onGoogleSignOut,
   onForceFirestoreSync,
@@ -214,6 +223,8 @@ export function SettingsView({
   const [inviteRoleInput, setInviteRoleInput] = useState('Staff');
   const [fsBusy, setFsBusy] = useState(false);
 
+  const [inviteError, setInviteError] = useState('');
+
   const loadTeamInvites = async () => {
     if (!firebaseUser || !workspaceContext?.isAdmin) {
       setTeamInvites([]);
@@ -222,8 +233,14 @@ export function SettingsView({
     try {
       const list = await listWorkspaceInvites(firebaseUser, workspaceContext.isBootstrappedAdmin);
       setTeamInvites(list);
-    } catch {
-      // ignore if not admin
+      setInviteError('');
+    } catch (err) {
+      const code = extractFirestoreErrorCode(err);
+      const msg = formatFirestoreErrorMessage(err);
+      console.error('[Rinse Settings] Failed to load team invites:', code, msg, err);
+      if (code !== 'permission-denied') {
+        setInviteError(`Could not load team invites: ${msg}`);
+      }
     }
   };
 
@@ -1237,23 +1254,72 @@ export function SettingsView({
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                       cloudSyncUiState === 'synced'
                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30'
-                        : cloudSyncUiState === 'pending'
+                        : cloudSyncUiState === 'syncing' || cloudSyncUiState === 'pending'
                           ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30'
-                          : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/30'
-                            : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
+                          : cloudSyncUiState === 'failed'
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-400/35'
+                            : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
+                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/30'
+                              : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {cloudSyncUiState === 'synced'
                       ? 'Synced'
-                      : cloudSyncUiState === 'pending'
-                        ? `Saved Locally (${pendingSyncQueue.length} Pending)`
-                        : cloudSyncUiState === 'paused'
-                          ? 'Sync Paused - Retry Soon'
-                          : cloudSyncUiState === 'unauthorized'
-                            ? 'Needs Invite'
-                            : 'Local Only'}
+                      : cloudSyncUiState === 'syncing'
+                        ? 'Syncing...'
+                        : cloudSyncUiState === 'pending'
+                          ? `Pending (${pendingSyncQueue.length})`
+                          : cloudSyncUiState === 'failed'
+                            ? 'Sync Failed'
+                            : cloudSyncUiState === 'paused'
+                              ? 'Sync Paused - Retry Soon'
+                              : cloudSyncUiState === 'unauthorized'
+                                ? 'Needs Invite'
+                                : 'Local Only'}
                   </span>
+                </div>
+
+                {/* Lightweight Sync Diagnostics */}
+                <div className="p-2.5 rounded-lg bg-slate-900/[0.04] dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10.5px]">
+                  <div className="min-w-0">
+                    <p className="text-slate-500 dark:text-slate-400 font-medium">Last Firestore Write</p>
+                    <p className="font-mono text-slate-800 dark:text-slate-200 truncate">
+                      {syncDiagnostics?.lastSuccessfulWriteAt
+                        ? new Date(syncDiagnostics.lastSuccessfulWriteAt).toLocaleString()
+                        : 'Not yet confirmed'}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-slate-500 dark:text-slate-400 font-medium">Pending Unsynced</p>
+                    <p
+                      className={`font-mono font-semibold ${
+                        pendingSyncQueue.length > 0
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-emerald-700 dark:text-emerald-300'
+                      }`}
+                    >
+                      {pendingSyncQueue.length} item(s)
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-slate-500 dark:text-slate-400 font-medium">Last Sync Error</p>
+                    <p
+                      className={`font-mono truncate ${
+                        syncDiagnostics?.lastErrorMessage
+                          ? 'text-rose-700 dark:text-rose-300'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                      title={
+                        syncDiagnostics?.lastErrorMessage
+                          ? `${syncDiagnostics.lastErrorCode ? `[${syncDiagnostics.lastErrorCode}] ` : ''}${syncDiagnostics.lastErrorMessage}`
+                          : 'None'
+                      }
+                    >
+                      {syncDiagnostics?.lastErrorMessage
+                        ? `${syncDiagnostics.lastErrorCode ? `[${syncDiagnostics.lastErrorCode}] ` : ''}${syncDiagnostics.lastErrorMessage}`
+                        : 'None'}
+                    </p>
+                  </div>
                 </div>
 
                 {firebaseUser ? (
@@ -1271,7 +1337,15 @@ export function SettingsView({
                       )}
                     </div>
                     {firestoreStatusMessage && (
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300">{firestoreStatusMessage}</p>
+                      <p
+                        className={`text-[11px] break-words ${
+                          cloudSyncUiState === 'failed'
+                            ? 'text-rose-700 dark:text-rose-300 font-medium'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {firestoreStatusMessage}
+                      </p>
                     )}
                     {cloudSyncUiState === 'paused' && syncNextRetryAt && (
                       <p className="text-[11px] text-amber-700 dark:text-amber-400 font-mono">
@@ -1282,7 +1356,7 @@ export function SettingsView({
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          disabled={fsBusy}
+                          disabled={fsBusy || isSyncWriting}
                           onClick={async () => {
                             setFsBusy(true);
                             try {
@@ -1291,10 +1365,13 @@ export function SettingsView({
                               setFsBusy(false);
                             }
                           }}
-                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-[11px] font-semibold rounded-lg btn-secondary disabled:opacity-50"
+                          className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 text-[11px] font-semibold rounded-lg disabled:opacity-50 ${
+                            cloudSyncUiState === 'failed' ? 'btn-primary' : 'btn-secondary'
+                          }`}
                         >
-                          <RefreshCw className={`w-3 h-3 ${fsBusy ? 'animate-spin' : ''}`} />
-                          Sync Now{pendingSyncQueue.length > 0 ? ` (${pendingSyncQueue.length})` : ''}
+                          <RefreshCw className={`w-3 h-3 ${fsBusy || isSyncWriting ? 'animate-spin' : ''}`} />
+                          {cloudSyncUiState === 'failed' ? 'Retry Sync' : 'Sync Now'}
+                          {pendingSyncQueue.length > 0 ? ` (${pendingSyncQueue.length})` : ''}
                         </button>
                       </div>
                     )}
@@ -1363,6 +1440,7 @@ export function SettingsView({
                               if (!firebaseUser) return;
                               setFsBusy(true);
                               try {
+                                setInviteError('');
                                 await inviteTeamEmail({
                                   email: inviteEmailInput,
                                   roleNote: inviteRoleInput,
@@ -1371,6 +1449,11 @@ export function SettingsView({
                                 setInviteEmailInput('');
                                 await loadTeamInvites();
                                 setStatusMessage('Staff Google email authorized for live Firestore sync.');
+                              } catch (err) {
+                                const code = extractFirestoreErrorCode(err);
+                                const msg = formatFirestoreErrorMessage(err);
+                                console.error('[Rinse Settings] Failed to authorize invite:', code, msg, err);
+                                setInviteError(`Failed to authorize invite${code ? ` (${code})` : ''}: ${msg}`);
                               } finally {
                                 setFsBusy(false);
                               }
@@ -1380,6 +1463,11 @@ export function SettingsView({
                             Authorize
                           </button>
                         </div>
+                        {inviteError && (
+                          <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium break-words">
+                            {inviteError}
+                          </p>
+                        )}
                         {teamInvites.length > 0 && (
                           <div className="space-y-1">
                             {teamInvites.map((inv) => (
@@ -1392,11 +1480,24 @@ export function SettingsView({
                                 </span>
                                 <button
                                   type="button"
+                                  disabled={fsBusy}
                                   onClick={async () => {
-                                    await revokeTeamInvite(inv.email);
-                                    await loadTeamInvites();
+                                    setFsBusy(true);
+                                    try {
+                                      setInviteError('');
+                                      await revokeTeamInvite(inv.email);
+                                      await loadTeamInvites();
+                                      setStatusMessage(`Revoked cloud sync access for ${inv.email}.`);
+                                    } catch (err) {
+                                      const code = extractFirestoreErrorCode(err);
+                                      const msg = formatFirestoreErrorMessage(err);
+                                      console.error('[Rinse Settings] Failed to revoke invite:', code, msg, err);
+                                      setInviteError(`Failed to revoke invite${code ? ` (${code})` : ''}: ${msg}`);
+                                    } finally {
+                                      setFsBusy(false);
+                                    }
                                   }}
-                                  className="text-red-600 dark:text-red-400 hover:underline shrink-0"
+                                  className="text-red-600 dark:text-red-400 hover:underline shrink-0 disabled:opacity-50"
                                 >
                                   Revoke
                                 </button>

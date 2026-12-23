@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { Cloud, CloudOff, Eye, EyeOff, Lock, Shield, UserCheck } from 'lucide-react';
 import rinseLogo from '../assets/images/rinse_logo_1795028808300.jpg';
 import { StealthDeveloperSession, UserAccount, UserRole } from '../types/erp';
+import type { CloudSyncUiState } from '../services/offlineSyncQueue';
 import { PrivilegedAccessModal } from './PrivilegedAccessModal';
 import {
   applyColorScheme,
@@ -21,6 +22,8 @@ interface LoginViewProps {
   firebaseUser?: User | null;
   firestoreStatus?: 'disconnected' | 'connecting' | 'synced' | 'unauthorized' | 'error';
   firestoreStatusMessage?: string;
+  cloudSyncUiState?: CloudSyncUiState;
+  pendingSyncCount?: number;
   onGoogleSignIn?: () => Promise<void>;
   onGoogleSignOut?: () => Promise<void>;
 }
@@ -37,6 +40,8 @@ export function LoginView({
   firebaseUser = null,
   firestoreStatus = 'disconnected',
   firestoreStatusMessage = '',
+  cloudSyncUiState,
+  pendingSyncCount = 0,
   onGoogleSignIn,
   onGoogleSignOut,
 }: LoginViewProps) {
@@ -266,7 +271,10 @@ export function LoginView({
             <div className="pt-4 border-t border-slate-200/70 dark:border-white/12 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
-                  {firebaseUser && firestoreStatus === 'synced' ? (
+                  {firebaseUser &&
+                  firestoreStatus === 'synced' &&
+                  pendingSyncCount === 0 &&
+                  (!cloudSyncUiState || cloudSyncUiState === 'synced') ? (
                     <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
                     <CloudOff className="w-3.5 h-3.5 text-slate-400" />
@@ -291,21 +299,33 @@ export function LoginView({
               ) : firebaseUser ? (
                 <div
                   className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
-                    firestoreStatus === 'synced'
+                    firestoreStatus === 'synced' &&
+                    pendingSyncCount === 0 &&
+                    (!cloudSyncUiState || cloudSyncUiState === 'synced')
                       ? 'bg-emerald-500/12 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-                      : firestoreStatus === 'unauthorized' || firestoreStatus === 'error'
-                        ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
-                        : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
+                      : cloudSyncUiState === 'failed'
+                        ? 'bg-rose-500/12 border-rose-500/35 text-rose-800 dark:text-rose-300'
+                        : firestoreStatus === 'unauthorized' ||
+                            firestoreStatus === 'error' ||
+                            cloudSyncUiState === 'paused'
+                          ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
+                          : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   <p className="font-medium truncate">
                     {firebaseUser.email || firebaseUser.displayName}
                   </p>
-                  <p className="opacity-90">
+                  <p className="opacity-90 break-words">
                     {firestoreStatusMessage ||
-                      (firestoreStatus === 'synced'
+                      (firestoreStatus === 'synced' &&
+                      pendingSyncCount === 0 &&
+                      (!cloudSyncUiState || cloudSyncUiState === 'synced')
                         ? 'Live multi-user Firestore sync active.'
-                        : 'Connecting to Firestore...')}
+                        : cloudSyncUiState === 'failed'
+                          ? 'Sync failed — check Diagnostics in Settings.'
+                          : pendingSyncCount > 0
+                            ? `${pendingSyncCount} local item(s) waiting to sync.`
+                            : 'Syncing with Firestore...')}
                   </p>
                 </div>
               ) : (

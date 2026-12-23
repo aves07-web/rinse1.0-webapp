@@ -18,6 +18,7 @@ import {
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
+  extractFirestoreErrorCode,
   handleFirestoreError,
   OperationType,
 } from '../firebase';
@@ -90,6 +91,7 @@ export interface RemoteStateSnapshot {
   sectionHashes: Record<string, string>;
   businessJson: string;
   fromCache?: boolean;
+  hasPendingWrites?: boolean;
 }
 
 function normalizeId(raw: string): string {
@@ -270,6 +272,9 @@ function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
   // 2. settings (guard oversized inline data URLs so doc stays well under 1MB)
   const settingsCopy = { ...clean.settings };
   if (settingsCopy.companyLogoDataUrl && estimateBytes(settingsCopy.companyLogoDataUrl) > 450_000) {
+    console.warn(
+      '[Rinse Sync] Company logo exceeds 450KB inline limit and was omitted from the Firestore settings document.'
+    );
     delete settingsCopy.companyLogoDataUrl;
     delete settingsCopy.companyLogoMimeType;
   }
@@ -359,6 +364,9 @@ function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
   // 8. invoices (chunkable, guard giant inline logo snapshots)
   const sanitizedInvoices = clean.invoices.map((inv) => {
     if (inv.logoSnapshotDataUrl && estimateBytes(inv.logoSnapshotDataUrl) > 150_000) {
+      console.warn(
+        `[Rinse Sync] Inline logo snapshot for invoice ${inv.id} exceeds 150KB and was omitted from Firestore.`
+      );
       const rest = { ...inv };
       delete rest.logoSnapshotDataUrl;
       return rest;
@@ -1057,10 +1065,23 @@ export async function saveStateToFirestoreBatch(params: {
     try {
       metaSnap = await getDocFromServer(metaRef);
     } catch (metaErr) {
+      const metaCode = extractFirestoreErrorCode(metaErr);
       const errText = (metaErr instanceof Error ? metaErr.message : String(metaErr)).toLowerCase();
-      if (errText.includes('resource-exhausted') || errText.includes('quota exceeded')) {
+      if (
+        metaCode === 'resource-exhausted' ||
+        metaCode === 'permission-denied' ||
+        metaCode === 'unauthenticated' ||
+        metaCode === 'invalid-argument' ||
+        errText.includes('resource-exhausted') ||
+        errText.includes('quota exceeded')
+      ) {
+        console.error('[Rinse Sync] Meta preflight failed:', metaCode, metaErr);
         handleFirestoreError(metaErr, OperationType.GET, `${RINSE_STATE_COLLECTION}/meta`);
       }
+      console.warn(
+        '[Rinse Sync] Server meta lookup unavailable, checking cache:',
+        metaCode || errText
+      );
       metaSnap = await getDoc(metaRef);
     }
     if (metaSnap.exists()) {
@@ -1080,11 +1101,19 @@ export async function saveStateToFirestoreBatch(params: {
       }
     }
   } catch (outerMetaErr) {
+    const outerCode = extractFirestoreErrorCode(outerMetaErr);
     const errText = (outerMetaErr instanceof Error ? outerMetaErr.message : String(outerMetaErr)).toLowerCase();
-    if (errText.includes('resource-exhausted') || errText.includes('quota exceeded')) {
+    const isTransientMeta =
+      outerCode === 'unavailable' ||
+      outerCode === 'deadline-exceeded' ||
+      errText.includes('client is offline') ||
+      errText.includes('failed to fetch') ||
+      errText.includes('unavailable');
+    if (!isTransientMeta) {
+      console.error('[Rinse Sync] Aborting batch due to meta lookup error:', outerCode, outerMetaErr);
       throw outerMetaErr;
     }
-    // Allow fallback when offline or if meta lookup cannot reach cache/server; rules & queued checks still guard
+    console.warn('[Rinse Sync] Transient meta lookup failure; proceeding with batch write:', outerCode || errText);
   }
 
   const nextDocIds = serializedDocs.map((d) => d.docId);
@@ -1226,15 +1255,15 @@ export async function migrateLocalStorageToFirestoreIfNeeded(params: {
     forceAll: true,
   });
 
-  try {
-    // Mark migration complete while leaving STATIC_STATE_KEY untouched as backup
-    window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
-  } catch {
-    // ignore storage restriction
+  if (batchResult.abortedReason || batchResult.writtenCount === 0) {
+    return { migrated: false };
   }
 
-  if (batchResult.abortedReason === 'stale-revision') {
-    return { migrated: false };
+  try {
+    // Mark migration complete only after Firestore writeBatch resolved successfully
+    window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
+  } catch (err) {
+    console.error('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY:', err);
   }
 
   return {
@@ -1255,7 +1284,7 @@ export function subscribeRinseState(params: {
   user: User;
   workspace: WorkspaceContext;
   onSnapshotState: (snapshot: RemoteStateSnapshot) => void;
-  onEmpty: () => void;
+  onEmpty: (meta: { fromCache: boolean }) => void;
   onError: (err: Error) => void;
 }): Unsubscribe {
   const { user, workspace, onSnapshotState, onEmpty, onError } = params;
@@ -1267,8 +1296,10 @@ export function subscribeRinseState(params: {
   return onSnapshot(
     q,
     (querySnapshot) => {
+      const fromCache = querySnapshot.metadata.fromCache;
+      const hasPendingWrites = querySnapshot.metadata.hasPendingWrites;
       if (querySnapshot.empty) {
-        onEmpty();
+        onEmpty({ fromCache });
         return;
       }
       const rawDocs = querySnapshot.docs.map((d) => ({
@@ -1277,12 +1308,13 @@ export function subscribeRinseState(params: {
       }));
       const assembled = assembleErpStateFromDocs(rawDocs);
       if (!assembled) {
-        onEmpty();
+        onEmpty({ fromCache });
         return;
       }
       onSnapshotState({
         ...assembled,
-        fromCache: querySnapshot.metadata.fromCache,
+        fromCache,
+        hasPendingWrites,
       });
     },
     (error) => {

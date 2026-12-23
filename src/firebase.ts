@@ -44,6 +44,7 @@ export enum OperationType {
 
 export interface FirestoreErrorInfo {
   error: string;
+  code: string | null;
   operationType: OperationType;
   path: string | null;
   authInfo: {
@@ -59,13 +60,60 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export function extractFirestoreErrorCode(error: unknown): string | null {
+  if (!error) return null;
+  if (typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string') {
+    const c = (error as { code: string }).code.trim();
+    if (c) return c;
+  }
+  const raw = error instanceof Error ? error.message : String(error);
+  try {
+    const parsed = JSON.parse(raw) as { code?: unknown; error?: unknown };
+    if (parsed && typeof parsed.code === 'string' && parsed.code.trim()) {
+      return parsed.code.trim();
+    }
+    if (parsed && typeof parsed.error === 'string') {
+      const match = parsed.error.match(
+        /\b(permission-denied|resource-exhausted|invalid-argument|unavailable|deadline-exceeded|unauthenticated|failed-precondition|not-found|already-exists|aborted|cancelled|data-loss|internal|unknown|network-request-failed)\b/i
+      );
+      if (match) return match[1].toLowerCase();
+    }
+  } catch {
+    // not JSON-wrapped
+  }
+  const match = raw.match(
+    /\b(permission-denied|resource-exhausted|invalid-argument|unavailable|deadline-exceeded|unauthenticated|failed-precondition|not-found|already-exists|aborted|cancelled|data-loss|internal|network-request-failed)\b/i
+  );
+  return match ? match[1].toLowerCase() : null;
+}
+
+export function formatFirestoreErrorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error || 'Unknown Firestore error');
+  try {
+    const parsed = JSON.parse(raw) as { error?: unknown; code?: unknown };
+    if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+      const clean = parsed.error.trim();
+      const code = typeof parsed.code === 'string' && parsed.code.trim() ? parsed.code.trim() : null;
+      if (code && !clean.toLowerCase().includes(code.toLowerCase())) {
+        return `${clean} (${code})`;
+      }
+      return clean;
+    }
+  } catch {
+    // not JSON-wrapped
+  }
+  return raw;
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
+  const code = extractFirestoreErrorCode(error);
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
+    code,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -82,7 +130,7 @@ export function handleFirestoreError(
     path,
   };
   const serialized = JSON.stringify(errInfo);
-  console.error('Firestore Error: ', serialized);
+  console.error('Firestore Error:', code ? `[${code}]` : '[unknown]', serialized, error);
   throw new Error(serialized);
 }
 

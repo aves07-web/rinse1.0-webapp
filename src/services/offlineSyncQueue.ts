@@ -9,14 +9,24 @@ import {
 
 export const OFFLINE_WORKING_STATE_KEY = 'rinse_offline_working_state_v1';
 export const PENDING_SYNC_QUEUE_KEY = 'rinse_pending_sync_queue_v1';
+export const SYNC_DIAGNOSTICS_KEY = 'rinse_sync_diagnostics_v1';
 const MAX_QUEUE_LENGTH = 120;
 
 export type CloudSyncUiState =
   | 'synced'
+  | 'syncing'
   | 'pending'
+  | 'failed'
   | 'paused'
   | 'unauthorized'
   | 'offline_local';
+
+export interface SyncDiagnostics {
+  lastSuccessfulWriteAt: string | null;
+  lastErrorMessage: string | null;
+  lastErrorCode: string | null;
+  lastErrorAt: string | null;
+}
 
 export interface PendingSyncOperation {
   id: string;
@@ -48,13 +58,16 @@ function safeLocalGet(key: string): string | null {
   }
 }
 
-function safeLocalSet(key: string, value: string): void {
+function safeLocalSet(key: string, value: string): boolean {
   try {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(key, value);
+      return true;
     }
-  } catch {
-    // ignore storage quota or blocked storage
+    return false;
+  } catch (err) {
+    console.error(`[Rinse Storage] Failed to persist "${key}" in localStorage:`, err);
+    return false;
   }
 }
 
@@ -63,9 +76,62 @@ function safeLocalRemove(key: string): void {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(key);
     }
-  } catch {
-    // ignore
+  } catch (err) {
+    console.error(`[Rinse Storage] Failed to remove "${key}" from localStorage:`, err);
   }
+}
+
+export function loadSyncDiagnostics(): SyncDiagnostics {
+  const raw = safeLocalGet(SYNC_DIAGNOSTICS_KEY);
+  if (!raw) {
+    return {
+      lastSuccessfulWriteAt: null,
+      lastErrorMessage: null,
+      lastErrorCode: null,
+      lastErrorAt: null,
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<SyncDiagnostics>;
+    return {
+      lastSuccessfulWriteAt:
+        typeof parsed.lastSuccessfulWriteAt === 'string' ? parsed.lastSuccessfulWriteAt : null,
+      lastErrorMessage:
+        typeof parsed.lastErrorMessage === 'string' ? parsed.lastErrorMessage : null,
+      lastErrorCode: typeof parsed.lastErrorCode === 'string' ? parsed.lastErrorCode : null,
+      lastErrorAt: typeof parsed.lastErrorAt === 'string' ? parsed.lastErrorAt : null,
+    };
+  } catch {
+    return {
+      lastSuccessfulWriteAt: null,
+      lastErrorMessage: null,
+      lastErrorCode: null,
+      lastErrorAt: null,
+    };
+  }
+}
+
+export function recordSuccessfulSyncWrite(atIso = new Date().toISOString()): SyncDiagnostics {
+  const next: SyncDiagnostics = {
+    lastSuccessfulWriteAt: atIso,
+    lastErrorMessage: null,
+    lastErrorCode: null,
+    lastErrorAt: null,
+  };
+  safeLocalSet(SYNC_DIAGNOSTICS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function recordSyncError(message: string, code: string | null): SyncDiagnostics {
+  const current = loadSyncDiagnostics();
+  const next: SyncDiagnostics = {
+    ...current,
+    lastErrorMessage: message,
+    lastErrorCode: code,
+    lastErrorAt: new Date().toISOString(),
+  };
+  safeLocalSet(SYNC_DIAGNOSTICS_KEY, JSON.stringify(next));
+  return next;
 }
 
 export function loadPendingQueue(): PendingSyncOperation[] {
@@ -292,7 +358,11 @@ export async function withWriteTimeout<T>(promise: Promise<T>, timeoutMs = 12_00
       promise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          reject(new Error('Firestore write timeout — backend did not respond in time.'));
+          const timeoutErr = new Error(
+            'Firestore write timeout — backend did not respond in time.'
+          ) as Error & { code?: string };
+          timeoutErr.code = 'deadline-exceeded';
+          reject(timeoutErr);
         }, timeoutMs);
       }),
     ]);
@@ -367,10 +437,6 @@ export function mergeRemoteWithOfflineLocal(params: {
   conflictedSections: string[];
 } {
   const { remoteState, remoteSectionHashes, localState, baselineSectionHashes, pendingOps } = params;
-  if (pendingOps.length === 0) {
-    return { mergedState: remoteState, hadRemoteChanges: true, conflictedSections: [] };
-  }
-
   const localHashes = computeSectionHashes(localState);
   const localDirtySections = new Set<string>();
 
@@ -388,6 +454,10 @@ export function mergeRemoteWithOfflineLocal(params: {
         localDirtySections.add(docId.split('__')[0]);
       }
     }
+  }
+
+  if (localDirtySections.size === 0) {
+    return { mergedState: remoteState, hadRemoteChanges: true, conflictedSections: [] };
   }
 
   const remoteChangedSections = new Set<string>();

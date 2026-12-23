@@ -31,7 +31,13 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { auth, signInWithGoogle, signOutFirebase } from './firebase';
+import {
+  auth,
+  extractFirestoreErrorCode,
+  formatFirestoreErrorMessage,
+  signInWithGoogle,
+  signOutFirebase,
+} from './firebase';
 import {
   computeBusinessStateHash,
   computeSectionHashes,
@@ -56,11 +62,15 @@ import {
   computeNextRetryDelayMs,
   loadOfflineSnapshot,
   loadPendingQueue,
+  loadSyncDiagnostics,
   markQueueStatus,
   mergeRemoteWithOfflineLocal,
   type PendingSyncOperation,
+  recordSuccessfulSyncWrite,
+  recordSyncError,
   saveLocalAndQueueSync,
   saveOfflineSnapshot,
+  type SyncDiagnostics,
   withWriteTimeout,
 } from './services/offlineSyncQueue';
 import { AccountingView } from './components/AccountingView';
@@ -482,7 +492,15 @@ export default function App() {
     initialOfflineBootRef.current?.baselineRevision ?? 0
   );
   const isRemoteUpdateRef = useRef<boolean>(false);
-  const dirtyForFirestoreRef = useRef<boolean>(initialQueueBootRef.current.length > 0);
+  const lastSnapshotFromCacheRef = useRef<boolean>(true);
+  const dirtyForFirestoreRef = useRef<boolean>(
+    initialQueueBootRef.current.length > 0 ||
+      Boolean(
+        initialOfflineBootRef.current?.baselineBusinessJson &&
+          computeBusinessStateHash(initialOfflineBootRef.current.state) !==
+            initialOfflineBootRef.current.baselineBusinessJson
+      )
+  );
   const firestoreDocIdsRef = useRef<string[]>([]);
   const lastSyncedJsonRef = useRef<string>(
     initialOfflineBootRef.current?.baselineBusinessJson ?? ''
@@ -520,7 +538,11 @@ export default function App() {
   >('disconnected');
   const [firestoreStatusMessage, setFirestoreStatusMessage] = useState('');
   const [syncNextRetryAt, setSyncNextRetryAt] = useState<number | null>(null);
-  const [firestoreFatalError, setFirestoreFatalError] = useState<Error | null>(null);
+  const [isSyncWriting, setIsSyncWriting] = useState(false);
+  const [syncDiagnostics, setSyncDiagnostics] = useState<SyncDiagnostics>(() =>
+    loadSyncDiagnostics()
+  );
+  const [syncErrorDismissed, setSyncErrorDismissed] = useState(false);
   const startFirestoreSyncRef = useRef<(() => Promise<void>) | null>(null);
   const flushPendingSyncQueueRef = useRef<
     ((targetState?: ErpState, opts?: { manual?: boolean; forceAll?: boolean }) => Promise<void>) | null
@@ -532,10 +554,8 @@ export default function App() {
   workspaceContextRef.current = workspaceContext;
   const activeUserNameRef = useRef<string>(activeUserName);
   activeUserNameRef.current = activeUserName;
-
-  if (firestoreFatalError) {
-    throw firestoreFatalError;
-  }
+  const firestoreStatusRef = useRef(firestoreStatus);
+  firestoreStatusRef.current = firestoreStatus;
 
   // Hydrate initial state purely from browser snapshot on boot (zero backend API calls)
   useEffect(() => {
@@ -594,9 +614,11 @@ export default function App() {
       setFirebaseUser(user);
       setFirebaseAuthReady(true);
       if (!user) {
+        lastSnapshotFromCacheRef.current = true;
         setWorkspaceContext(null);
         setFirestoreStatus('disconnected');
         setFirestoreStatusMessage('');
+        setIsSyncWriting(false);
       }
     });
     return () => unsubscribeAuth();
@@ -663,6 +685,7 @@ export default function App() {
 
         if (migrationResult.migrated && migrationResult.state) {
           isRemoteUpdateRef.current = true;
+          lastSnapshotFromCacheRef.current = false;
           dirtyForFirestoreRef.current = false;
           syncedRevisionRef.current = migrationResult.syncRevision ?? syncedRevisionRef.current;
           remoteSyncRevisionRef.current = migrationResult.syncRevision ?? remoteSyncRevisionRef.current;
@@ -674,6 +697,8 @@ export default function App() {
             lastSyncedDocsRef.current = migrationResult.sectionHashes;
           }
           setState(migrationResult.state);
+          setSyncDiagnostics(recordSuccessfulSyncWrite());
+          setSyncErrorDismissed(false);
           setPendingQueue(
             clearConfirmedQueue({
               confirmedState: migrationResult.state,
@@ -692,8 +717,39 @@ export default function App() {
           onSnapshotState: (remote) => {
             if (cancelled) return;
             startupAttempt = 0;
+            const isFromCache = Boolean(remote.fromCache);
+            const hasPendingWrites = Boolean(remote.hasPendingWrites);
+            const isServerConfirmed = !isFromCache && !hasPendingWrites;
+            if (isServerConfirmed) {
+              lastSnapshotFromCacheRef.current = false;
+            }
+
             const activeOutbox = loadPendingQueue();
-            const hasLocalPending = activeOutbox.length > 0 || dirtyForFirestoreRef.current;
+            const currentLocalHash = computeBusinessStateHash(latestStateRef.current);
+            const hasUnconfirmedLocalHashDiff =
+              Boolean(lastSyncedJsonRef.current) && currentLocalHash !== lastSyncedJsonRef.current;
+            const hasLocalPending =
+              activeOutbox.length > 0 ||
+              dirtyForFirestoreRef.current ||
+              hasUnconfirmedLocalHashDiff;
+
+            // Never let a cached or unconfirmed local-write snapshot mark Synced or overwrite the baseline
+            if (!isServerConfirmed) {
+              if (!lastSyncedJsonRef.current && !hasLocalPending) {
+                isRemoteUpdateRef.current = true;
+                setState(remote.state);
+                setLoadedFromServer(true);
+              }
+              if (firestoreStatusRef.current !== 'error') {
+                setFirestoreStatus('connecting');
+                setFirestoreStatusMessage(
+                  hasPendingWrites
+                    ? 'Writing changes to Firestore...'
+                    : 'Loaded cached data — verifying with Firestore...'
+                );
+              }
+              return;
+            }
 
             const normalizedSelfId = clientIdRef.current
               .replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -723,7 +779,9 @@ export default function App() {
 
               latestStateRef.current = mergeResult.mergedState;
               isRemoteUpdateRef.current = true;
-              dirtyForFirestoreRef.current = true;
+              const stillDirtyAfterMerge =
+                computeBusinessStateHash(mergeResult.mergedState) !== remote.businessJson;
+              dirtyForFirestoreRef.current = stillDirtyAfterMerge;
               setState(mergeResult.mergedState);
               setLoadedFromServer(true);
 
@@ -735,13 +793,28 @@ export default function App() {
                 baselineSectionHashes: remote.sectionHashes,
               });
 
-              if (mergeResult.hadRemoteChanges) {
+              if (mergeResult.hadRemoteChanges && stillDirtyAfterMerge) {
                 showToast('Reconnected: merged remote updates with your local pending edits.');
               }
 
-              // When listener confirms live backend connectivity (!fromCache), flush pending queue cleanly
-              if (remote.fromCache === false && flushPendingSyncQueueRef.current) {
-                void flushPendingSyncQueueRef.current(mergeResult.mergedState);
+              if (stillDirtyAfterMerge) {
+                setFirestoreStatus('connecting');
+                setFirestoreStatusMessage('Syncing local pending changes to Firestore...');
+                if (flushPendingSyncQueueRef.current) {
+                  void flushPendingSyncQueueRef.current(mergeResult.mergedState);
+                }
+              } else {
+                setFirestoreStatus('synced');
+                setFirestoreStatusMessage('All changes confirmed in Firestore');
+                setSyncErrorDismissed(false);
+                setPendingQueue(
+                  clearConfirmedQueue({
+                    confirmedState: mergeResult.mergedState,
+                    confirmedRevision: remote.syncRevision,
+                    confirmedBusinessJson: remote.businessJson,
+                    confirmedSectionHashes: remote.sectionHashes,
+                  })
+                );
               }
               return;
             }
@@ -757,17 +830,16 @@ export default function App() {
 
             if (isSelfEcho) {
               if (
-                remote.fromCache ||
                 isFlushingQueueRef.current ||
-                (activeOutbox.length > 0 &&
-                  computeBusinessStateHash(latestStateRef.current) !== remote.businessJson)
+                currentLocalHash !== remote.businessJson
               ) {
                 if (
-                  activeOutbox.length > 0 &&
-                  remote.fromCache === false &&
+                  currentLocalHash !== remote.businessJson &&
                   !isFlushingQueueRef.current &&
                   flushPendingSyncQueueRef.current
                 ) {
+                  setFirestoreStatus('connecting');
+                  setFirestoreStatusMessage('Syncing pending changes to Firestore...');
                   void flushPendingSyncQueueRef.current(latestStateRef.current);
                 }
                 return;
@@ -775,6 +847,7 @@ export default function App() {
               dirtyForFirestoreRef.current = false;
               setFirestoreStatus('synced');
               setFirestoreStatusMessage('All changes confirmed in Firestore');
+              setSyncErrorDismissed(false);
               setPendingQueue(
                 clearConfirmedQueue({
                   confirmedState: latestStateRef.current,
@@ -786,7 +859,7 @@ export default function App() {
               return;
             }
 
-            // Incoming remote update supersedes any queued debounced local write when outbox is clean
+            // Incoming server-confirmed remote update supersedes any queued debounced local write when outbox is clean
             if (saveTimerRef.current) {
               window.clearTimeout(saveTimerRef.current);
               saveTimerRef.current = null;
@@ -794,8 +867,9 @@ export default function App() {
             dirtyForFirestoreRef.current = false;
             setFirestoreStatus('synced');
             setFirestoreStatusMessage('All changes confirmed in Firestore');
+            setSyncErrorDismissed(false);
 
-            if (computeBusinessStateHash(latestStateRef.current) === remote.businessJson) {
+            if (currentLocalHash === remote.businessJson) {
               setLoadedFromServer(true);
               setPendingQueue([]);
               return;
@@ -813,8 +887,16 @@ export default function App() {
               })
             );
           },
-          onEmpty: () => {
+          onEmpty: ({ fromCache }) => {
             if (cancelled) return;
+            if (fromCache) {
+              // Do not trust an empty cache snapshot — wait for the live Firestore server to respond
+              setFirestoreStatus('connecting');
+              setFirestoreStatusMessage('Waiting for Firestore server confirmation...');
+              return;
+            }
+
+            lastSnapshotFromCacheRef.current = false;
             const activeOutbox = loadPendingQueue();
             const currentHash = computeBusinessStateHash(latestStateRef.current);
             const emptySeedHash = computeBusinessStateHash(INITIAL_ERP_STATE);
@@ -841,48 +923,67 @@ export default function App() {
             dirtyForFirestoreRef.current = false;
             setFirestoreStatus('synced');
             setFirestoreStatusMessage('Connected · Ready for business records');
+            setSyncErrorDismissed(false);
           },
           onError: (err) => {
             if (cancelled) return;
+            const code = extractFirestoreErrorCode(err);
+            const cleanMsg = formatFirestoreErrorMessage(err);
+            console.error('[Rinse Sync] Listener error:', code, cleanMsg, err);
+            setSyncDiagnostics(recordSyncError(cleanMsg, code));
+            setSyncErrorDismissed(false);
+
             if (isFirestoreQuotaError(err)) {
               setFirestoreStatus('error');
               setFirestoreStatusMessage(
-                'Firestore daily quota reached — working locally; will retry automatically.'
+                'Firestore daily quota reached (resource-exhausted) — working locally; will retry automatically.'
               );
               scheduleRetry(true);
               return;
             }
             if (isTransientOfflineFirestoreError(err)) {
               setFirestoreStatus('error');
-              setFirestoreStatusMessage('Cloud sync offline — saved locally; retrying automatically.');
+              setFirestoreStatusMessage(
+                `Cloud sync offline${code ? ` (${code})` : ''} — saved locally; retrying automatically.`
+              );
               scheduleRetry(false);
               return;
             }
             setFirestoreStatus('error');
-            setFirestoreStatusMessage(err.message);
-            setFirestoreFatalError(err);
+            setFirestoreStatusMessage(
+              `Sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`
+            );
+            showToast(`Cloud sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`, 'error');
           },
         });
       } catch (err) {
         if (cancelled) return;
         const wrapped = err instanceof Error ? err : new Error(String(err));
+        const code = extractFirestoreErrorCode(wrapped);
+        const cleanMsg = formatFirestoreErrorMessage(wrapped);
+        console.error('[Rinse Sync] Startup error:', code, cleanMsg, wrapped);
+        setSyncDiagnostics(recordSyncError(cleanMsg, code));
+        setSyncErrorDismissed(false);
+
         if (isFirestoreQuotaError(wrapped)) {
           setFirestoreStatus('error');
           setFirestoreStatusMessage(
-            'Firestore daily quota reached — working locally; will retry automatically.'
+            'Firestore daily quota reached (resource-exhausted) — working locally; will retry automatically.'
           );
           scheduleRetry(true);
           return;
         }
         if (isTransientOfflineFirestoreError(wrapped)) {
           setFirestoreStatus('error');
-          setFirestoreStatusMessage('Cloud sync offline — saved locally; retrying automatically.');
+          setFirestoreStatusMessage(
+            `Cloud sync offline${code ? ` (${code})` : ''} — saved locally; retrying automatically.`
+          );
           scheduleRetry(false);
           return;
         }
         setFirestoreStatus('error');
-        setFirestoreStatusMessage(wrapped.message);
-        setFirestoreFatalError(wrapped);
+        setFirestoreStatusMessage(`Sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`);
+        showToast(`Cloud sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`, 'error');
       }
     };
 
@@ -1025,6 +1126,11 @@ export default function App() {
       }
 
       if (!hasHashDiff && firestoreDocIdsRef.current.length > 0) {
+        if (lastSnapshotFromCacheRef.current) {
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage('Waiting for Firestore server confirmation...');
+          return;
+        }
         dirtyForFirestoreRef.current = false;
         setPendingQueue(
           clearConfirmedQueue({
@@ -1036,6 +1142,7 @@ export default function App() {
         );
         setFirestoreStatus('synced');
         setFirestoreStatusMessage('All changes confirmed in Firestore');
+        setSyncErrorDismissed(false);
         if (manual) {
           showToast('Already up to date with Firestore (no pending changes).');
         }
@@ -1057,13 +1164,14 @@ export default function App() {
       }
 
       isFlushingQueueRef.current = true;
+      setIsSyncWriting(true);
       setPendingQueue(markQueueStatus('syncing'));
-      if (manual) {
-        setFirestoreStatus('connecting');
-        setFirestoreStatusMessage('Flushing queued changes to Firestore...');
-      }
+      // Always show Syncing... for both automatic and manual writes (never leave Synced visible while writing)
+      setFirestoreStatus('connecting');
+      setFirestoreStatusMessage(
+        manual ? 'Syncing queued changes to Firestore...' : 'Syncing changes to Firestore...'
+      );
 
-      syncedRevisionRef.current = nextRev;
       try {
         const stampedState: ErpState = {
           ...targetState,
@@ -1096,7 +1204,9 @@ export default function App() {
           const latestRev = Math.max(localBaseRev, result.remoteRevision ?? remoteRev);
           syncedRevisionRef.current = latestRev;
           remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, latestRev);
-          dirtyForFirestoreRef.current = queuedOps.length > 0;
+          dirtyForFirestoreRef.current = queuedOps.length > 0 || currentHash !== lastSyncedJsonRef.current;
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage('Newer cloud revision detected — reconciling...');
           setPendingQueue(
             markQueueStatus('paused', {
               errorMessage: 'Newer cloud revision detected; reconciling...',
@@ -1109,14 +1219,15 @@ export default function App() {
         }
 
         if (result.abortedReason === 'not-synced-yet' && !forceAll) {
-          syncedRevisionRef.current = localBaseRev;
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage('Waiting for initial Firestore snapshot before syncing...');
           setPendingQueue(
             markQueueStatus('pending', { errorMessage: 'Waiting for initial cloud snapshot...' })
           );
           return;
         }
 
-        // Confirmed by Firestore server! Clear outbox queue and reset backoff
+        // Confirmed by resolved Firestore batch.commit()! Advance revision, record timestamp, and clear outbox
         syncBackoffAttemptRef.current = 0;
         if (syncRetryTimerRef.current) {
           window.clearTimeout(syncRetryTimerRef.current);
@@ -1127,19 +1238,26 @@ export default function App() {
         firestoreDocIdsRef.current = result.docIds;
         lastSyncedDocsRef.current = result.sectionHashes;
         lastSyncedJsonRef.current = result.businessJson;
-        if (result.writtenCount === 0) {
-          syncedRevisionRef.current = localBaseRev;
-        } else {
+        lastSnapshotFromCacheRef.current = false;
+
+        if (result.writtenCount > 0) {
+          syncedRevisionRef.current = nextRev;
           remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, nextRev);
+          const nextDiag = recordSuccessfulSyncWrite();
+          setSyncDiagnostics(nextDiag);
           if (typeof window !== 'undefined') {
             try {
               window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
-            } catch {
-              // ignore
+            } catch (storageErr) {
+              console.error('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY:', storageErr);
             }
           }
+        } else {
+          syncedRevisionRef.current = localBaseRev;
         }
+
         dirtyForFirestoreRef.current = false;
+        setSyncErrorDismissed(false);
         setPendingQueue(
           clearConfirmedQueue({
             confirmedState: targetState,
@@ -1160,33 +1278,50 @@ export default function App() {
       } catch (err) {
         syncedRevisionRef.current = localBaseRev;
         const wrapped = err instanceof Error ? err : new Error(String(err));
+        const code = extractFirestoreErrorCode(wrapped);
+        const cleanMsg = formatFirestoreErrorMessage(wrapped);
         const isQuota = isFirestoreQuotaError(wrapped);
         const isTransient = isTransientOfflineFirestoreError(wrapped);
 
+        console.error('[Rinse Sync] Write failed:', {
+          code,
+          message: cleanMsg,
+          pendingCount: loadPendingQueue().length,
+          error: wrapped,
+        });
+        setSyncDiagnostics(recordSyncError(cleanMsg, code));
+        setSyncErrorDismissed(false);
+        dirtyForFirestoreRef.current = true;
+
         if (isQuota || isTransient) {
-          dirtyForFirestoreRef.current = true;
           const reasonMsg = isQuota
-            ? 'Firestore quota/rate limit reached — changes saved locally; retry paused automatically.'
-            : 'Firestore unreachable/timed out — saved locally; retrying with backoff.';
+            ? `Sync failed (${code || 'resource-exhausted'}): Firestore quota/rate limit reached — saved locally; retry paused.`
+            : `Sync failed (${code || 'unavailable'}): Firestore unreachable or timed out — saved locally; retrying with backoff.`;
           setFirestoreStatus('error');
           setFirestoreStatusMessage(reasonMsg);
           setPendingQueue(
             markQueueStatus('paused', {
               incrementRetry: true,
-              errorMessage: isQuota ? 'Quota/rate limit exceeded' : 'Network offline or timeout',
+              errorMessage: code ? `${code}: ${cleanMsg}` : cleanMsg,
             })
           );
           scheduleQueueBackoffRetry(isQuota);
-          if (manual) {
-            showToast(reasonMsg);
-          }
+          showToast(reasonMsg, 'warning');
         } else {
+          const failMsg = `Sync failed${code ? ` (${code})` : ''}: ${cleanMsg} — data is kept locally; click Retry after resolving.`;
           setFirestoreStatus('error');
-          setFirestoreStatusMessage(wrapped.message);
-          setFirestoreFatalError(wrapped);
+          setFirestoreStatusMessage(failMsg);
+          setPendingQueue(
+            markQueueStatus('paused', {
+              incrementRetry: true,
+              errorMessage: code ? `${code}: ${cleanMsg}` : cleanMsg,
+            })
+          );
+          showToast(failMsg, 'error');
         }
       } finally {
         isFlushingQueueRef.current = false;
+        setIsSyncWriting(false);
       }
     },
     [scheduleQueueBackoffRetry, showToast]
@@ -1247,6 +1382,10 @@ export default function App() {
       if (queued) {
         setPendingQueue(queue);
         dirtyForFirestoreRef.current = true;
+        if (firebaseUserRef.current) {
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage('Saved locally · Syncing to Firestore...');
+        }
         scheduleExplicitPersist(next);
       }
     },
@@ -7543,11 +7682,16 @@ export default function App() {
   const cloudSyncUiState = useMemo<CloudSyncUiState>(() => {
     if (firestoreStatus === 'unauthorized') return 'unauthorized';
     if (!firebaseUser) return pendingQueue.length > 0 ? 'pending' : 'offline_local';
-    if (firestoreStatus === 'error' || syncNextRetryAt !== null) return 'paused';
-    if (pendingQueue.length > 0 || firestoreStatus === 'connecting') return 'pending';
-    if (firestoreStatus === 'synced') return 'synced';
-    return 'paused';
-  }, [firestoreStatus, firebaseUser, pendingQueue.length, syncNextRetryAt]);
+    if (isSyncWriting) return 'syncing';
+    if (firestoreStatus === 'error') {
+      return syncNextRetryAt !== null ? 'paused' : 'failed';
+    }
+    if (syncNextRetryAt !== null) return 'paused';
+    if (firestoreStatus === 'connecting') return 'syncing';
+    if (pendingQueue.length > 0) return 'pending';
+    if (firestoreStatus === 'synced' && !dirtyForFirestoreRef.current) return 'synced';
+    return 'pending';
+  }, [firestoreStatus, firebaseUser, isSyncWriting, pendingQueue.length, syncNextRetryAt]);
 
   const activeTheme = state.settings.appearanceTheme || 'colorful';
   const activeSidebarMeta = useMemo(() => {
@@ -7596,6 +7740,8 @@ export default function App() {
           firebaseUser={firebaseUser}
           firestoreStatus={firestoreStatus}
           firestoreStatusMessage={firestoreStatusMessage}
+          cloudSyncUiState={cloudSyncUiState}
+          pendingSyncCount={pendingQueue.length}
           onGoogleSignIn={handleGoogleSignIn}
           onGoogleSignOut={handleGoogleSignOut}
         />
@@ -7835,48 +7981,63 @@ export default function App() {
               className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 cloudSyncUiState === 'synced'
                   ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-700 dark:text-emerald-300'
-                  : cloudSyncUiState === 'pending'
+                  : cloudSyncUiState === 'syncing' || cloudSyncUiState === 'pending'
                     ? 'bg-sky-500/12 border-sky-400/35 text-[#1677E8] dark:text-sky-300'
-                    : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                      ? 'bg-amber-500/12 border-amber-400/35 text-amber-800 dark:text-amber-300'
-                      : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
+                    : cloudSyncUiState === 'failed'
+                      ? 'bg-rose-500/15 border-rose-400/45 text-rose-700 dark:text-rose-300'
+                      : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
+                        ? 'bg-amber-500/12 border-amber-400/35 text-amber-800 dark:text-amber-300'
+                        : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
               }`}
             >
               {cloudSyncUiState === 'synced' ? (
                 <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              ) : cloudSyncUiState === 'pending' ? (
-                <RefreshCw className="w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400 animate-spin" />
+              ) : cloudSyncUiState === 'syncing' || cloudSyncUiState === 'pending' ? (
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-[#1677E8] dark:text-sky-400 ${
+                    cloudSyncUiState === 'syncing' ? 'animate-spin' : ''
+                  }`}
+                />
+              ) : cloudSyncUiState === 'failed' ? (
+                <CloudOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
               ) : (
                 <CloudOff className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               )}
               <span className="hidden lg:inline">
                 {cloudSyncUiState === 'synced'
                   ? 'Synced'
-                  : cloudSyncUiState === 'pending'
-                    ? pendingQueue.length > 0
-                      ? `Local (${pendingQueue.length})`
-                      : 'Syncing...'
-                    : cloudSyncUiState === 'paused'
-                      ? pendingQueue.length > 0
-                        ? `Paused (${pendingQueue.length})`
-                        : 'Retry Soon'
-                      : cloudSyncUiState === 'unauthorized'
-                        ? 'Needs Invite'
-                        : 'Cloud Off'}
+                  : cloudSyncUiState === 'syncing'
+                    ? 'Syncing...'
+                    : cloudSyncUiState === 'pending'
+                      ? `Pending (${pendingQueue.length})`
+                      : cloudSyncUiState === 'failed'
+                        ? 'Sync Failed'
+                        : cloudSyncUiState === 'paused'
+                          ? pendingQueue.length > 0
+                            ? `Paused (${pendingQueue.length})`
+                            : 'Retry Soon'
+                          : cloudSyncUiState === 'unauthorized'
+                            ? 'Needs Invite'
+                            : 'Cloud Off'}
               </span>
             </button>
 
             {firebaseUser &&
               cloudSyncUiState !== 'unauthorized' &&
-              (pendingQueue.length > 0 || cloudSyncUiState === 'paused') && (
+              (pendingQueue.length > 0 ||
+                cloudSyncUiState === 'paused' ||
+                cloudSyncUiState === 'failed') && (
                 <button
                   type="button"
+                  disabled={isSyncWriting}
                   onClick={() => void handleForceFirestoreSync()}
-                  className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl btn-primary text-xs font-semibold whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl btn-primary text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60"
                   title="Retry syncing browser outbox to Firestore now"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Sync Now</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncWriting ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">
+                    {cloudSyncUiState === 'failed' ? 'Retry' : 'Sync Now'}
+                  </span>
                 </button>
               )}
 
@@ -7909,6 +8070,54 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {/* Cloud Sync Failure Banner (keeps unsynced changes intact with Retry button) */}
+        {firebaseUser &&
+          (cloudSyncUiState === 'failed' || cloudSyncUiState === 'paused') &&
+          !syncErrorDismissed && (
+            <div className="no-print px-3 sm:px-6 pt-3 max-w-[1440px] w-full mx-auto">
+              <div
+                role="alert"
+                className={`p-3 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
+                  cloudSyncUiState === 'failed'
+                    ? 'bg-rose-50 dark:bg-rose-500/12 border-rose-200 dark:border-rose-500/35 text-rose-900 dark:text-rose-200'
+                    : 'bg-amber-50 dark:bg-amber-500/12 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200'
+                }`}
+              >
+                <span className="inline-flex items-start gap-2 min-w-0 flex-1">
+                  <CloudOff className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="min-w-0 break-words">
+                    <strong className="font-semibold">
+                      {cloudSyncUiState === 'failed' ? 'Sync Failed:' : 'Sync Paused:'}
+                    </strong>{' '}
+                    {firestoreStatusMessage ||
+                      syncDiagnostics.lastErrorMessage ||
+                      'Changes could not be confirmed in Firestore.'}
+                    {pendingQueue.length > 0 && ` (${pendingQueue.length} unsynced item(s) saved locally)`}
+                  </span>
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isSyncWriting}
+                    onClick={() => void handleForceFirestoreSync()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncWriting ? 'animate-spin' : ''}`} />
+                    Retry Sync
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSyncErrorDismissed(true)}
+                    className="opacity-70 hover:opacity-100"
+                    aria-label="Dismiss sync banner"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
         {/* Permission Restriction Banner */}
         {permissionError && (
@@ -8390,6 +8599,10 @@ export default function App() {
                   baselineSectionHashes: lastSyncedDocsRef.current,
                 });
                 setPendingQueue(queue);
+                if (firebaseUserRef.current) {
+                  setFirestoreStatus('connecting');
+                  setFirestoreStatusMessage('Restored backup locally · Syncing to Firestore...');
+                }
                 scheduleExplicitPersist(migrated);
               }}
               onCreateUser={handleCreateUser}
@@ -8404,6 +8617,8 @@ export default function App() {
               cloudSyncUiState={cloudSyncUiState}
               pendingSyncQueue={pendingQueue}
               syncNextRetryAt={syncNextRetryAt}
+              syncDiagnostics={syncDiagnostics}
+              isSyncWriting={isSyncWriting}
               onGoogleSignIn={handleGoogleSignIn}
               onGoogleSignOut={handleGoogleSignOut}
               onForceFirestoreSync={handleForceFirestoreSync}
