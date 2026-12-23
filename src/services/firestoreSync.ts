@@ -1263,7 +1263,7 @@ export async function migrateLocalStorageToFirestoreIfNeeded(params: {
     // Mark migration complete only after Firestore writeBatch resolved successfully
     window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
   } catch (err) {
-    console.error('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY:', err);
+    console.warn('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY (non-fatal):', err);
   }
 
   return {

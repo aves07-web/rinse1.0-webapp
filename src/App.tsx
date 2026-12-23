@@ -45,7 +45,6 @@ import {
   FIRESTORE_MIGRATED_KEY,
   migrateLocalStorageToFirestoreIfNeeded,
   saveStateToFirestoreBatch,
-  STATIC_STATE_KEY,
   subscribeRinseState,
   type WorkspaceContext,
 } from './services/firestoreSync';
@@ -58,9 +57,9 @@ import {
 } from './services/devApi';
 import {
   clearConfirmedQueue,
+  cleanupLegacyLocalStorageState,
   type CloudSyncUiState,
   computeNextRetryDelayMs,
-  loadOfflineSnapshot,
   loadPendingQueue,
   loadSyncDiagnostics,
   markQueueStatus,
@@ -69,7 +68,6 @@ import {
   recordSuccessfulSyncWrite,
   recordSyncError,
   saveLocalAndQueueSync,
-  saveOfflineSnapshot,
   type SyncDiagnostics,
   withWriteTimeout,
 } from './services/offlineSyncQueue';
@@ -267,17 +265,9 @@ function isFirestoreQuotaError(err: unknown): boolean {
 }
 
 export default function App() {
-  const initialOfflineBootRef = useRef(loadOfflineSnapshot());
-  const initialQueueBootRef = useRef<PendingSyncOperation[]>(loadPendingQueue());
-  const [state, setState] = useState<ErpState>(
-    () => initialOfflineBootRef.current?.state ?? INITIAL_ERP_STATE
-  );
-  const [pendingQueue, setPendingQueue] = useState<PendingSyncOperation[]>(
-    () => initialQueueBootRef.current
-  );
-  const [loadedFromServer, setLoadedFromServer] = useState(
-    () => Boolean(initialOfflineBootRef.current)
-  );
+  const [state, setState] = useState<ErpState>(() => INITIAL_ERP_STATE);
+  const [pendingQueue, setPendingQueue] = useState<PendingSyncOperation[]>([]);
+  const [loadedFromServer, setLoadedFromServer] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() =>
     safeSessionGet(SESSION_USER_KEY)
   );
@@ -485,29 +475,14 @@ export default function App() {
       ? crypto.randomUUID()
       : `tab-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
-  const syncedRevisionRef = useRef<number>(
-    initialOfflineBootRef.current?.baselineRevision ?? 1
-  );
-  const remoteSyncRevisionRef = useRef<number>(
-    initialOfflineBootRef.current?.baselineRevision ?? 0
-  );
+  const syncedRevisionRef = useRef<number>(1);
+  const remoteSyncRevisionRef = useRef<number>(0);
   const isRemoteUpdateRef = useRef<boolean>(false);
   const lastSnapshotFromCacheRef = useRef<boolean>(true);
-  const dirtyForFirestoreRef = useRef<boolean>(
-    initialQueueBootRef.current.length > 0 ||
-      Boolean(
-        initialOfflineBootRef.current?.baselineBusinessJson &&
-          computeBusinessStateHash(initialOfflineBootRef.current.state) !==
-            initialOfflineBootRef.current.baselineBusinessJson
-      )
-  );
+  const dirtyForFirestoreRef = useRef<boolean>(false);
   const firestoreDocIdsRef = useRef<string[]>([]);
-  const lastSyncedJsonRef = useRef<string>(
-    initialOfflineBootRef.current?.baselineBusinessJson ?? ''
-  );
-  const lastSyncedDocsRef = useRef<Record<string, string>>(
-    initialOfflineBootRef.current?.baselineSectionHashes ?? {}
-  );
+  const lastSyncedJsonRef = useRef<string>('');
+  const lastSyncedDocsRef = useRef<Record<string, string>>({});
   const saveTimerRef = useRef<number | null>(null);
   const syncRetryTimerRef = useRef<number | null>(null);
   const syncBackoffAttemptRef = useRef<number>(0);
@@ -557,16 +532,10 @@ export default function App() {
   const firestoreStatusRef = useRef(firestoreStatus);
   firestoreStatusRef.current = firestoreStatus;
 
-  // Hydrate initial state purely from browser snapshot on boot (zero backend API calls)
+  // Immediately clean up legacy bloated full-state localStorage keys on startup
+  // (offline caching is now powered by Firestore's native IndexedDB multi-tab persistence).
   useEffect(() => {
-    if (loadPendingQueue().length === 0) {
-      const snap = loadOfflineSnapshot();
-      if (snap) {
-        isRemoteUpdateRef.current = true;
-        dirtyForFirestoreRef.current = false;
-        setState(snap.state);
-      }
-    }
+    cleanupLegacyLocalStorageState();
     setLoadedFromServer(true);
   }, []);
 
@@ -729,14 +698,15 @@ export default function App() {
             const hasUnconfirmedLocalHashDiff =
               Boolean(lastSyncedJsonRef.current) && currentLocalHash !== lastSyncedJsonRef.current;
             const hasLocalPending =
-              activeOutbox.length > 0 ||
               dirtyForFirestoreRef.current ||
-              hasUnconfirmedLocalHashDiff;
+              (Boolean(lastSyncedJsonRef.current) &&
+                (activeOutbox.length > 0 || hasUnconfirmedLocalHashDiff));
 
             // Never let a cached or unconfirmed local-write snapshot mark Synced or overwrite the baseline
             if (!isServerConfirmed) {
               if (!lastSyncedJsonRef.current && !hasLocalPending) {
                 isRemoteUpdateRef.current = true;
+                latestStateRef.current = remote.state;
                 setState(remote.state);
                 setLoadedFromServer(true);
               }
@@ -784,14 +754,6 @@ export default function App() {
               dirtyForFirestoreRef.current = stillDirtyAfterMerge;
               setState(mergeResult.mergedState);
               setLoadedFromServer(true);
-
-              saveOfflineSnapshot({
-                state: mergeResult.mergedState,
-                savedAt: new Date().toISOString(),
-                baselineRevision: remote.syncRevision,
-                baselineBusinessJson: remote.businessJson,
-                baselineSectionHashes: remote.sectionHashes,
-              });
 
               if (mergeResult.hadRemoteChanges && stillDirtyAfterMerge) {
                 showToast('Reconnected: merged remote updates with your local pending edits.');
@@ -876,6 +838,7 @@ export default function App() {
             }
 
             isRemoteUpdateRef.current = true;
+            latestStateRef.current = remote.state;
             setState(remote.state);
             setLoadedFromServer(true);
             setPendingQueue(
@@ -897,11 +860,10 @@ export default function App() {
             }
 
             lastSnapshotFromCacheRef.current = false;
-            const activeOutbox = loadPendingQueue();
             const currentHash = computeBusinessStateHash(latestStateRef.current);
             const emptySeedHash = computeBusinessStateHash(INITIAL_ERP_STATE);
 
-            if (activeOutbox.length > 0 || currentHash !== emptySeedHash) {
+            if (dirtyForFirestoreRef.current || currentHash !== emptySeedHash) {
               remoteSyncRevisionRef.current = 0;
               syncedRevisionRef.current = 0;
               lastSyncedJsonRef.current = emptySeedHash;
@@ -1249,7 +1211,7 @@ export default function App() {
             try {
               window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
             } catch (storageErr) {
-              console.error('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY:', storageErr);
+              console.warn('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY (non-fatal):', storageErr);
             }
           }
         } else {

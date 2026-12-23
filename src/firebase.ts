@@ -8,27 +8,56 @@ import {
 } from 'firebase/auth';
 import {
   doc,
+  type Firestore,
   getDocFromServer,
   getFirestore,
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 // CRITICAL: Pass firestoreDatabaseId so Firestore connects to the provisioned named database.
-// Force HTTP long-polling in browser contexts so proxies/firewalls/iframe sandboxes cannot buffer
+// Use Firestore's native IndexedDB persistence with multi-tab coordination (no 5 MB localStorage cap).
+// Keep experimentalForceLongPolling enabled so proxies/firewalls/iframe sandboxes cannot buffer
 // WebChannel streams and trigger the 10-second "Could not reach Cloud Firestore backend" timeout.
-export const db =
-  typeof window !== 'undefined'
-    ? initializeFirestore(
+function createFirestoreDb(): Firestore {
+  if (typeof window === 'undefined') {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+        experimentalForceLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch (err) {
+    console.warn(
+      '[Rinse Firestore] Multi-tab IndexedDB cache unavailable; falling back to default Firestore instance:',
+      err
+    );
+    try {
+      return initializeFirestore(
         app,
         {
           experimentalForceLongPolling: true,
         },
         firebaseConfig.firestoreDatabaseId
-      )
-    : getFirestore(app, firebaseConfig.firestoreDatabaseId);
+      );
+    } catch {
+      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+  }
+}
+
+export const db = createFirestoreDb();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

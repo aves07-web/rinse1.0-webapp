@@ -10,7 +10,7 @@ import {
 export const OFFLINE_WORKING_STATE_KEY = 'rinse_offline_working_state_v1';
 export const PENDING_SYNC_QUEUE_KEY = 'rinse_pending_sync_queue_v1';
 export const SYNC_DIAGNOSTICS_KEY = 'rinse_sync_diagnostics_v1';
-const MAX_QUEUE_LENGTH = 120;
+const MAX_QUEUE_LENGTH = 50;
 
 export type CloudSyncUiState =
   | 'synced'
@@ -58,6 +58,36 @@ function safeLocalGet(key: string): string | null {
   }
 }
 
+function shortDigest(input: string): string {
+  // Fast deterministic dual 32-bit FNV-1a hex digest (~16 chars) so queue metadata stays tiny
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function compactHashString(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.length <= 40 ? value : shortDigest(value);
+}
+
+function compactSectionHashes(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string') {
+      out[k] = compactHashString(v);
+    }
+  }
+  return out;
+}
+
 function safeLocalSet(key: string, value: string): boolean {
   try {
     if (typeof window !== 'undefined') {
@@ -66,7 +96,7 @@ function safeLocalSet(key: string, value: string): boolean {
     }
     return false;
   } catch (err) {
-    console.error(`[Rinse Storage] Failed to persist "${key}" in localStorage:`, err);
+    console.warn(`[Rinse Storage] Could not persist "${key}" in localStorage (non-fatal):`, err);
     return false;
   }
 }
@@ -77,7 +107,26 @@ function safeLocalRemove(key: string): void {
       window.localStorage.removeItem(key);
     }
   } catch (err) {
-    console.error(`[Rinse Storage] Failed to remove "${key}" from localStorage:`, err);
+    console.warn(`[Rinse Storage] Could not remove "${key}" from localStorage (non-fatal):`, err);
+  }
+}
+
+/**
+ * Removes legacy bloated full-state keys from localStorage so existing browsers
+ * immediately reclaim the 5 MB storage quota. Offline caching is handled by
+ * Firestore's native IndexedDB multi-tab persistence.
+ */
+export function cleanupLegacyLocalStorageState(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(OFFLINE_WORKING_STATE_KEY);
+  } catch (err) {
+    console.warn(`[Rinse Storage] Could not clean up "${OFFLINE_WORKING_STATE_KEY}":`, err);
+  }
+  try {
+    window.localStorage.removeItem(STATIC_STATE_KEY);
+  } catch (err) {
+    console.warn(`[Rinse Storage] Could not clean up "${STATIC_STATE_KEY}":`, err);
   }
 }
 
@@ -140,11 +189,33 @@ export function loadPendingQueue(): PendingSyncOperation[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is PendingSyncOperation =>
-        Boolean(item && typeof item === 'object' && typeof item.id === 'string')
-    );
+    let needsCompactRewrite = false;
+    const cleaned = parsed
+      .filter(
+        (item): item is PendingSyncOperation =>
+          Boolean(item && typeof item === 'object' && typeof item.id === 'string')
+      )
+      .map((item) => {
+        if (
+          (typeof item.payloadHash === 'string' && item.payloadHash.length > 40) ||
+          Object.values(item.sectionHashes || {}).some((v) => typeof v === 'string' && v.length > 40)
+        ) {
+          needsCompactRewrite = true;
+        }
+        return {
+          ...item,
+          payloadHash: compactHashString(item.payloadHash),
+          sectionHashes: compactSectionHashes(item.sectionHashes),
+        };
+      });
+    const trimmed =
+      cleaned.length > MAX_QUEUE_LENGTH ? cleaned.slice(cleaned.length - MAX_QUEUE_LENGTH) : cleaned;
+    if (needsCompactRewrite || cleaned.length > MAX_QUEUE_LENGTH) {
+      safeLocalSet(PENDING_SYNC_QUEUE_KEY, JSON.stringify(trimmed));
+    }
+    return trimmed;
   } catch {
+    safeLocalRemove(PENDING_SYNC_QUEUE_KEY);
     return [];
   }
 }
@@ -154,64 +225,30 @@ export function savePendingQueue(queue: PendingSyncOperation[]): void {
     safeLocalRemove(PENDING_SYNC_QUEUE_KEY);
     return;
   }
-  const trimmed =
-    queue.length > MAX_QUEUE_LENGTH ? queue.slice(queue.length - MAX_QUEUE_LENGTH) : queue;
-  safeLocalSet(PENDING_SYNC_QUEUE_KEY, JSON.stringify(trimmed));
+  const compacted = queue
+    .slice(Math.max(0, queue.length - MAX_QUEUE_LENGTH))
+    .map((item) => ({
+      ...item,
+      payloadHash: compactHashString(item.payloadHash),
+      sectionHashes: compactSectionHashes(item.sectionHashes),
+    }));
+  safeLocalSet(PENDING_SYNC_QUEUE_KEY, JSON.stringify(compacted));
 }
 
+/**
+ * Legacy localStorage full-state snapshot loader kept as a safe null stub.
+ * Offline caching is now handled by Firestore's native IndexedDB multi-tab cache.
+ */
 export function loadOfflineSnapshot(): OfflineWorkingSnapshot | null {
-  const raw = safeLocalGet(OFFLINE_WORKING_STATE_KEY);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as Partial<OfflineWorkingSnapshot>;
-      if (parsed && parsed.state && parsed.state.settings && Array.isArray(parsed.state.accounts)) {
-        const migrated = migrateErpState(parsed.state);
-        return {
-          state: migrated,
-          savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : new Date().toISOString(),
-          baselineRevision:
-            typeof parsed.baselineRevision === 'number'
-              ? parsed.baselineRevision
-              : migrated.syncRevision ?? 1,
-          baselineBusinessJson:
-            typeof parsed.baselineBusinessJson === 'string'
-              ? parsed.baselineBusinessJson
-              : computeBusinessStateHash(migrated),
-          baselineSectionHashes:
-            parsed.baselineSectionHashes && typeof parsed.baselineSectionHashes === 'object'
-              ? parsed.baselineSectionHashes
-              : computeSectionHashes(migrated),
-        };
-      }
-    } catch {
-      // fall through to legacy static state key
-    }
-  }
-
-  const legacyRaw = safeLocalGet(STATIC_STATE_KEY);
-  if (!legacyRaw) return null;
-  try {
-    const parsedState = JSON.parse(legacyRaw) as Partial<ErpState>;
-    if (parsedState && parsedState.settings && Array.isArray(parsedState.accounts)) {
-      const migrated = migrateErpState(parsedState);
-      return {
-        state: migrated,
-        savedAt: migrated.lastUpdatedAt || new Date().toISOString(),
-        baselineRevision: migrated.syncRevision ?? 1,
-        baselineBusinessJson: '',
-        baselineSectionHashes: {},
-      };
-    }
-  } catch {
-    // ignore malformed storage
-  }
   return null;
 }
 
-export function saveOfflineSnapshot(snapshot: OfflineWorkingSnapshot): void {
-  safeLocalSet(OFFLINE_WORKING_STATE_KEY, JSON.stringify(snapshot));
-  // Keep legacy backup mirror synchronized so offline browser reloads never lose edits
-  safeLocalSet(STATIC_STATE_KEY, JSON.stringify(snapshot.state));
+/**
+ * Full-state localStorage mirroring is intentionally disabled to prevent QuotaExceededError.
+ * Firestore's native IndexedDB persistence handles offline state caching.
+ */
+export function saveOfflineSnapshot(_snapshot: OfflineWorkingSnapshot): void {
+  // no-op: never mirror full ERP state into 5 MB localStorage
 }
 
 function docIdsToActionLabel(docIds: string[]): string {
@@ -245,8 +282,8 @@ export function findChangedDocIds(
 }
 
 /**
- * Immediately saves the latest working state to local browser storage and records
- * a pending outbox operation whenever business state changed.
+ * Records a lightweight pending sync metadata entry (short hashes only, never full state).
+ * Full offline document persistence is handled by Firestore's IndexedDB cache.
  */
 export function saveLocalAndQueueSync(params: {
   prevState: ErpState;
@@ -259,22 +296,13 @@ export function saveLocalAndQueueSync(params: {
   queue: PendingSyncOperation[];
   nextHash: string;
 } {
-  const { prevState, nextState, baselineRevision, baselineBusinessJson, baselineSectionHashes } =
-    params;
+  const { prevState, nextState } = params;
 
   const prevHashes = computeSectionHashes(prevState);
   const nextHashes = computeSectionHashes(nextState);
   const nextHash = computeBusinessStateHash(nextState);
   const changedDocIds = findChangedDocIds(prevHashes, nextHashes);
   const nowIso = new Date().toISOString();
-
-  saveOfflineSnapshot({
-    state: nextState,
-    savedAt: nowIso,
-    baselineRevision,
-    baselineBusinessJson,
-    baselineSectionHashes,
-  });
 
   const existingQueue = loadPendingQueue();
   if (changedDocIds.length === 0 && computeBusinessStateHash(prevState) === nextHash) {
@@ -285,7 +313,7 @@ export function saveLocalAndQueueSync(params: {
   const changedSectionHashes: Record<string, string> = {};
   for (const docId of targetDocs) {
     if (nextHashes[docId]) {
-      changedSectionHashes[docId] = nextHashes[docId];
+      changedSectionHashes[docId] = shortDigest(nextHashes[docId]);
     }
   }
 
@@ -294,7 +322,7 @@ export function saveLocalAndQueueSync(params: {
     actionLabel: docIdsToActionLabel(targetDocs),
     targetCollection: 'rinse_state',
     targetDocIds: targetDocs,
-    payloadHash: nextHash,
+    payloadHash: shortDigest(nextHash),
     sectionHashes: changedSectionHashes,
     timestamp: nowIso,
     retryCount: 0,
@@ -322,20 +350,13 @@ export function markQueueStatus(
   return next;
 }
 
-export function clearConfirmedQueue(params: {
+export function clearConfirmedQueue(_params: {
   confirmedState: ErpState;
   confirmedRevision: number;
   confirmedBusinessJson: string;
   confirmedSectionHashes: Record<string, string>;
 }): PendingSyncOperation[] {
   savePendingQueue([]);
-  saveOfflineSnapshot({
-    state: params.confirmedState,
-    savedAt: new Date().toISOString(),
-    baselineRevision: params.confirmedRevision,
-    baselineBusinessJson: params.confirmedBusinessJson,
-    baselineSectionHashes: params.confirmedSectionHashes,
-  });
   return [];
 }
 
