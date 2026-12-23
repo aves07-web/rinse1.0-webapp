@@ -21,8 +21,8 @@ const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 // CRITICAL: Pass firestoreDatabaseId so Firestore connects to the provisioned named database.
 // Use Firestore's native IndexedDB persistence with multi-tab coordination (no 5 MB localStorage cap).
-// Keep experimentalForceLongPolling enabled so proxies/firewalls/iframe sandboxes cannot buffer
-// WebChannel streams and trigger the 10-second "Could not reach Cloud Firestore backend" timeout.
+// Enable experimentalAutoDetectLongPolling so Firestore automatically falls back from broken
+// HTTP/3 QUIC streaming to reliable long-polling when a network/router/proxy drops UDP packets.
 function createFirestoreDb(): Firestore {
   if (typeof window === 'undefined') {
     return getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -34,7 +34,7 @@ function createFirestoreDb(): Firestore {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
-        experimentalForceLongPolling: true,
+        experimentalAutoDetectLongPolling: true,
       },
       firebaseConfig.firestoreDatabaseId
     );
@@ -47,7 +47,7 @@ function createFirestoreDb(): Firestore {
       return initializeFirestore(
         app,
         {
-          experimentalForceLongPolling: true,
+          experimentalAutoDetectLongPolling: true,
         },
         firebaseConfig.firestoreDatabaseId
       );
