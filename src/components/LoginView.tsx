@@ -307,7 +307,8 @@ export function LoginView({
                         ? 'bg-rose-500/12 border-rose-500/35 text-rose-800 dark:text-rose-300'
                         : firestoreStatus === 'unauthorized' ||
                             firestoreStatus === 'error' ||
-                            cloudSyncUiState === 'paused'
+                            cloudSyncUiState === 'paused' ||
+                            cloudSyncUiState === 'saving'
                           ? 'bg-amber-500/12 border-amber-500/30 text-amber-800 dark:text-amber-300'
                           : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
                   }`}
@@ -323,9 +324,11 @@ export function LoginView({
                         ? 'Live multi-user Firestore sync active.'
                         : cloudSyncUiState === 'failed'
                           ? 'Sync failed — check Diagnostics in Settings.'
-                          : pendingSyncCount > 0
-                            ? `${pendingSyncCount} local item(s) waiting to sync.`
-                            : 'Syncing with Firestore...')}
+                          : cloudSyncUiState === 'saving'
+                            ? 'Saving changes to Firestore...'
+                            : pendingSyncCount > 0
+                              ? `${pendingSyncCount} local item(s) waiting to sync.`
+                              : 'Syncing with Firestore...')}
                   </p>
                 </div>
               ) : (

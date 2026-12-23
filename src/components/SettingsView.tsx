@@ -1254,28 +1254,32 @@ export function SettingsView({
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
                       cloudSyncUiState === 'synced'
                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30'
-                        : cloudSyncUiState === 'syncing' || cloudSyncUiState === 'pending'
-                          ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30'
-                          : cloudSyncUiState === 'failed'
-                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-400/35'
-                            : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
-                              ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/30'
-                              : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
+                        : cloudSyncUiState === 'saving'
+                          ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/40'
+                          : cloudSyncUiState === 'syncing' || cloudSyncUiState === 'pending'
+                            ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-400/30'
+                            : cloudSyncUiState === 'failed'
+                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-400/35'
+                              : cloudSyncUiState === 'paused' || cloudSyncUiState === 'unauthorized'
+                                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-400/30'
+                                : 'liquid-glass-subtle text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {cloudSyncUiState === 'synced'
                       ? 'Synced'
-                      : cloudSyncUiState === 'syncing'
-                        ? 'Syncing...'
-                        : cloudSyncUiState === 'pending'
-                          ? `Pending (${pendingSyncQueue.length})`
-                          : cloudSyncUiState === 'failed'
-                            ? 'Sync Failed'
-                            : cloudSyncUiState === 'paused'
-                              ? 'Sync Paused - Retry Soon'
-                              : cloudSyncUiState === 'unauthorized'
-                                ? 'Needs Invite'
-                                : 'Local Only'}
+                      : cloudSyncUiState === 'saving'
+                        ? 'Saving...'
+                        : cloudSyncUiState === 'syncing'
+                          ? 'Syncing...'
+                          : cloudSyncUiState === 'pending'
+                            ? `Pending (${pendingSyncQueue.length})`
+                            : cloudSyncUiState === 'failed'
+                              ? 'Sync Failed'
+                              : cloudSyncUiState === 'paused'
+                                ? 'Sync Paused - Retry Soon'
+                                : cloudSyncUiState === 'unauthorized'
+                                  ? 'Needs Invite'
+                                  : 'Local Only'}
                   </span>
                 </div>
 

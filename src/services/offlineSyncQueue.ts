@@ -14,6 +14,7 @@ const MAX_QUEUE_LENGTH = 50;
 
 export type CloudSyncUiState =
   | 'synced'
+  | 'saving'
   | 'syncing'
   | 'pending'
   | 'failed'
@@ -295,6 +296,7 @@ export function saveLocalAndQueueSync(params: {
   queued: boolean;
   queue: PendingSyncOperation[];
   nextHash: string;
+  targetDocIds: string[];
 } {
   const { prevState, nextState } = params;
 
@@ -306,7 +308,7 @@ export function saveLocalAndQueueSync(params: {
 
   const existingQueue = loadPendingQueue();
   if (changedDocIds.length === 0 && computeBusinessStateHash(prevState) === nextHash) {
-    return { queued: false, queue: existingQueue, nextHash };
+    return { queued: false, queue: existingQueue, nextHash, targetDocIds: [] };
   }
 
   const targetDocs = changedDocIds.length > 0 ? changedDocIds : ['meta'];
@@ -331,7 +333,7 @@ export function saveLocalAndQueueSync(params: {
 
   const nextQueue = [...existingQueue, op];
   savePendingQueue(nextQueue);
-  return { queued: true, queue: nextQueue, nextHash };
+  return { queued: true, queue: nextQueue, nextHash, targetDocIds: targetDocs };
 }
 
 export function markQueueStatus(
