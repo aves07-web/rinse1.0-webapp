@@ -6,6 +6,8 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromCache,
+  getDocsFromServer,
   onSnapshot,
   query,
   serverTimestamp,
@@ -975,8 +977,36 @@ export async function ensureWorkspaceAccess(
   };
 }
 
+function withFirestoreTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  label: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${timeoutMs}ms.`) as Error & {
+        code?: string;
+      };
+      err.code = 'deadline-exceeded';
+      reject(err);
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        if (timer !== null) clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (timer !== null) clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 /**
- * Atomically writes only the changed partitioned rinse_state documents via writeBatch.
+ * Atomically writes only the changed partitioned rinse_state documents.
+ * Uses direct setDoc/deleteDoc for single-doc changes and writeBatch for multi-doc changes.
  * Enforces a strict revision guard (rejects if remote syncRevision >= target or > localBaseRevision)
  * and a business-hash kill-switch (never writes unless computeBusinessStateHash differs from lastSyncedJson).
  * Cleans up any previously known overflow chunk documents that are no longer needed.
@@ -1058,12 +1088,16 @@ export async function saveStateToFirestoreBatch(params: {
     };
   }
 
-  // Kill-switch #2b: verify live remote meta.syncRevision before committing writeBatch so stale cached tabs cannot overwrite newer state
+  // Kill-switch #2b: verify live remote meta.syncRevision before committing so stale cached tabs cannot overwrite newer state
   try {
     const metaRef = doc(db, RINSE_STATE_COLLECTION, 'meta');
     let metaSnap;
     try {
-      metaSnap = await getDocFromServer(metaRef);
+      metaSnap = await withFirestoreTimeout(
+        getDocFromServer(metaRef),
+        3_500,
+        'Firestore meta preflight'
+      );
     } catch (metaErr) {
       const metaCode = extractFirestoreErrorCode(metaErr);
       const errText = (metaErr instanceof Error ? metaErr.message : String(metaErr)).toLowerCase();
@@ -1108,12 +1142,13 @@ export async function saveStateToFirestoreBatch(params: {
       outerCode === 'deadline-exceeded' ||
       errText.includes('client is offline') ||
       errText.includes('failed to fetch') ||
+      errText.includes('timed out') ||
       errText.includes('unavailable');
     if (!isTransientMeta) {
-      console.error('[Rinse Sync] Aborting batch due to meta lookup error:', outerCode, outerMetaErr);
+      console.error('[Rinse Sync] Aborting write due to meta lookup error:', outerCode, outerMetaErr);
       throw outerMetaErr;
     }
-    console.warn('[Rinse Sync] Transient meta lookup failure; proceeding with batch write:', outerCode || errText);
+    console.warn('[Rinse Sync] Transient meta lookup failure; proceeding with write:', outerCode || errText);
   }
 
   const nextDocIds = serializedDocs.map((d) => d.docId);
@@ -1165,18 +1200,29 @@ export async function saveStateToFirestoreBatch(params: {
   }
 
   try {
-    for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
-      const slice = ops.slice(i, i + MAX_BATCH_OPS);
-      const batch = writeBatch(db);
-      for (const op of slice) {
-        const ref = doc(db, RINSE_STATE_COLLECTION, op.docId);
-        if (op.kind === 'set') {
-          batch.set(ref, op.data);
-        } else {
-          batch.delete(ref);
-        }
+    if (ops.length === 1) {
+      // Single-document update resolves directly via setDoc/deleteDoc without blocking on Listen/channel
+      const singleOp = ops[0];
+      const ref = doc(db, RINSE_STATE_COLLECTION, singleOp.docId);
+      if (singleOp.kind === 'set') {
+        await setDoc(ref, singleOp.data);
+      } else {
+        await deleteDoc(ref);
       }
-      await batch.commit();
+    } else {
+      for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
+        const slice = ops.slice(i, i + MAX_BATCH_OPS);
+        const batch = writeBatch(db);
+        for (const op of slice) {
+          const ref = doc(db, RINSE_STATE_COLLECTION, op.docId);
+          if (op.kind === 'set') {
+            batch.set(ref, op.data);
+          } else {
+            batch.delete(ref);
+          }
+        }
+        await batch.commit();
+      }
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, RINSE_STATE_COLLECTION);
@@ -1274,6 +1320,84 @@ export async function migrateLocalStorageToFirestoreIfNeeded(params: {
     businessJson: batchResult.businessJson,
     syncRevision: nextRevision,
   };
+}
+
+/**
+ * Fast one-shot read from Firestore's local IndexedDB cache so the dashboard
+ * renders real business data immediately on reload (never Tk 0.00 while syncing).
+ */
+export async function fetchRinseStateFromCache(params: {
+  user: User;
+  workspace: WorkspaceContext;
+}): Promise<RemoteStateSnapshot | null> {
+  const { user, workspace } = params;
+  const colRef = collection(db, RINSE_STATE_COLLECTION);
+  const q = workspace.isBootstrappedAdmin
+    ? colRef
+    : query(colRef, where('memberUids', 'array-contains', user.uid));
+
+  try {
+    const querySnapshot = await getDocsFromCache(q);
+    if (querySnapshot.empty) return null;
+    const rawDocs = querySnapshot.docs.map((d) => ({
+      id: d.id,
+      data: d.data() as Record<string, unknown>,
+    }));
+    const assembled = assembleErpStateFromDocs(rawDocs);
+    if (!assembled) return null;
+    return {
+      ...assembled,
+      fromCache: true,
+      hasPendingWrites: querySnapshot.metadata.hasPendingWrites,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fast one-shot read directly from the Firestore server with a strict timeout
+ * (default 4s) so initial load and "Sync Now" never stall waiting for Listen/channel.
+ */
+export async function fetchRinseStateFromServer(params: {
+  user: User;
+  workspace: WorkspaceContext;
+  timeoutMs?: number;
+}): Promise<{ status: 'data'; snapshot: RemoteStateSnapshot } | { status: 'empty' }> {
+  const { user, workspace, timeoutMs = 4_000 } = params;
+  const colRef = collection(db, RINSE_STATE_COLLECTION);
+  const q = workspace.isBootstrappedAdmin
+    ? colRef
+    : query(colRef, where('memberUids', 'array-contains', user.uid));
+
+  try {
+    const querySnapshot = await withFirestoreTimeout(
+      getDocsFromServer(q),
+      timeoutMs,
+      'Firestore server fetch'
+    );
+    if (querySnapshot.empty) {
+      return { status: 'empty' };
+    }
+    const rawDocs = querySnapshot.docs.map((d) => ({
+      id: d.id,
+      data: d.data() as Record<string, unknown>,
+    }));
+    const assembled = assembleErpStateFromDocs(rawDocs);
+    if (!assembled) {
+      return { status: 'empty' };
+    }
+    return {
+      status: 'data',
+      snapshot: {
+        ...assembled,
+        fromCache: false,
+        hasPendingWrites: false,
+      },
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, RINSE_STATE_COLLECTION);
+  }
 }
 
 /**

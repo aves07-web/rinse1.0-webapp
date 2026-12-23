@@ -9,6 +9,7 @@ import {
 import {
   doc,
   type Firestore,
+  type FirestoreSettings,
   getDocFromServer,
   getFirestore,
   initializeFirestore,
@@ -21,36 +22,33 @@ const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 // CRITICAL: Pass firestoreDatabaseId so Firestore connects to the provisioned named database.
 // Use Firestore's native IndexedDB persistence with multi-tab coordination (no 5 MB localStorage cap).
-// Enable experimentalAutoDetectLongPolling so Firestore automatically falls back from broken
-// HTTP/3 QUIC streaming to reliable long-polling when a network/router/proxy drops UDP packets.
+// Explicitly force standard XHR long-polling (experimentalForceLongPolling: true) and disable fetch
+// streams (useFetchStreams: false) so Listen/channel does not hang for 45s+ on QUIC/HTTP3 proxies.
 function createFirestoreDb(): Firestore {
   if (typeof window === 'undefined') {
     return getFirestore(app, firebaseConfig.firestoreDatabaseId);
   }
+  const primarySettings = {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
+    experimentalForceLongPolling: true,
+    useFetchStreams: false,
+  } as FirestoreSettings;
+
   try {
-    return initializeFirestore(
-      app,
-      {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-        experimentalAutoDetectLongPolling: true,
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
+    return initializeFirestore(app, primarySettings, firebaseConfig.firestoreDatabaseId);
   } catch (err) {
     console.warn(
       '[Rinse Firestore] Multi-tab IndexedDB cache unavailable; falling back to default Firestore instance:',
       err
     );
     try {
-      return initializeFirestore(
-        app,
-        {
-          experimentalAutoDetectLongPolling: true,
-        },
-        firebaseConfig.firestoreDatabaseId
-      );
+      const fallbackSettings = {
+        experimentalForceLongPolling: true,
+        useFetchStreams: false,
+      } as FirestoreSettings;
+      return initializeFirestore(app, fallbackSettings, firebaseConfig.firestoreDatabaseId);
     } catch {
       return getFirestore(app, firebaseConfig.firestoreDatabaseId);
     }
