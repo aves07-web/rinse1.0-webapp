@@ -10,8 +10,11 @@ import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
+  extractFirestoreErrorCode,
   handleFirestoreError,
+  isSessionQuotaExhausted,
   logFirestoreWrite,
+  markSessionQuotaExhausted,
   OperationType,
 } from '../firebase';
 import type { MaintenanceControlState, StealthDeveloperSession } from '../types/erp';
@@ -23,8 +26,50 @@ export const SYSTEM_CONTROL_COLLECTION = 'system_control';
 export const MAINTENANCE_DOC_ID = 'maintenance';
 export const DEV_AUTH_DOC_ID = 'dev_auth';
 export const STEALTH_DEV_SESSION_KEY = 'rinse_stealth_dev_session_v1';
+const MAINTENANCE_CACHE_KEY = 'rinse_maintenance_cache_v1';
+const MAINTENANCE_CACHE_TTL_MS = 20 * 60 * 1000; // 20 minutes
+
+let inMemoryMaintenanceCache: { state: MaintenanceControlState; fetchedAtMs: number } | null = null;
+let hasFetchedMaintenanceThisSession = false;
 
 const PBKDF2_ITERATIONS = 100_000;
+
+function readCachedMaintenance(): MaintenanceControlState | null {
+  const now = Date.now();
+  if (inMemoryMaintenanceCache && now - inMemoryMaintenanceCache.fetchedAtMs < MAINTENANCE_CACHE_TTL_MS) {
+    return inMemoryMaintenanceCache.state;
+  }
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.sessionStorage.getItem(MAINTENANCE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { state?: MaintenanceControlState; fetchedAtMs?: number };
+    if (
+      parsed &&
+      parsed.state &&
+      typeof parsed.fetchedAtMs === 'number' &&
+      now - parsed.fetchedAtMs < MAINTENANCE_CACHE_TTL_MS
+    ) {
+      inMemoryMaintenanceCache = { state: parsed.state, fetchedAtMs: parsed.fetchedAtMs };
+      return parsed.state;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedMaintenance(state: MaintenanceControlState): void {
+  const entry = { state, fetchedAtMs: Date.now() };
+  inMemoryMaintenanceCache = entry;
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(MAINTENANCE_CACHE_KEY, JSON.stringify(entry));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function getDefaultMaintenanceState(): MaintenanceControlState {
   return {
@@ -138,16 +183,49 @@ export function subscribeMaintenanceControl(
   );
 }
 
-export async function fetchMaintenanceControlOnce(): Promise<MaintenanceControlState> {
-  const path = `${SYSTEM_CONTROL_COLLECTION}/${MAINTENANCE_DOC_ID}`;
+export async function fetchMaintenanceControlOnce(opts?: {
+  forceRefresh?: boolean;
+}): Promise<{ state: MaintenanceControlState; quotaExhausted: boolean }> {
+  const cached = !opts?.forceRefresh ? readCachedMaintenance() : null;
+  if (cached) {
+    hasFetchedMaintenanceThisSession = true;
+    return { state: cached, quotaExhausted: false };
+  }
+  if (!opts?.forceRefresh && hasFetchedMaintenanceThisSession) {
+    return {
+      state: inMemoryMaintenanceCache?.state || getDefaultMaintenanceState(),
+      quotaExhausted: isSessionQuotaExhausted(),
+    };
+  }
+  if (isSessionQuotaExhausted()) {
+    return { state: inMemoryMaintenanceCache?.state || getDefaultMaintenanceState(), quotaExhausted: true };
+  }
+
+  hasFetchedMaintenanceThisSession = true;
   try {
     const snap = await getDoc(doc(db, SYSTEM_CONTROL_COLLECTION, MAINTENANCE_DOC_ID));
-    if (!snap.exists()) {
-      return getDefaultMaintenanceState();
-    }
-    return parseMaintenanceSnapshot(snap.data() as Record<string, unknown>);
+    const nextState = snap.exists()
+      ? parseMaintenanceSnapshot(snap.data() as Record<string, unknown>)
+      : getDefaultMaintenanceState();
+    writeCachedMaintenance(nextState);
+    return { state: nextState, quotaExhausted: false };
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
+    const code = extractFirestoreErrorCode(error);
+    if (code === 'resource-exhausted') {
+      markSessionQuotaExhausted();
+      console.warn(
+        '[Rinse Maintenance] Quota exhausted reading system_control/maintenance; falling back to cached/default state.'
+      );
+      return {
+        state: inMemoryMaintenanceCache?.state || getDefaultMaintenanceState(),
+        quotaExhausted: true,
+      };
+    }
+    console.warn(`[Rinse Maintenance] One-shot read failed (${code || 'unknown'}):`, error);
+    return {
+      state: inMemoryMaintenanceCache?.state || getDefaultMaintenanceState(),
+      quotaExhausted: false,
+    };
   }
 }
 
@@ -172,12 +250,14 @@ export async function saveMaintenanceControl(params: {
       message: cleanMessage,
       updatedAt: serverTimestamp(),
     });
-    return {
+    const nextState: MaintenanceControlState = {
       isActive: Boolean(params.isActive),
       endTime: cleanEndTime,
       message: cleanMessage,
       updatedAtMs: Date.now(),
     };
+    writeCachedMaintenance(nextState);
+    return nextState;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

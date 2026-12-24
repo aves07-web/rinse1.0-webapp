@@ -56,11 +56,12 @@ service cloud.firestore {
     }
 
     function isWorkspacePrimaryMember() {
+      let ws = get(/databases/$(database)/documents/workspace_config/primary);
       return isEmailVerified()
-        && exists(/databases/$(database)/documents/workspace_config/primary)
+        && ws != null
         && (
-          request.auth.uid in get(/databases/$(database)/documents/workspace_config/primary).data.memberUids
-          || get(/databases/$(database)/documents/workspace_config/primary).data.ownerUid == request.auth.uid
+          request.auth.uid in ws.data.memberUids
+          || ws.data.ownerUid == request.auth.uid
         );
     }
 
@@ -241,9 +242,10 @@ service cloud.firestore {
       allow get: if isEmailVerified()
         && workspaceId == 'primary'
         && (
-          isAdmin()
+          isBootstrappedAdmin()
           || request.auth.uid in existing().memberUids
           || existing().ownerUid == request.auth.uid
+          || isAdmin()
           || isInvitedEmail()
         );
       allow list: if false;
@@ -266,7 +268,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && (
           (
-            (isAdmin() || existing().ownerUid == request.auth.uid)
+            (isBootstrappedAdmin() || existing().ownerUid == request.auth.uid || isAdmin())
             && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
           )
           || (
@@ -284,7 +286,7 @@ service cloud.firestore {
     match /workspace_invites/{inviteEmail} {
       allow get: if isEmailVerified()
         && isValidEmailDocId(inviteEmail)
-        && (isAdmin() || request.auth.token.email == inviteEmail);
+        && (request.auth.token.email == inviteEmail || isBootstrappedAdmin() || isAdmin());
       allow list: if isEmailVerified()
         && (
           isBootstrappedAdmin()
@@ -306,9 +308,10 @@ service cloud.firestore {
       allow get: if isEmailVerified()
         && isValidId(docId)
         && (
-          isAdmin()
+          isBootstrappedAdmin()
           || request.auth.uid in existing().memberUids
           || existing().ownerUid == request.auth.uid
+          || isAdmin()
           || isWorkspacePrimaryMember()
         );
       // Zero get()/exists() in allow list; client filters via memberUids/ownerUid unless bootstrapped admin
@@ -322,7 +325,8 @@ service cloud.firestore {
         && isValidId(docId)
         && isValidRinseStateDoc(incoming())
         && (
-          isAdmin()
+          isBootstrappedAdmin()
+          || isAdmin()
           || isWorkspacePrimaryMember()
           || (
             incoming().ownerUid == request.auth.uid
@@ -336,7 +340,13 @@ service cloud.firestore {
         && incoming().ownerUid == existing().ownerUid
         && (
           (
-            (isAdmin() || request.auth.uid in existing().memberUids || isWorkspacePrimaryMember())
+            (
+              isBootstrappedAdmin()
+              || request.auth.uid in existing().memberUids
+              || existing().ownerUid == request.auth.uid
+              || isAdmin()
+              || isWorkspacePrimaryMember()
+            )
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'section',
               'chunkIndex',
@@ -365,7 +375,13 @@ service cloud.firestore {
         );
       allow delete: if isEmailVerified()
         && isValidId(docId)
-        && (isAdmin() || request.auth.uid in existing().memberUids || isWorkspacePrimaryMember());
+        && (
+          isBootstrappedAdmin()
+          || request.auth.uid in existing().memberUids
+          || existing().ownerUid == request.auth.uid
+          || isAdmin()
+          || isWorkspacePrimaryMember()
+        );
     }
 
     // 6. Serverless Maintenance Control & Admin-Only Stealth Developer Credential Hash

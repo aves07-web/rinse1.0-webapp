@@ -1,6 +1,7 @@
 import type { ErpState } from '../types/erp';
 import { recalculateAccountBalancesFromJournals } from '../utils/accounting';
 import { migrateErpState } from '../utils/migration';
+import { isResourceExhaustedError } from '../firebase';
 import {
   computeBusinessStateHash,
   computeSectionHashes,
@@ -11,6 +12,15 @@ export const OFFLINE_WORKING_STATE_KEY = 'rinse_offline_working_state_v1';
 export const PENDING_SYNC_QUEUE_KEY = 'rinse_pending_sync_queue_v1';
 export const SYNC_DIAGNOSTICS_KEY = 'rinse_sync_diagnostics_v1';
 const MAX_QUEUE_LENGTH = 50;
+
+const OUTBOX_DB_NAME = 'rinse_offline_outbox_db';
+const OUTBOX_DB_VERSION = 1;
+const OUTBOX_STORE_NAME = 'pending_changes';
+const OUTBOX_RECORD_KEY = 'latest_pending_state';
+
+export function isQuotaExhaustedError(error: unknown): boolean {
+  return isResourceExhaustedError(error);
+}
 
 export type CloudSyncUiState =
   | 'synced'
@@ -236,9 +246,134 @@ export function savePendingQueue(queue: PendingSyncOperation[]): void {
   safeLocalSet(PENDING_SYNC_QUEUE_KEY, JSON.stringify(compacted));
 }
 
+export interface IndexedDbOutboxRecord {
+  state: ErpState;
+  savedAt: string;
+  baselineRevision: number;
+  baselineBusinessJson: string;
+  baselineSectionHashes: Record<string, string>;
+  pendingOps: PendingSyncOperation[];
+}
+
+function openOutboxDb(): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !window.indexedDB) {
+      resolve(null);
+      return;
+    }
+    try {
+      const request = window.indexedDB.open(OUTBOX_DB_NAME, OUTBOX_DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(OUTBOX_STORE_NAME)) {
+          db.createObjectStore(OUTBOX_STORE_NAME);
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => {
+        console.warn('[Rinse Outbox] IndexedDB unavailable:', request.error);
+        resolve(null);
+      };
+    } catch (err) {
+      console.warn('[Rinse Outbox] IndexedDB open failed (non-fatal):', err);
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Safely persists pending unsynced state edits in a dedicated IndexedDB outbox
+ * (never in 5 MB localStorage, and never touches Firestore's own IndexedDB cache).
+ */
+export async function saveQueuedStateToIndexedDB(
+  record: IndexedDbOutboxRecord
+): Promise<boolean> {
+  const db = await openOutboxDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OUTBOX_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(OUTBOX_STORE_NAME);
+      store.put(record, OUTBOX_RECORD_KEY);
+      tx.oncomplete = () => {
+        db.close();
+        resolve(true);
+      };
+      tx.onerror = () => {
+        console.warn('[Rinse Outbox] Failed to save queued changes to IndexedDB:', tx.error);
+        db.close();
+        resolve(false);
+      };
+    } catch (err) {
+      console.warn('[Rinse Outbox] IndexedDB write exception (non-fatal):', err);
+      db.close();
+      resolve(false);
+    }
+  });
+}
+
+/**
+ * Reads any unsynced edits saved locally in the IndexedDB outbox.
+ */
+export async function loadQueuedStateFromIndexedDB(): Promise<IndexedDbOutboxRecord | null> {
+  const db = await openOutboxDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OUTBOX_STORE_NAME, 'readonly');
+      const store = tx.objectStore(OUTBOX_STORE_NAME);
+      const req = store.get(OUTBOX_RECORD_KEY);
+      req.onsuccess = () => {
+        const val = req.result as IndexedDbOutboxRecord | undefined;
+        db.close();
+        if (val && val.state && typeof val.savedAt === 'string') {
+          resolve(val);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => {
+        db.close();
+        resolve(null);
+      };
+    } catch {
+      db.close();
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * Removes the pending outbox snapshot ONLY after Firestore has confirmed the write.
+ * Never clears Firestore's own IndexedDB cache.
+ */
+export async function clearQueuedStateFromIndexedDB(): Promise<void> {
+  const db = await openOutboxDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(OUTBOX_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(OUTBOX_STORE_NAME);
+      store.delete(OUTBOX_RECORD_KEY);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    } catch {
+      db.close();
+      resolve();
+    }
+  });
+}
+
 /**
  * Legacy localStorage full-state snapshot loader kept as a safe null stub.
- * Offline caching is now handled by Firestore's native IndexedDB multi-tab cache.
+ * Offline caching is now handled by Firestore's native IndexedDB multi-tab cache
+ * and the dedicated IndexedDB outbox above.
  */
 export function loadOfflineSnapshot(): OfflineWorkingSnapshot | null {
   return null;
@@ -246,7 +381,7 @@ export function loadOfflineSnapshot(): OfflineWorkingSnapshot | null {
 
 /**
  * Full-state localStorage mirroring is intentionally disabled to prevent QuotaExceededError.
- * Firestore's native IndexedDB persistence handles offline state caching.
+ * Use saveQueuedStateToIndexedDB() for unsynced local edits.
  */
 export function saveOfflineSnapshot(_snapshot: OfflineWorkingSnapshot): void {
   // no-op: never mirror full ERP state into 5 MB localStorage

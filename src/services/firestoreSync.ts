@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromCache,
   getDocFromServer,
   getDocs,
   getDocsFromCache,
@@ -22,7 +23,10 @@ import {
   db,
   extractFirestoreErrorCode,
   handleFirestoreError,
+  isResourceExhaustedError,
+  isSessionQuotaExhausted,
   logFirestoreWrite,
+  markSessionQuotaExhausted,
   OperationType,
 } from '../firebase';
 import { INITIAL_ERP_STATE } from '../data/seedData';
@@ -770,13 +774,114 @@ function assembleErpStateFromDocs(
   };
 }
 
+const WORKSPACE_ACCESS_CACHE_KEY = 'rinse_workspace_access_cache_v1';
+const WORKSPACE_ACCESS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const USER_PROFILE_SYNCED_KEY = 'rinse_user_profile_synced_v1';
+
+interface VerifiedProfileRecord {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string;
+  verifiedAtMs: number;
+}
+
+const inMemoryWorkspaceAccess = new Map<string, { context: WorkspaceContext; cachedAtMs: number }>();
+const inMemoryVerifiedProfiles = new Map<string, VerifiedProfileRecord>();
+
+function readVerifiedProfile(uid: string): VerifiedProfileRecord | null {
+  const mem = inMemoryVerifiedProfiles.get(uid);
+  if (mem) return mem;
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(USER_PROFILE_SYNCED_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<VerifiedProfileRecord>;
+    if (parsed && parsed.uid === uid && typeof parsed.email === 'string') {
+      const rec: VerifiedProfileRecord = {
+        uid: parsed.uid,
+        email: parsed.email,
+        displayName: typeof parsed.displayName === 'string' ? parsed.displayName : '',
+        photoURL: typeof parsed.photoURL === 'string' ? parsed.photoURL : '',
+        verifiedAtMs: typeof parsed.verifiedAtMs === 'number' ? parsed.verifiedAtMs : Date.now(),
+      };
+      inMemoryVerifiedProfiles.set(uid, rec);
+      return rec;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeVerifiedProfile(record: VerifiedProfileRecord): void {
+  inMemoryVerifiedProfiles.set(record.uid, record);
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(USER_PROFILE_SYNCED_KEY, JSON.stringify(record));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readCachedWorkspaceAccess(uid: string): WorkspaceContext | null {
+  const mem = inMemoryWorkspaceAccess.get(uid);
+  if (mem && Date.now() - mem.cachedAtMs < WORKSPACE_ACCESS_CACHE_TTL_MS) {
+    return mem.context;
+  }
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.sessionStorage.getItem(WORKSPACE_ACCESS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      uid?: string;
+      context?: WorkspaceContext;
+      cachedAtMs?: number;
+    };
+    if (
+      parsed &&
+      parsed.uid === uid &&
+      parsed.context &&
+      typeof parsed.cachedAtMs === 'number' &&
+      Date.now() - parsed.cachedAtMs < WORKSPACE_ACCESS_CACHE_TTL_MS
+    ) {
+      inMemoryWorkspaceAccess.set(uid, { context: parsed.context, cachedAtMs: parsed.cachedAtMs });
+      return parsed.context;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedWorkspaceAccess(uid: string, context: WorkspaceContext): void {
+  const cachedAtMs = Date.now();
+  inMemoryWorkspaceAccess.set(uid, { context, cachedAtMs });
+  try {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(
+        WORKSPACE_ACCESS_CACHE_KEY,
+        JSON.stringify({ uid, context, cachedAtMs })
+      );
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 /**
  * Ensures the signed-in Google user has a profile document and checks / initializes
- * workspace access without ever writing demo ERP records.
+ * workspace access using cache-first reads (30-min sessionStorage cache + IndexedDB cache)
+ * without ever writing demo ERP records or burning daily read/write quota.
  */
 export async function ensureWorkspaceAccess(
-  user: User
-): Promise<{ authorized: true; context: WorkspaceContext } | { authorized: false; reason: string }> {
+  user: User,
+  opts?: { forceRefresh?: boolean }
+): Promise<
+  | { authorized: true; context: WorkspaceContext }
+  | { authorized: false; reason: string; quotaExhausted?: boolean }
+> {
   const email = (user.email || '').trim().toLowerCase();
   if (!user.emailVerified || !email) {
     return {
@@ -786,54 +891,175 @@ export async function ensureWorkspaceAccess(
   }
 
   const isBootstrappedAdmin = email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
-  const userDocPath = `${USERS_COLLECTION}/${user.uid}`;
 
-  // 1. Upsert private user profile only when fields actually changed (avoids startup write quota burn)
-  try {
-    const userRef = doc(db, USERS_COLLECTION, user.uid);
-    const userSnap = await getDoc(userRef);
-    const nextDisplayName = (user.displayName || email.split('@')[0] || 'User').slice(0, 120);
-    const nextPhotoUrl = user.photoURL ? user.photoURL.slice(0, 1000) : '';
-    if (!userSnap.exists()) {
-      logFirestoreWrite('profile-create', userDocPath);
-      await setDoc(userRef, {
+  // Fast path: reuse verified workspace context from sessionStorage (saves 3–4 Firestore reads per reload)
+  if (!opts?.forceRefresh) {
+    const cachedCtx = readCachedWorkspaceAccess(user.uid);
+    if (cachedCtx) {
+      return { authorized: true, context: cachedCtx };
+    }
+  }
+
+  const userDocPath = `${USERS_COLLECTION}/${user.uid}`;
+  const wsPath = `${WORKSPACE_CONFIG_COLLECTION}/${WORKSPACE_PRIMARY_DOC}`;
+  const wsRef = doc(db, WORKSPACE_CONFIG_COLLECTION, WORKSPACE_PRIMARY_DOC);
+
+  // If daily quota is already known exhausted in this session, fall back to IndexedDB cache only
+  if (isSessionQuotaExhausted()) {
+    try {
+      const cachedWs = await getDocFromCache(wsRef);
+      if (cachedWs.exists()) {
+        const rawWs = cachedWs.data();
+        const fallbackCtx: WorkspaceContext = {
+          ownerUid: String(rawWs.ownerUid || user.uid),
+          memberUids: Array.isArray(rawWs.memberUids)
+            ? rawWs.memberUids.map(String)
+            : [user.uid],
+          isAdmin: isBootstrappedAdmin || rawWs.ownerUid === user.uid,
+          isBootstrappedAdmin,
+        };
+        return { authorized: true, context: fallbackCtx };
+      }
+    } catch {
+      // no cached workspace doc
+    }
+    if (isBootstrappedAdmin) {
+      return {
+        authorized: true,
+        context: {
+          ownerUid: user.uid,
+          memberUids: [user.uid],
+          isAdmin: true,
+          isBootstrappedAdmin: true,
+        },
+      };
+    }
+    return {
+      authorized: false,
+      quotaExhausted: true,
+      reason: 'Daily database quota reached — resets at 2:00 PM BST. Working in offline mode.',
+    };
+  }
+
+  // 1. Verify/upsert private user profile ONLY if not already verified locally OR email/displayName/photoURL changed.
+  // Eliminates repeated getDoc/setDoc calls on users/{uid} across reloads, auth refreshes, and sync cycles.
+  const nextDisplayName = (user.displayName || email.split('@')[0] || 'User').slice(0, 120);
+  const nextPhotoUrl = user.photoURL ? user.photoURL.slice(0, 1000) : '';
+  const prevVerified = readVerifiedProfile(user.uid);
+  const profileAlreadySynced =
+    !opts?.forceRefresh &&
+    prevVerified !== null &&
+    prevVerified.email === email &&
+    prevVerified.displayName === nextDisplayName &&
+    prevVerified.photoURL === nextPhotoUrl;
+
+  if (!profileAlreadySynced) {
+    try {
+      const userRef = doc(db, USERS_COLLECTION, user.uid);
+      let userSnap = null;
+      if (!opts?.forceRefresh) {
+        try {
+          userSnap = await getDocFromCache(userRef);
+        } catch {
+          userSnap = null;
+        }
+      }
+      if (!userSnap || !userSnap.exists()) {
+        userSnap = await getDoc(userRef);
+        if (!userSnap.exists()) {
+          logFirestoreWrite('profile-create', userDocPath);
+          await setDoc(userRef, {
+            uid: user.uid,
+            email,
+            displayName: nextDisplayName,
+            ...(nextPhotoUrl ? { photoURL: nextPhotoUrl } : {}),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          const existingProfile = userSnap.data();
+          const profileChanged =
+            existingProfile.email !== email ||
+            existingProfile.displayName !== nextDisplayName ||
+            (existingProfile.photoURL || '') !== nextPhotoUrl;
+          if (profileChanged) {
+            logFirestoreWrite('profile-update', userDocPath);
+            await updateDoc(userRef, {
+              email,
+              displayName: nextDisplayName,
+              ...(nextPhotoUrl ? { photoURL: nextPhotoUrl } : {}),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+      } else {
+        const existingProfile = userSnap.data();
+        const profileChanged =
+          existingProfile.email !== email ||
+          existingProfile.displayName !== nextDisplayName ||
+          (existingProfile.photoURL || '') !== nextPhotoUrl;
+        if (profileChanged) {
+          logFirestoreWrite('profile-update', userDocPath);
+          await updateDoc(userRef, {
+            email,
+            displayName: nextDisplayName,
+            ...(nextPhotoUrl ? { photoURL: nextPhotoUrl } : {}),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      writeVerifiedProfile({
         uid: user.uid,
         email,
         displayName: nextDisplayName,
-        ...(nextPhotoUrl ? { photoURL: nextPhotoUrl } : {}),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        photoURL: nextPhotoUrl,
+        verifiedAtMs: Date.now(),
       });
-    } else {
-      const existingProfile = userSnap.data();
-      const profileChanged =
-        existingProfile.email !== email ||
-        existingProfile.displayName !== nextDisplayName ||
-        (existingProfile.photoURL || '') !== nextPhotoUrl;
-      if (profileChanged) {
-        logFirestoreWrite('profile-update', userDocPath);
-        await updateDoc(userRef, {
-          email,
-          displayName: nextDisplayName,
-          ...(nextPhotoUrl ? { photoURL: nextPhotoUrl } : {}),
-          updatedAt: serverTimestamp(),
-        });
+    } catch (err) {
+      if (isResourceExhaustedError(err)) {
+        markSessionQuotaExhausted();
+        console.warn(
+          `[Rinse Sync] Quota exhausted updating ${userDocPath}; continuing in offline cache mode.`
+        );
+        if (isBootstrappedAdmin) {
+          return {
+            authorized: true,
+            context: {
+              ownerUid: user.uid,
+              memberUids: [user.uid],
+              isAdmin: true,
+              isBootstrappedAdmin: true,
+            },
+          };
+        }
+        return {
+          authorized: false,
+          quotaExhausted: true,
+          reason: 'Offline / Quota Limit – Changes Saved Locally',
+        };
       }
+      handleFirestoreError(err, OperationType.WRITE, userDocPath);
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, userDocPath);
   }
 
-  // 2. Check or atomically bootstrap workspace_config/primary + admins/{uid}
-  const wsPath = `${WORKSPACE_CONFIG_COLLECTION}/${WORKSPACE_PRIMARY_DOC}`;
+  // 2. Check or atomically bootstrap workspace_config/primary + admins/{uid} (cache-first)
   let wsData: {
     ownerUid: string;
     memberUids: string[];
   } | null = null;
 
   try {
-    const wsRef = doc(db, WORKSPACE_CONFIG_COLLECTION, WORKSPACE_PRIMARY_DOC);
-    const wsSnap = await getDoc(wsRef);
+    let wsSnap = null;
+    if (!opts?.forceRefresh) {
+      try {
+        wsSnap = await getDocFromCache(wsRef);
+      } catch {
+        wsSnap = null;
+      }
+    }
+    if (!wsSnap || !wsSnap.exists()) {
+      wsSnap = await getDoc(wsRef);
+    }
 
     if (!wsSnap.exists()) {
       // Atomic first-owner bootstrap (workspace_config/primary + admins/{uid})
@@ -856,14 +1082,16 @@ export async function ensureWorkspaceAccess(
         createdAt: serverTimestamp(),
       });
       await batch.commit();
+      const createdCtx: WorkspaceContext = {
+        ownerUid: user.uid,
+        memberUids: [user.uid],
+        isAdmin: true,
+        isBootstrappedAdmin,
+      };
+      writeCachedWorkspaceAccess(user.uid, createdCtx);
       return {
         authorized: true,
-        context: {
-          ownerUid: user.uid,
-          memberUids: [user.uid],
-          isAdmin: true,
-          isBootstrappedAdmin,
-        },
+        context: createdCtx,
       };
     }
 
@@ -873,7 +1101,26 @@ export async function ensureWorkspaceAccess(
       memberUids: Array.isArray(rawWs.memberUids) ? rawWs.memberUids.map(String) : [],
     };
   } catch (err) {
-    const code = (err as { code?: string })?.code;
+    const code = extractFirestoreErrorCode(err);
+    if (code === 'resource-exhausted') {
+      markSessionQuotaExhausted();
+      if (isBootstrappedAdmin) {
+        return {
+          authorized: true,
+          context: {
+            ownerUid: user.uid,
+            memberUids: [user.uid],
+            isAdmin: true,
+            isBootstrappedAdmin: true,
+          },
+        };
+      }
+      return {
+        authorized: false,
+        quotaExhausted: true,
+        reason: 'Daily database quota reached — resets at 2:00 PM BST. Working in offline mode.',
+      };
+    }
     if (code === 'permission-denied') {
       return {
         authorized: false,
@@ -981,14 +1228,16 @@ export async function ensureWorkspaceAccess(
     }
   }
 
+  const finalCtx: WorkspaceContext = {
+    ownerUid: wsData.ownerUid,
+    memberUids: memberUids.length > 0 ? memberUids : [wsData.ownerUid || user.uid],
+    isAdmin,
+    isBootstrappedAdmin,
+  };
+  writeCachedWorkspaceAccess(user.uid, finalCtx);
   return {
     authorized: true,
-    context: {
-      ownerUid: wsData.ownerUid,
-      memberUids: memberUids.length > 0 ? memberUids : [wsData.ownerUid || user.uid],
-      isAdmin,
-      isBootstrappedAdmin,
-    },
+    context: finalCtx,
   };
 }
 
@@ -1044,7 +1293,7 @@ export async function saveStateToFirestoreBatch(params: {
   sectionHashes: Record<string, string>;
   businessJson: string;
   writtenCount: number;
-  abortedReason?: 'unchanged-hash' | 'not-synced-yet' | 'stale-revision';
+  abortedReason?: 'unchanged-hash' | 'not-synced-yet' | 'stale-revision' | 'quota-exhausted';
   remoteRevision?: number;
 }> {
   const {
@@ -1062,6 +1311,17 @@ export async function saveStateToFirestoreBatch(params: {
     reason = 'user-edit',
   } = params;
   const { docs: serializedDocs, sectionHashes, businessJson } = serializeStateSectionHashes(state);
+
+  // Kill-switch #0: if session quota circuit breaker is tripped, do zero reads and zero writes
+  if (isSessionQuotaExhausted()) {
+    return {
+      docIds: knownDocIds,
+      sectionHashes: lastSyncedDocs || sectionHashes,
+      businessJson,
+      writtenCount: 0,
+      abortedReason: 'quota-exhausted',
+    };
+  }
 
   // Kill-switch #1: never allow a write unless business state hash differs from lastSyncedJsonRef
   if (!forceAll) {
@@ -1119,13 +1379,14 @@ export async function saveStateToFirestoreBatch(params: {
       const metaCode = extractFirestoreErrorCode(metaErr);
       const errText = (metaErr instanceof Error ? metaErr.message : String(metaErr)).toLowerCase();
       if (
-        metaCode === 'resource-exhausted' ||
+        isResourceExhaustedError(metaErr) ||
         metaCode === 'permission-denied' ||
         metaCode === 'unauthenticated' ||
-        metaCode === 'invalid-argument' ||
-        errText.includes('resource-exhausted') ||
-        errText.includes('quota exceeded')
+        metaCode === 'invalid-argument'
       ) {
+        if (isResourceExhaustedError(metaErr)) {
+          markSessionQuotaExhausted();
+        }
         console.error('[Rinse Sync] Meta preflight failed:', metaCode, metaErr);
         handleFirestoreError(metaErr, OperationType.GET, `${RINSE_STATE_COLLECTION}/meta`);
       }
@@ -1248,6 +1509,9 @@ export async function saveStateToFirestoreBatch(params: {
       }
     }
   } catch (err) {
+    if (isResourceExhaustedError(err)) {
+      markSessionQuotaExhausted();
+    }
     handleFirestoreError(err, OperationType.WRITE, RINSE_STATE_COLLECTION);
   }
 
@@ -1389,6 +1653,13 @@ export async function fetchRinseStateFromServer(params: {
   timeoutMs?: number;
 }): Promise<{ status: 'data'; snapshot: RemoteStateSnapshot } | { status: 'empty' }> {
   const { user, workspace, timeoutMs = 4_000 } = params;
+  if (isSessionQuotaExhausted()) {
+    const quotaErr = new Error('Offline / Quota Limit – Changes Saved Locally') as Error & {
+      code?: string;
+    };
+    quotaErr.code = 'resource-exhausted';
+    throw quotaErr;
+  }
   const colRef = collection(db, RINSE_STATE_COLLECTION);
   const q = workspace.isBootstrappedAdmin
     ? colRef
@@ -1420,12 +1691,26 @@ export async function fetchRinseStateFromServer(params: {
       },
     };
   } catch (error) {
+    if (isResourceExhaustedError(error)) {
+      markSessionQuotaExhausted();
+    }
     handleFirestoreError(error, OperationType.LIST, RINSE_STATE_COLLECTION);
   }
 }
 
+// Module-level singleton guard so only ONE onSnapshot listener can ever be active per session,
+// even under React StrictMode double-mounts or transient reconnects.
+let activeRinseStateListener: {
+  uid: string;
+  unsubscribe: Unsubscribe;
+  onSnapshotState: (snapshot: RemoteStateSnapshot) => void;
+  onEmpty: (meta: { fromCache: boolean }) => void;
+  onError: (err: Error) => void;
+  subscribers: number;
+} | null = null;
+
 /**
- * Subscribes to rinse_state via modular onSnapshot for live multi-user sync.
+ * Subscribes to rinse_state via a single shared modular onSnapshot listener.
  * Never seeds demo or default data if Firestore is empty.
  */
 export function subscribeRinseState(params: {
@@ -1436,18 +1721,57 @@ export function subscribeRinseState(params: {
   onError: (err: Error) => void;
 }): Unsubscribe {
   const { user, workspace, onSnapshotState, onEmpty, onError } = params;
+
+  if (isSessionQuotaExhausted()) {
+    return () => {};
+  }
+
+  // Reuse existing singleton listener for the same user instead of creating duplicate streams
+  if (activeRinseStateListener && activeRinseStateListener.uid === user.uid) {
+    activeRinseStateListener.onSnapshotState = onSnapshotState;
+    activeRinseStateListener.onEmpty = onEmpty;
+    activeRinseStateListener.onError = onError;
+    activeRinseStateListener.subscribers += 1;
+    let released = false;
+    return () => {
+      if (released || !activeRinseStateListener || activeRinseStateListener.uid !== user.uid) return;
+      released = true;
+      activeRinseStateListener.subscribers = Math.max(0, activeRinseStateListener.subscribers - 1);
+      if (activeRinseStateListener.subscribers === 0) {
+        const toClose = activeRinseStateListener.unsubscribe;
+        activeRinseStateListener = null;
+        toClose();
+      }
+    };
+  }
+
+  if (activeRinseStateListener) {
+    const prevClose = activeRinseStateListener.unsubscribe;
+    activeRinseStateListener = null;
+    prevClose();
+  }
+
   const colRef = collection(db, RINSE_STATE_COLLECTION);
   const q = workspace.isBootstrappedAdmin
     ? colRef
     : query(colRef, where('memberUids', 'array-contains', user.uid));
 
-  return onSnapshot(
+  const holder = {
+    uid: user.uid,
+    onSnapshotState,
+    onEmpty,
+    onError,
+    subscribers: 1,
+    unsubscribe: (() => {}) as Unsubscribe,
+  };
+
+  holder.unsubscribe = onSnapshot(
     q,
     (querySnapshot) => {
       const fromCache = querySnapshot.metadata.fromCache;
       const hasPendingWrites = querySnapshot.metadata.hasPendingWrites;
       if (querySnapshot.empty) {
-        onEmpty({ fromCache });
+        holder.onEmpty({ fromCache });
         return;
       }
       const rawDocs = querySnapshot.docs.map((d) => ({
@@ -1456,23 +1780,39 @@ export function subscribeRinseState(params: {
       }));
       const assembled = assembleErpStateFromDocs(rawDocs);
       if (!assembled) {
-        onEmpty({ fromCache });
+        holder.onEmpty({ fromCache });
         return;
       }
-      onSnapshotState({
+      holder.onSnapshotState({
         ...assembled,
         fromCache,
         hasPendingWrites,
       });
     },
     (error) => {
+      if (isResourceExhaustedError(error)) {
+        markSessionQuotaExhausted();
+      }
       try {
         handleFirestoreError(error, OperationType.LIST, RINSE_STATE_COLLECTION);
       } catch (wrapped) {
-        onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+        holder.onError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
       }
     }
   );
+
+  activeRinseStateListener = holder;
+
+  let released = false;
+  return () => {
+    if (released || activeRinseStateListener !== holder) return;
+    released = true;
+    holder.subscribers = Math.max(0, holder.subscribers - 1);
+    if (holder.subscribers === 0) {
+      activeRinseStateListener = null;
+      holder.unsubscribe();
+    }
+  };
 }
 
 export async function listWorkspaceInvites(user: User, isBootstrappedAdmin: boolean): Promise<WorkspaceInviteRecord[]> {

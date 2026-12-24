@@ -161,20 +161,54 @@ export function handleFirestoreError(
   throw new Error(serialized);
 }
 
+let sessionQuotaExhausted = false;
+
+export function isSessionQuotaExhausted(): boolean {
+  return sessionQuotaExhausted;
+}
+
+export function markSessionQuotaExhausted(): void {
+  sessionQuotaExhausted = true;
+}
+
+/**
+ * Resets the session quota circuit breaker strictly for an explicit manual user retry.
+ */
+export function resetSessionQuotaExhausted(): void {
+  sessionQuotaExhausted = false;
+}
+
+export function isResourceExhaustedError(error: unknown): boolean {
+  const code = extractFirestoreErrorCode(error);
+  if (code === 'resource-exhausted') return true;
+  const msg = (error instanceof Error ? error.message : String(error || '')).toLowerCase();
+  return (
+    msg.includes('resource-exhausted') ||
+    msg.includes('quota exceeded') ||
+    msg.includes('free daily read units')
+  );
+}
+
 export async function testConnection(): Promise<void> {
+  if (sessionQuotaExhausted) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return;
   }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
+    if (isResourceExhaustedError(error)) {
+      markSessionQuotaExhausted();
+      console.warn('[Rinse Firestore] Daily quota exhausted during connection check; entering offline mode.');
+      return;
+    }
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.error('Please check your Firebase configuration.');
     }
   }
 }
 
-void testConnection();
+// Intentionally do NOT call testConnection() automatically on boot to avoid burning daily read units.
 
 export async function signInWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
