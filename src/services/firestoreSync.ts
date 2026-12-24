@@ -93,6 +93,7 @@ export interface WorkspaceInviteRecord {
 export interface RemoteStateSnapshot {
   state: ErpState;
   syncRevision: number;
+  remoteUpdatedAtMs?: number;
   originClientId: string;
   docIds: string[];
   sectionHashes: Record<string, string>;
@@ -763,10 +764,14 @@ function assembleErpStateFromDocs(
 
   const finalState = migrateErpState(hydratedInput);
   const { sectionHashes, businessJson } = serializeStateSectionHashes(finalState);
+  const parsedUpdatedAt =
+    typeof finalState.lastUpdatedAt === 'string' ? Date.parse(finalState.lastUpdatedAt) : NaN;
+  const remoteUpdatedAtMs = Number.isFinite(parsedUpdatedAt) ? parsedUpdatedAt : 0;
 
   return {
     state: finalState,
     syncRevision: maxRevision,
+    remoteUpdatedAtMs,
     originClientId: maxRevOriginClientId,
     docIds,
     sectionHashes,
@@ -1268,12 +1273,27 @@ function withFirestoreTimeout<T>(
   });
 }
 
+let consecutiveWriteTimeouts = 0;
+
+export function recordWriteTimeoutFailure(): number {
+  consecutiveWriteTimeouts += 1;
+  if (consecutiveWriteTimeouts >= 2) {
+    markSessionQuotaExhausted();
+  }
+  return consecutiveWriteTimeouts;
+}
+
+export function resetWriteTimeoutFailures(): void {
+  consecutiveWriteTimeouts = 0;
+}
+
 /**
  * Atomically writes only the changed partitioned rinse_state documents.
  * Uses direct setDoc/deleteDoc for single-doc changes and writeBatch for multi-doc changes.
  * Enforces a strict revision guard (rejects if remote syncRevision >= target or > localBaseRevision)
  * and a business-hash kill-switch (never writes unless computeBusinessStateHash differs from lastSyncedJson).
- * Cleans up any previously known overflow chunk documents that are no longer needed.
+ * Only cleans up overflow chunks for a section that was actually modified and strictly shrunk in chunk count.
+ * Never attaches blackbox__* cleanup-chunk deletes to unrelated edits (e.g., customers or settings).
  */
 export async function saveStateToFirestoreBatch(params: {
   state: ErpState;
@@ -1287,12 +1307,14 @@ export async function saveStateToFirestoreBatch(params: {
   lastSyncedDocs?: Record<string, string>;
   lastSyncedJson?: string;
   forceAll?: boolean;
+  blackBoxModified?: boolean;
   reason?: string;
 }): Promise<{
   docIds: string[];
   sectionHashes: Record<string, string>;
   businessJson: string;
   writtenCount: number;
+  isServerConfirmedWrite: boolean;
   abortedReason?: 'unchanged-hash' | 'not-synced-yet' | 'stale-revision' | 'quota-exhausted';
   remoteRevision?: number;
 }> {
@@ -1308,6 +1330,7 @@ export async function saveStateToFirestoreBatch(params: {
     lastSyncedDocs,
     lastSyncedJson,
     forceAll = false,
+    blackBoxModified = false,
     reason = 'user-edit',
   } = params;
   const { docs: serializedDocs, sectionHashes, businessJson } = serializeStateSectionHashes(state);
@@ -1319,6 +1342,7 @@ export async function saveStateToFirestoreBatch(params: {
       sectionHashes: lastSyncedDocs || sectionHashes,
       businessJson,
       writtenCount: 0,
+      isServerConfirmedWrite: false,
       abortedReason: 'quota-exhausted',
     };
   }
@@ -1331,6 +1355,7 @@ export async function saveStateToFirestoreBatch(params: {
         sectionHashes: lastSyncedDocs || sectionHashes,
         businessJson,
         writtenCount: 0,
+        isServerConfirmedWrite: false,
         abortedReason: 'not-synced-yet',
       };
     }
@@ -1340,6 +1365,7 @@ export async function saveStateToFirestoreBatch(params: {
         sectionHashes: lastSyncedDocs || sectionHashes,
         businessJson,
         writtenCount: 0,
+        isServerConfirmedWrite: false,
         abortedReason: 'unchanged-hash',
       };
     }
@@ -1360,6 +1386,7 @@ export async function saveStateToFirestoreBatch(params: {
       sectionHashes: lastSyncedDocs || sectionHashes,
       businessJson,
       writtenCount: 0,
+      isServerConfirmedWrite: false,
       abortedReason: 'stale-revision',
       remoteRevision: remoteSyncRevision,
     };
@@ -1407,6 +1434,7 @@ export async function saveStateToFirestoreBatch(params: {
           sectionHashes: lastSyncedDocs || sectionHashes,
           businessJson,
           writtenCount: 0,
+          isServerConfirmedWrite: false,
           abortedReason: 'stale-revision',
           remoteRevision: liveRemoteRev,
         };
@@ -1431,18 +1459,50 @@ export async function saveStateToFirestoreBatch(params: {
 
   const nextDocIds = serializedDocs.map((d) => d.docId);
   const nextDocIdSet = new Set(nextDocIds);
-  const staleDocIds = knownDocIds.filter((id) => !nextDocIdSet.has(id));
 
   const docsToWrite = serializedDocs.filter(
     (item) => forceAll || !lastSyncedDocs || lastSyncedDocs[item.docId] !== sectionHashes[item.docId]
   );
 
+  // Only allow overflow chunk cleanup for a section that was actually modified in this write
+  // AND strictly shrunk in chunk count. Never run blackbox__* cleanup-chunk on unrelated edits!
+  const modifiedSections = new Set(docsToWrite.map((d) => d.section));
+  const prevChunkCounts = new Map<string, number>();
+  for (const id of knownDocIds) {
+    const sec = id.split('__')[0];
+    prevChunkCounts.set(sec, (prevChunkCounts.get(sec) || 0) + 1);
+  }
+  const nextChunkCounts = new Map<string, number>();
+  for (const id of nextDocIds) {
+    const sec = id.split('__')[0];
+    nextChunkCounts.set(sec, (nextChunkCounts.get(sec) || 0) + 1);
+  }
+
+  const staleDocIds = knownDocIds.filter((id) => {
+    if (nextDocIdSet.has(id)) return false;
+    const sec = id.split('__')[0] as RinseSectionName;
+    const prevCount = prevChunkCounts.get(sec) || 0;
+    const nextCount = nextChunkCounts.get(sec) || 0;
+    if (prevCount <= nextCount) return false;
+    if (sec === 'blackbox') {
+      return blackBoxModified && modifiedSections.has('blackbox');
+    }
+    return modifiedSections.has(sec);
+  });
+
+  const staleDocIdSet = new Set(staleDocIds);
+  // Preserve references to any untouched knownDocIds (including untouched blackbox__* chunks)
+  const finalDocIds = Array.from(
+    new Set([...nextDocIds, ...knownDocIds.filter((id) => !staleDocIdSet.has(id))])
+  );
+
   if (docsToWrite.length === 0 && staleDocIds.length === 0) {
     return {
-      docIds: nextDocIds,
+      docIds: finalDocIds,
       sectionHashes,
       businessJson,
       writtenCount: 0,
+      isServerConfirmedWrite: false,
       abortedReason: 'unchanged-hash',
     };
   }
@@ -1508,18 +1568,23 @@ export async function saveStateToFirestoreBatch(params: {
         await batch.commit();
       }
     }
+    resetWriteTimeoutFailures();
   } catch (err) {
+    const errCode = extractFirestoreErrorCode(err);
     if (isResourceExhaustedError(err)) {
       markSessionQuotaExhausted();
+    } else if (errCode === 'deadline-exceeded') {
+      recordWriteTimeoutFailure();
     }
     handleFirestoreError(err, OperationType.WRITE, RINSE_STATE_COLLECTION);
   }
 
   return {
-    docIds: nextDocIds,
+    docIds: finalDocIds,
     sectionHashes,
     businessJson,
     writtenCount: ops.length,
+    isServerConfirmedWrite: ops.length > 0,
   };
 }
 
@@ -1770,7 +1835,11 @@ export function subscribeRinseState(params: {
     (querySnapshot) => {
       const fromCache = querySnapshot.metadata.fromCache;
       const hasPendingWrites = querySnapshot.metadata.hasPendingWrites;
+      // Never propagate an empty snapshot while Firestore still has uncommitted local writes
       if (querySnapshot.empty) {
+        if (hasPendingWrites) {
+          return;
+        }
         holder.onEmpty({ fromCache });
         return;
       }
@@ -1780,6 +1849,9 @@ export function subscribeRinseState(params: {
       }));
       const assembled = assembleErpStateFromDocs(rawDocs);
       if (!assembled) {
+        if (hasPendingWrites) {
+          return;
+        }
         holder.onEmpty({ fromCache });
         return;
       }

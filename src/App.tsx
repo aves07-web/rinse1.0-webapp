@@ -49,6 +49,8 @@ import {
   fetchRinseStateFromServer,
   FIRESTORE_MIGRATED_KEY,
   migrateLocalStorageToFirestoreIfNeeded,
+  recordWriteTimeoutFailure,
+  resetWriteTimeoutFailures,
   saveStateToFirestoreBatch,
   subscribeRinseState,
   type WorkspaceContext,
@@ -66,18 +68,24 @@ import {
   cleanupLegacyLocalStorageState,
   type CloudSyncUiState,
   computeNextRetryDelayMs,
+  getCurrentOutboxGeneration,
+  hasPendingOutboxInIndexedDB,
+  hasQueuedOutboxInMemory,
   isQuotaExhaustedError,
+  isWriteTimeoutError,
   loadPendingQueue,
   loadQueuedStateFromIndexedDB,
   loadSyncDiagnostics,
   markQueueStatus,
-  mergeRemoteWithOfflineLocal,
+  nextOutboxGeneration,
   type PendingSyncOperation,
   recordSuccessfulSyncWrite,
   recordSyncError,
   saveLocalAndQueueSync,
   saveQueuedStateToIndexedDB,
   type SyncDiagnostics,
+  tryFlushQueuedStateSync,
+  warmOutboxDb,
   withWriteTimeout,
 } from './services/offlineSyncQueue';
 import { AccountingView } from './components/AccountingView';
@@ -498,8 +506,14 @@ export default function App() {
   const saveTimerRef = useRef<number | null>(null);
   const syncRetryTimerRef = useRef<number | null>(null);
   const syncBackoffAttemptRef = useRef<number>(0);
+  const consecutiveWriteTimeoutsRef = useRef<number>(0);
   const isFlushingQueueRef = useRef<boolean>(false);
   const startupSyncStartedUidRef = useRef<string | null>(null);
+  const hasIndexedDbOutboxRef = useRef<boolean>(false);
+  const isDebouncePendingRef = useRef<boolean>(false);
+  const lastLocalEditAtMsRef = useRef<number>(0);
+  const localEditBaseRevisionRef = useRef<number>(0);
+  const serverConfirmedOnceRef = useRef<boolean>(false);
   const latestStateRef = useRef<ErpState>(state);
   latestStateRef.current = state;
   // Stealth Developer session (tab-scoped sessionStorage) & Firestore-synced Maintenance Control
@@ -528,6 +542,8 @@ export default function App() {
   const [syncNextRetryAt, setSyncNextRetryAt] = useState<number | null>(null);
   const [isSyncWriting, setIsSyncWriting] = useState(false);
   const [hasLocalPendingChanges, setHasLocalPendingChanges] = useState(false);
+  const [serverConfirmed, setServerConfirmed] = useState(false);
+  const [isDebouncingLocal, setIsDebouncingLocal] = useState(false);
   const [syncDiagnostics, setSyncDiagnostics] = useState<SyncDiagnostics>(() =>
     loadSyncDiagnostics()
   );
@@ -579,10 +595,11 @@ export default function App() {
   const firestoreStatusRef = useRef(firestoreStatus);
   firestoreStatusRef.current = firestoreStatus;
 
-  // Immediately clean up legacy bloated full-state localStorage keys on startup
-  // (offline caching is now powered by Firestore's native IndexedDB multi-tab persistence).
+  // Immediately clean up legacy bloated full-state localStorage keys and warm the IndexedDB outbox handle
+  // so beforeunload/visibilitychange can flush synchronously.
   useEffect(() => {
     cleanupLegacyLocalStorageState();
+    void warmOutboxDb();
     setLoadedFromServer(true);
   }, []);
 
@@ -634,6 +651,8 @@ export default function App() {
         isFlushingQueueRef.current = false;
         pendingFollowupFlushRef.current = false;
         startupSyncStartedUidRef.current = null;
+        serverConfirmedOnceRef.current = false;
+        setServerConfirmed(false);
         setWorkspaceContext(null);
         setFirestoreStatus('disconnected');
         setFirestoreStatusMessage('');
@@ -643,16 +662,70 @@ export default function App() {
     return () => unsubscribeAuth();
   }, []);
 
-  // Warn before refreshing or closing the tab while uncommitted local edits are still saving
+  // Flush any pending 3500ms debounced or unsynced edits immediately to IndexedDB outbox on
+  // visibilitychange (hidden), pagehide, and beforeunload so no final input is ever lost.
   useEffect(() => {
-    if (typeof window === 'undefined' || !hasLocalPendingChanges) return;
+    if (typeof window === 'undefined') return;
+
+    const flushPendingToOutboxNow = () => {
+      const hasPending =
+        saveTimerRef.current !== null ||
+        isDebouncePendingRef.current ||
+        hasLocalDirtyChangesRef.current ||
+        dirtyForFirestoreRef.current ||
+        hasLocalPendingChangesRef.current ||
+        hasIndexedDbOutboxRef.current ||
+        hasQueuedOutboxInMemory();
+      if (!hasPending) return;
+
+      hasIndexedDbOutboxRef.current = true;
+      const gen = getCurrentOutboxGeneration() || nextOutboxGeneration();
+      tryFlushQueuedStateSync({
+        state: latestStateRef.current,
+        savedAt: new Date().toISOString(),
+        savedAtMs: Date.now(),
+        generation: gen,
+        baselineRevision: syncedRevisionRef.current,
+        baselineBusinessJson: lastSyncedJsonRef.current,
+        baselineSectionHashes: lastSyncedDocsRef.current,
+        pendingOps: loadPendingQueue(),
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingToOutboxNow();
+      }
+    };
+
+    const handlePageHide = () => {
+      flushPendingToOutboxNow();
+    };
+
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      const hasPending =
+        saveTimerRef.current !== null ||
+        isDebouncePendingRef.current ||
+        hasLocalDirtyChangesRef.current ||
+        dirtyForFirestoreRef.current ||
+        hasLocalPendingChangesRef.current ||
+        hasIndexedDbOutboxRef.current ||
+        hasQueuedOutboxInMemory();
+      if (!hasPending) return;
+      flushPendingToOutboxNow();
       e.preventDefault();
       e.returnValue = '';
     };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasLocalPendingChanges]);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
 
   // On authenticated startup: migrate real localStorage records via writeBatch (never seed demo data), then attach onSnapshot
   useEffect(() => {
@@ -745,13 +818,15 @@ export default function App() {
           }
           setSyncDiagnostics(recordSuccessfulSyncWrite());
           setSyncErrorDismissed(false);
-          if (!hadEditsDuringMigration) {
+          if (!hadEditsDuringMigration && !hasIndexedDbOutboxRef.current && !hasQueuedOutboxInMemory()) {
             isApplyingRemoteSnapshotRef.current = true;
             try {
               isRemoteUpdateRef.current = true;
               hasLocalDirtyChangesRef.current = false;
               dirtyForFirestoreRef.current = false;
               setLocalPending(false);
+              serverConfirmedOnceRef.current = true;
+              setServerConfirmed(true);
               latestStateRef.current = migrationResult.state;
               setState(migrationResult.state);
               setPendingQueue(
@@ -762,7 +837,7 @@ export default function App() {
                   confirmedSectionHashes: lastSyncedDocsRef.current,
                 })
               );
-              void clearQueuedStateFromIndexedDB();
+              void clearQueuedStateFromIndexedDB({ expectedGeneration: 0 });
             } finally {
               isApplyingRemoteSnapshotRef.current = false;
             }
@@ -779,6 +854,7 @@ export default function App() {
           remote: {
             state: ErpState;
             syncRevision: number;
+            remoteUpdatedAtMs?: number;
             originClientId: string;
             docIds: string[];
             sectionHashes: Record<string, string>;
@@ -794,109 +870,89 @@ export default function App() {
             const isFromCache = Boolean(remote.fromCache);
             const hasPendingWrites = Boolean(remote.hasPendingWrites);
             const isServerConfirmed = !isFromCache && !hasPendingWrites;
-            if (isServerConfirmed) {
-              lastSnapshotFromCacheRef.current = false;
-            }
 
-            const activeOutbox = loadPendingQueue();
-            const currentLocalHash = computeBusinessStateHash(latestStateRef.current);
-            // ONLY treat local state as pending when the user explicitly made a real edit in this session
-            // (never on mount, login, tab switch, cache hydration, or phantom hash mismatch from old queue items).
-            const hasRealLocalDirty =
+            // Check EVERY source of pending local edits — never overwrite local state or clear outbox
+            // while IndexedDB outbox, debounced writes, or in-flight writes exist.
+            const hasAnyPendingLocal =
+              hasIndexedDbOutboxRef.current ||
+              hasQueuedOutboxInMemory() ||
+              saveTimerRef.current !== null ||
+              isDebouncePendingRef.current ||
+              isFlushingQueueRef.current ||
               hasLocalDirtyChangesRef.current ||
               dirtyForFirestoreRef.current ||
               hasLocalPendingChangesRef.current ||
               pendingFollowupFlushRef.current;
 
-            // Never let a cached or unconfirmed local-write snapshot mark Synced or overwrite the baseline
+            // 1. Never let a cached snapshot or a snapshot with uncommitted local writes overwrite local state,
+            //    clear the outbox, or show "Synced".
             if (!isServerConfirmed) {
-              if (!lastSyncedJsonRef.current && !hasRealLocalDirty) {
+              if (!lastSyncedJsonRef.current && !hasAnyPendingLocal) {
                 isRemoteUpdateRef.current = true;
                 latestStateRef.current = remote.state;
                 setState(remote.state);
                 setLoadedFromServer(true);
               }
+              serverConfirmedOnceRef.current = false;
+              setServerConfirmed(false);
               if (firestoreStatusRef.current !== 'error') {
                 setFirestoreStatus('connecting');
                 setFirestoreStatusMessage(
-                  hasPendingWrites
-                    ? 'Saving changes to Firestore...'
-                    : 'Loaded cached data — verifying with Firestore...'
+                  hasPendingWrites || hasAnyPendingLocal
+                    ? 'Pending sync... local changes protected'
+                    : 'Loaded from local cache — pending server confirmation'
                 );
               }
               return;
             }
 
-            const normalizedSelfId = clientIdRef.current
-              .replace(/[^a-zA-Z0-9_-]/g, '_')
-              .slice(0, 128);
-            const isSelfEcho =
-              remote.originClientId === normalizedSelfId &&
-              remote.syncRevision <= syncedRevisionRef.current;
-
-            if (hasRealLocalDirty && !isSelfEcho) {
-              // Never write inside onSnapshotState! Keep local edits protected until user/in-flight flush commits them.
-              if (isFlushingQueueRef.current) {
-                pendingFollowupFlushRef.current = true;
-                setLocalPending(true);
-                return;
-              }
-
-              // Safe 3-way merge: preserve untouched remote device updates AND keep pending local user edits
-              const mergeResult = mergeRemoteWithOfflineLocal({
-                remoteState: remote.state,
-                remoteSectionHashes: remote.sectionHashes,
-                localState: latestStateRef.current,
-                baselineSectionHashes: lastSyncedDocsRef.current,
-                pendingOps: activeOutbox,
-              });
-
-              firestoreDocIdsRef.current = remote.docIds;
-              lastSyncedJsonRef.current = remote.businessJson;
-              lastSyncedDocsRef.current = remote.sectionHashes;
+            // 2. If there are ANY unsynced items in IndexedDB outbox, pending debounced writes,
+            //    or active local edits, NEVER replace React state or clear the outbox!
+            if (hasAnyPendingLocal) {
               remoteSyncRevisionRef.current = Math.max(
                 remoteSyncRevisionRef.current,
                 remote.syncRevision
               );
-              syncedRevisionRef.current = Math.max(syncedRevisionRef.current, remote.syncRevision);
-
-              latestStateRef.current = mergeResult.mergedState;
-              isRemoteUpdateRef.current = true;
-              const stillDirtyAfterMerge =
-                computeBusinessStateHash(mergeResult.mergedState) !== remote.businessJson;
-              hasLocalDirtyChangesRef.current = stillDirtyAfterMerge;
-              dirtyForFirestoreRef.current = stillDirtyAfterMerge;
-              setLocalPending(stillDirtyAfterMerge);
-              setState(mergeResult.mergedState);
-              setLoadedFromServer(true);
-
-              if (mergeResult.hadRemoteChanges && stillDirtyAfterMerge) {
-                showToast('Reconnected: merged remote updates with your local pending edits.');
-              }
-
-              if (stillDirtyAfterMerge) {
-                // Strictly NO Firestore writes inside onSnapshotState — leave pending for explicit Sync/Save
-                pendingFollowupFlushRef.current = true;
+              serverConfirmedOnceRef.current = false;
+              setServerConfirmed(false);
+              if (firestoreStatusRef.current !== 'error') {
                 setFirestoreStatus('connecting');
-                setFirestoreStatusMessage('Local changes pending — click Sync Now or continue editing to save.');
-              } else {
-                pendingFollowupFlushRef.current = false;
-                setFirestoreStatus('synced');
-                setFirestoreStatusMessage('All changes confirmed in Firestore');
-                setSyncErrorDismissed(false);
-                setPendingQueue(
-                  clearConfirmedQueue({
-                    confirmedState: mergeResult.mergedState,
-                    confirmedRevision: remote.syncRevision,
-                    confirmedBusinessJson: remote.businessJson,
-                    confirmedSectionHashes: remote.sectionHashes,
-                  })
+                setFirestoreStatusMessage(
+                  saveTimerRef.current !== null || isDebouncePendingRef.current
+                    ? 'Saving locally... (pending cloud sync)'
+                    : 'Pending sync... unsynced local edits protected'
                 );
-                void clearQueuedStateFromIndexedDB();
               }
               return;
             }
 
+            // 3. Reject stale server snapshots whose revision or timestamp is older than our latest local edit/revision
+            const remoteUpdatedAtMs =
+              typeof remote.remoteUpdatedAtMs === 'number' ? remote.remoteUpdatedAtMs : 0;
+            const isStaleRevision =
+              remote.syncRevision < syncedRevisionRef.current ||
+              (localEditBaseRevisionRef.current > 0 &&
+                remote.syncRevision < localEditBaseRevisionRef.current);
+            const isStaleTimestamp =
+              lastLocalEditAtMsRef.current > 0 &&
+              remoteUpdatedAtMs > 0 &&
+              remoteUpdatedAtMs < lastLocalEditAtMsRef.current;
+
+            if (isStaleRevision || isStaleTimestamp) {
+              console.warn('[Rinse Sync] Ignoring stale server snapshot:', {
+                remoteRev: remote.syncRevision,
+                localSyncedRev: syncedRevisionRef.current,
+                localBaseRev: localEditBaseRevisionRef.current,
+                remoteUpdatedAtMs,
+                lastLocalEditAtMs: lastLocalEditAtMsRef.current,
+              });
+              return;
+            }
+
+            // Snapshot is confirmed from server (fromCache === false, hasPendingWrites === false),
+            // strictly no pending local edits/outbox exist, and it is NOT older than local state.
+            // Update baseline and hydrate without deleting/touching any outbox entry.
+            lastSnapshotFromCacheRef.current = false;
             firestoreDocIdsRef.current = remote.docIds;
             lastSyncedJsonRef.current = remote.businessJson;
             lastSyncedDocsRef.current = remote.sectionHashes;
@@ -906,86 +962,18 @@ export default function App() {
             );
             syncedRevisionRef.current = Math.max(syncedRevisionRef.current, remote.syncRevision);
 
-            if (isSelfEcho) {
-              // Strictly NO writes inside onSnapshotState!
-              if (
-                isFlushingQueueRef.current ||
-                pendingFollowupFlushRef.current ||
-                (hasLocalDirtyChangesRef.current && currentLocalHash !== remote.businessJson)
-              ) {
-                if (hasLocalDirtyChangesRef.current && currentLocalHash !== remote.businessJson) {
-                  pendingFollowupFlushRef.current = true;
-                  dirtyForFirestoreRef.current = true;
-                  setLocalPending(true);
-                }
-                return;
-              }
-              hasLocalDirtyChangesRef.current = false;
-              dirtyForFirestoreRef.current = false;
-              setLocalPending(false);
-              setFirestoreStatus('synced');
-              setFirestoreStatusMessage('All changes confirmed in Firestore');
-              setSyncErrorDismissed(false);
-              setPendingQueue(
-                clearConfirmedQueue({
-                  confirmedState: latestStateRef.current,
-                  confirmedRevision: remote.syncRevision,
-                  confirmedBusinessJson: remote.businessJson,
-                  confirmedSectionHashes: remote.sectionHashes,
-                })
-              );
-              void clearQueuedStateFromIndexedDB();
-              return;
+            const currentLocalHash = computeBusinessStateHash(latestStateRef.current);
+            if (currentLocalHash !== remote.businessJson) {
+              isRemoteUpdateRef.current = true;
+              latestStateRef.current = remote.state;
+              setState(remote.state);
             }
-
-            // Double-check against an in-flight write before replacing local state
-            if (isFlushingQueueRef.current) {
-              pendingFollowupFlushRef.current = true;
-              return;
-            }
-
-            // Clean server-confirmed remote snapshot: cancel any stale timer and hydrate without writing back
-            if (saveTimerRef.current) {
-              window.clearTimeout(saveTimerRef.current);
-              saveTimerRef.current = null;
-            }
-            hasLocalDirtyChangesRef.current = false;
-            dirtyForFirestoreRef.current = false;
-            pendingFollowupFlushRef.current = false;
-            setLocalPending(false);
+            setLoadedFromServer(true);
+            serverConfirmedOnceRef.current = true;
+            setServerConfirmed(true);
             setFirestoreStatus('synced');
             setFirestoreStatusMessage('All changes confirmed in Firestore');
             setSyncErrorDismissed(false);
-
-            if (currentLocalHash === remote.businessJson) {
-              setLoadedFromServer(true);
-              if (activeOutbox.length > 0) {
-                setPendingQueue(
-                  clearConfirmedQueue({
-                    confirmedState: remote.state,
-                    confirmedRevision: remote.syncRevision,
-                    confirmedBusinessJson: remote.businessJson,
-                    confirmedSectionHashes: remote.sectionHashes,
-                  })
-                );
-                void clearQueuedStateFromIndexedDB();
-              }
-              return;
-            }
-
-            isRemoteUpdateRef.current = true;
-            latestStateRef.current = remote.state;
-            setState(remote.state);
-            setLoadedFromServer(true);
-            setPendingQueue(
-              clearConfirmedQueue({
-                confirmedState: remote.state,
-                confirmedRevision: remote.syncRevision,
-                confirmedBusinessJson: remote.businessJson,
-                confirmedSectionHashes: remote.sectionHashes,
-              })
-            );
-            void clearQueuedStateFromIndexedDB();
           } finally {
             isApplyingRemoteSnapshotRef.current = false;
           }
@@ -996,11 +984,29 @@ export default function App() {
           isApplyingRemoteSnapshotRef.current = true;
           try {
             if (fromCache) {
-              // Do not trust an empty cache snapshot — wait for fast server fetch or live listener
               if (firestoreStatusRef.current !== 'synced' && firestoreStatusRef.current !== 'error') {
                 setFirestoreStatus('connecting');
                 setFirestoreStatusMessage('Waiting for Firestore server confirmation...');
               }
+              return;
+            }
+
+            const hasAnyPendingLocal =
+              hasIndexedDbOutboxRef.current ||
+              hasQueuedOutboxInMemory() ||
+              saveTimerRef.current !== null ||
+              isDebouncePendingRef.current ||
+              hasLocalDirtyChangesRef.current ||
+              dirtyForFirestoreRef.current ||
+              hasLocalPendingChangesRef.current;
+
+            if (hasAnyPendingLocal) {
+              pendingFollowupFlushRef.current = true;
+              setLocalPending(true);
+              serverConfirmedOnceRef.current = false;
+              setServerConfirmed(false);
+              setFirestoreStatus('connecting');
+              setFirestoreStatusMessage('Pending sync... local changes protected.');
               return;
             }
 
@@ -1011,19 +1017,8 @@ export default function App() {
             lastSyncedJsonRef.current = emptySeedHash;
             lastSyncedDocsRef.current = computeSectionHashes(INITIAL_ERP_STATE);
 
-            // Auto-seeding is STRICTLY disabled: never write demo/default data or auto-flush inside onEmpty.
-            if (hasLocalDirtyChangesRef.current || dirtyForFirestoreRef.current) {
-              pendingFollowupFlushRef.current = true;
-              setLocalPending(true);
-              setFirestoreStatus('connecting');
-              setFirestoreStatusMessage('Connected · Local changes waiting to save.');
-              return;
-            }
-
-            hasLocalDirtyChangesRef.current = false;
-            dirtyForFirestoreRef.current = false;
-            pendingFollowupFlushRef.current = false;
-            setLocalPending(false);
+            serverConfirmedOnceRef.current = true;
+            setServerConfirmed(true);
             setFirestoreStatus('synced');
             setFirestoreStatusMessage('Connected · Ready for business records');
             setSyncErrorDismissed(false);
@@ -1044,8 +1039,8 @@ export default function App() {
         ]);
         if (cancelled) return;
 
-        // If the user has unsynced edits saved safely in the IndexedDB outbox (e.g., from offline/quota mode),
-        // restore them over the cached baseline without wiping or falling back to demo data.
+        // If the user has unsynced edits saved safely in the IndexedDB outbox (e.g., from offline/quota mode
+        // or closing the tab mid-debounce), restore them over the cached baseline without ever wiping them.
         if (offlineOutbox && offlineOutbox.state) {
           isApplyingRemoteSnapshotRef.current = true;
           try {
@@ -1068,9 +1063,19 @@ export default function App() {
             latestStateRef.current = offlineOutbox.state;
             setState(offlineOutbox.state);
             setLoadedFromServer(true);
+            hasIndexedDbOutboxRef.current = true;
             hasLocalDirtyChangesRef.current = true;
             dirtyForFirestoreRef.current = true;
             setLocalPending(true);
+            serverConfirmedOnceRef.current = false;
+            setServerConfirmed(false);
+            if (typeof offlineOutbox.savedAtMs === 'number' && offlineOutbox.savedAtMs > 0) {
+              lastLocalEditAtMsRef.current = Math.max(lastLocalEditAtMsRef.current, offlineOutbox.savedAtMs);
+            }
+            localEditBaseRevisionRef.current = Math.max(
+              localEditBaseRevisionRef.current,
+              offlineOutbox.baselineRevision
+            );
             if (offlineOutbox.pendingOps.length > 0) {
               setPendingQueue(offlineOutbox.pendingOps);
             }
@@ -1079,7 +1084,7 @@ export default function App() {
               setFirestoreStatusMessage(QUOTA_EXHAUSTED_BANNER_MESSAGE);
             } else {
               setFirestoreStatus('connecting');
-              setFirestoreStatusMessage('Unsynced local edits restored — click Retry Sync to upload.');
+              setFirestoreStatusMessage('Pending sync... unsynced local edits restored');
             }
           } finally {
             isApplyingRemoteSnapshotRef.current = false;
@@ -1090,24 +1095,32 @@ export default function App() {
         if (cached && !forceServer) {
           isApplyingRemoteSnapshotRef.current = true;
           try {
-            lastSnapshotFromCacheRef.current = false;
+            // Cached data is NOT yet server-confirmed: keep serverConfirmed = false and show Pending sync
+            lastSnapshotFromCacheRef.current = true;
             firestoreDocIdsRef.current = cached.docIds;
             lastSyncedJsonRef.current = cached.businessJson;
             lastSyncedDocsRef.current = cached.sectionHashes;
             remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, cached.syncRevision);
             syncedRevisionRef.current = Math.max(syncedRevisionRef.current, cached.syncRevision);
-            if (!hasLocalDirtyChangesRef.current && !dirtyForFirestoreRef.current) {
+            if (
+              !hasIndexedDbOutboxRef.current &&
+              !hasQueuedOutboxInMemory() &&
+              !hasLocalDirtyChangesRef.current &&
+              !dirtyForFirestoreRef.current
+            ) {
               isRemoteUpdateRef.current = true;
               latestStateRef.current = cached.state;
               setState(cached.state);
             }
             setLoadedFromServer(true);
+            serverConfirmedOnceRef.current = false;
+            setServerConfirmed(false);
             if (sessionQuotaExhaustedRef.current || isSessionQuotaExhausted()) {
               setFirestoreStatus('error');
               setFirestoreStatusMessage(QUOTA_EXHAUSTED_BANNER_MESSAGE);
             } else {
-              setFirestoreStatus('synced');
-              setFirestoreStatusMessage('Loaded from local cache · Click Sync Now to check for updates');
+              setFirestoreStatus('connecting');
+              setFirestoreStatusMessage('Loaded from local cache — click Sync Now to confirm with server');
               setSyncErrorDismissed(false);
             }
           } finally {
@@ -1307,14 +1320,27 @@ export default function App() {
   }, []);
 
   const scheduleQueueBackoffRetry = useCallback((isQuota: boolean) => {
-    if (typeof window === 'undefined' || syncRetryTimerRef.current !== null) return;
-    const delayMs = computeNextRetryDelayMs(syncBackoffAttemptRef.current, isQuota);
+    if (
+      typeof window === 'undefined' ||
+      syncRetryTimerRef.current !== null ||
+      isQuota ||
+      sessionQuotaExhaustedRef.current ||
+      isSessionQuotaExhausted() ||
+      syncBackoffAttemptRef.current >= 1
+    ) {
+      return;
+    }
+    const delayMs = computeNextRetryDelayMs(syncBackoffAttemptRef.current, false);
     syncBackoffAttemptRef.current += 1;
     setSyncNextRetryAt(Date.now() + delayMs);
     syncRetryTimerRef.current = window.setTimeout(() => {
       syncRetryTimerRef.current = null;
       setSyncNextRetryAt(null);
-      if (flushPendingSyncQueueRef.current) {
+      if (
+        !sessionQuotaExhaustedRef.current &&
+        !isSessionQuotaExhausted() &&
+        flushPendingSyncQueueRef.current
+      ) {
         void flushPendingSyncQueueRef.current(latestStateRef.current);
       }
     }, delayMs);
@@ -1357,24 +1383,21 @@ export default function App() {
         (Boolean(lastSyncedJsonRef.current) && currentHash !== lastSyncedJsonRef.current) ||
         (hasLocalDirtyChangesRef.current && queuedOps.length > 0);
 
-      // Skip write completely if normalized business hash matches what Firestore already has
+      // Skip write only if hash matches AND there is no unsynced IndexedDB outbox entry waiting for server confirmation
       if (!forceAll && Boolean(lastSyncedJsonRef.current) && currentHash === lastSyncedJsonRef.current) {
+        if (hasIndexedDbOutboxRef.current || hasQueuedOutboxInMemory()) {
+          if (manual) {
+            showToast('Verifying pending local outbox with Firestore...');
+          }
+          return;
+        }
         hasLocalDirtyChangesRef.current = false;
         dirtyForFirestoreRef.current = false;
         pendingFollowupFlushRef.current = false;
+        isDebouncePendingRef.current = false;
+        setIsDebouncingLocal(false);
         setLocalPending(false);
-        if (queuedOps.length > 0) {
-          setPendingQueue(
-            clearConfirmedQueue({
-              confirmedState: targetState,
-              confirmedRevision: syncedRevisionRef.current,
-              confirmedBusinessJson: currentHash,
-              confirmedSectionHashes: computeSectionHashes(targetState),
-            })
-          );
-          void clearQueuedStateFromIndexedDB();
-        }
-        if (firestoreDocIdsRef.current.length > 0 && !lastSnapshotFromCacheRef.current) {
+        if (serverConfirmedOnceRef.current && firestoreDocIdsRef.current.length > 0 && !lastSnapshotFromCacheRef.current) {
           setFirestoreStatus('synced');
           setFirestoreStatusMessage('All changes confirmed in Firestore');
           setSyncErrorDismissed(false);
@@ -1443,23 +1466,21 @@ export default function App() {
       }
 
       if (!hasHashDiff && firestoreDocIdsRef.current.length > 0) {
-        if (lastSnapshotFromCacheRef.current) {
+        if (
+          lastSnapshotFromCacheRef.current ||
+          !serverConfirmedOnceRef.current ||
+          hasIndexedDbOutboxRef.current ||
+          hasQueuedOutboxInMemory()
+        ) {
           setFirestoreStatus('connecting');
-          setFirestoreStatusMessage('Waiting for Firestore server confirmation...');
+          setFirestoreStatusMessage('Pending sync... waiting for server confirmation');
           return;
         }
         pendingFollowupFlushRef.current = false;
         dirtyForFirestoreRef.current = false;
+        isDebouncePendingRef.current = false;
+        setIsDebouncingLocal(false);
         setLocalPending(false);
-        setPendingQueue(
-          clearConfirmedQueue({
-            confirmedState: targetState,
-            confirmedRevision: syncedRevisionRef.current,
-            confirmedBusinessJson: currentHash,
-            confirmedSectionHashes: computeSectionHashes(targetState),
-          })
-        );
-        void clearQueuedStateFromIndexedDB();
         setFirestoreStatus('synced');
         setFirestoreStatusMessage('All changes confirmed in Firestore');
         setSyncErrorDismissed(false);
@@ -1486,14 +1507,19 @@ export default function App() {
       }
 
       isFlushingQueueRef.current = true;
+      isDebouncePendingRef.current = false;
+      setIsDebouncingLocal(false);
       setIsSyncWriting(true);
       setLocalPending(true);
+      serverConfirmedOnceRef.current = false;
+      setServerConfirmed(false);
       pendingFollowupFlushRef.current = false;
+      const writeGeneration = getCurrentOutboxGeneration();
       setPendingQueue(markQueueStatus('syncing'));
-      // Always show Saving/Syncing state while writing (never leave Synced visible while uncommitted)
+      // Always show Syncing state while writing (never show Synced before server writeBatch/setDoc resolves)
       setFirestoreStatus('connecting');
       setFirestoreStatusMessage(
-        manual ? 'Saving queued changes to Firestore...' : 'Saving changes to Firestore...'
+        manual ? 'Syncing queued changes to Firestore...' : 'Syncing changes to Firestore...'
       );
 
       let skipImmediateFollowup = false;
@@ -1521,6 +1547,7 @@ export default function App() {
                 : undefined,
             lastSyncedJson: lastSyncedJsonRef.current,
             forceAll,
+            blackBoxModified: false,
             reason: writeReason,
           }),
           12_000
@@ -1532,6 +1559,8 @@ export default function App() {
           void saveQueuedStateToIndexedDB({
             state: latestStateRef.current,
             savedAt: new Date().toISOString(),
+            savedAtMs: Date.now(),
+            generation: getCurrentOutboxGeneration(),
             baselineRevision: localBaseRev,
             baselineBusinessJson: lastSyncedJsonRef.current,
             baselineSectionHashes: lastSyncedDocsRef.current,
@@ -1577,8 +1606,20 @@ export default function App() {
           return;
         }
 
-        // Confirmed by resolved Firestore write! Advance revision and baseline hashes first.
+        // Only treat as truly server-confirmed when writeBatch/setDoc actually resolved on the server!
+        if (!result.isServerConfirmedWrite) {
+          skipImmediateFollowup = true;
+          serverConfirmedOnceRef.current = false;
+          setServerConfirmed(false);
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage('Pending sync... waiting for server write confirmation');
+          return;
+        }
+
+        // Confirmed by resolved Firestore writeBatch/setDoc promise! Advance revision and baseline hashes.
         syncBackoffAttemptRef.current = 0;
+        consecutiveWriteTimeoutsRef.current = 0;
+        resetWriteTimeoutFailures();
         if (syncRetryTimerRef.current) {
           window.clearTimeout(syncRetryTimerRef.current);
           syncRetryTimerRef.current = null;
@@ -1589,44 +1630,68 @@ export default function App() {
         lastSyncedDocsRef.current = result.sectionHashes;
         lastSyncedJsonRef.current = result.businessJson;
         lastSnapshotFromCacheRef.current = false;
-
-        if (result.writtenCount > 0) {
-          syncedRevisionRef.current = nextRev;
-          remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, nextRev);
-          const nextDiag = recordSuccessfulSyncWrite();
-          setSyncDiagnostics(nextDiag);
-          if (typeof window !== 'undefined') {
-            try {
-              window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
-            } catch (storageErr) {
-              console.warn('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY (non-fatal):', storageErr);
-            }
+        syncedRevisionRef.current = nextRev;
+        remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, nextRev);
+        const nextDiag = recordSuccessfulSyncWrite();
+        setSyncDiagnostics(nextDiag);
+        if (typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem(FIRESTORE_MIGRATED_KEY, 'true');
+          } catch (storageErr) {
+            console.warn('[Rinse Sync] Could not save FIRESTORE_MIGRATED_KEY (non-fatal):', storageErr);
           }
-        } else {
-          syncedRevisionRef.current = localBaseRev;
         }
 
-        // Critical guard: only switch to Synced if NO newer local edits arrived while this write was in flight
+        // Critical guard: only clear outbox & show Synced if NO newer local edits arrived while this write was in flight
         const latestHashAfterWrite = computeBusinessStateHash(latestStateRef.current);
+        const hasNewerGeneration = getCurrentOutboxGeneration() > writeGeneration;
         const hasNewerMidFlightEdits =
-          latestHashAfterWrite !== result.businessJson || pendingFollowupFlushRef.current;
+          hasNewerGeneration ||
+          saveTimerRef.current !== null ||
+          isDebouncePendingRef.current ||
+          latestHashAfterWrite !== result.businessJson ||
+          pendingFollowupFlushRef.current;
 
         if (hasNewerMidFlightEdits) {
           dirtyForFirestoreRef.current = true;
+          hasIndexedDbOutboxRef.current = true;
           setLocalPending(true);
           pendingFollowupFlushRef.current = true;
+          serverConfirmedOnceRef.current = false;
+          setServerConfirmed(false);
           setFirestoreStatus('connecting');
-          setFirestoreStatusMessage('Saving newer changes to Firestore...');
+          setFirestoreStatusMessage('Saving locally... newer changes queued for sync');
           if (manual) {
-            showToast('Committed earlier batch — saving newer edits right now...');
+            showToast('Committed earlier batch — syncing newer edits next...');
           }
           return;
         }
 
+        // Clear IndexedDB outbox ONLY for this exact confirmed generation
+        const clearedOutbox = await clearQueuedStateFromIndexedDB({
+          expectedGeneration: writeGeneration,
+        });
+        if (!clearedOutbox || getCurrentOutboxGeneration() > writeGeneration) {
+          hasIndexedDbOutboxRef.current = true;
+          dirtyForFirestoreRef.current = true;
+          setLocalPending(true);
+          pendingFollowupFlushRef.current = true;
+          serverConfirmedOnceRef.current = false;
+          setServerConfirmed(false);
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage('Pending sync... newer local edit kept safe');
+          return;
+        }
+
+        hasIndexedDbOutboxRef.current = false;
         hasLocalDirtyChangesRef.current = false;
         dirtyForFirestoreRef.current = false;
+        isDebouncePendingRef.current = false;
+        setIsDebouncingLocal(false);
         setLocalPending(false);
         pendingFollowupFlushRef.current = false;
+        serverConfirmedOnceRef.current = true;
+        setServerConfirmed(true);
         setSyncErrorDismissed(false);
         setPendingQueue(
           clearConfirmedQueue({
@@ -1636,14 +1701,11 @@ export default function App() {
             confirmedSectionHashes: result.sectionHashes,
           })
         );
-        void clearQueuedStateFromIndexedDB();
         setFirestoreStatus('synced');
         setFirestoreStatusMessage('All changes confirmed in Firestore');
         if (manual) {
           showToast(
-            result.writtenCount > 0
-              ? `Synced ${result.writtenCount} changed document(s) to Firestore.`
-              : 'All local changes are already confirmed in Firestore.'
+            `Synced ${result.writtenCount} changed document(s) to Firestore.`
           );
         }
       } catch (err) {
@@ -1653,11 +1715,15 @@ export default function App() {
         const code = extractFirestoreErrorCode(wrapped);
         const cleanMsg = formatFirestoreErrorMessage(wrapped);
         const isQuota = isFirestoreQuotaError(wrapped);
+        const isTimeout = isWriteTimeoutError(wrapped);
         const isTransient = isTransientOfflineFirestoreError(wrapped);
 
         console.error('[Rinse Sync] Write failed:', {
           code,
           message: cleanMsg,
+          isQuota,
+          isTimeout,
+          consecutiveTimeouts: consecutiveWriteTimeoutsRef.current,
           pendingCount: loadPendingQueue().length,
           error: wrapped,
         });
@@ -1678,14 +1744,52 @@ export default function App() {
           void saveQueuedStateToIndexedDB({
             state: latestStateRef.current,
             savedAt: new Date().toISOString(),
+            savedAtMs: Date.now(),
+            generation: getCurrentOutboxGeneration(),
             baselineRevision: localBaseRev,
             baselineBusinessJson: lastSyncedJsonRef.current,
             baselineSectionHashes: lastSyncedDocsRef.current,
             pendingOps: pausedQueue,
           });
           showToast(QUOTA_EXHAUSTED_BANNER_MESSAGE, 'warning');
+        } else if (isTimeout) {
+          consecutiveWriteTimeoutsRef.current += 1;
+          const totalTimeouts = recordWriteTimeoutFailure();
+          const pausedQueue = markQueueStatus('paused', {
+            incrementRetry: true,
+            errorMessage: code ? `${code}: ${cleanMsg}` : cleanMsg,
+          });
+          setPendingQueue(pausedQueue);
+          void saveQueuedStateToIndexedDB({
+            state: latestStateRef.current,
+            savedAt: new Date().toISOString(),
+            savedAtMs: Date.now(),
+            generation: getCurrentOutboxGeneration(),
+            baselineRevision: localBaseRev,
+            baselineBusinessJson: lastSyncedJsonRef.current,
+            baselineSectionHashes: lastSyncedDocsRef.current,
+            pendingOps: pausedQueue,
+          });
+          if (
+            consecutiveWriteTimeoutsRef.current >= 2 ||
+            totalTimeouts >= 2 ||
+            isSessionQuotaExhausted()
+          ) {
+            tripQuotaExhausted('flushPendingSyncQueue:deadline-exceeded', wrapped);
+            showToast(
+              'Firestore write timed out repeatedly (possible quota limit). Automatic retries stopped — your changes are saved safely in IndexedDB. Click Retry Sync when ready.',
+              'warning'
+            );
+          } else {
+            const timeoutMsg =
+              'Sync timed out (deadline-exceeded) — saved locally in IndexedDB; attempting one retry.';
+            setFirestoreStatus('error');
+            setFirestoreStatusMessage(timeoutMsg);
+            scheduleQueueBackoffRetry(false);
+            showToast(timeoutMsg, 'warning');
+          }
         } else if (isTransient) {
-          const reasonMsg = `Sync failed (${code || 'unavailable'}): Firestore unreachable or timed out — saved locally; retrying with backoff.`;
+          const reasonMsg = `Sync failed (${code || 'unavailable'}): Firestore unreachable — saved locally; click Retry Sync if it does not recover.`;
           setFirestoreStatus('error');
           setFirestoreStatusMessage(reasonMsg);
           setPendingQueue(
@@ -1805,15 +1909,26 @@ export default function App() {
         const changedSections = Array.from(
           new Set(targetDocIds.map((docId) => docId.split('__')[0]))
         );
+        const editMs = Date.now();
+        const gen = nextOutboxGeneration();
         lastWriteReasonRef.current = `user-edit:${changedSections.join(',') || 'workspace'}`;
+        lastLocalEditAtMsRef.current = editMs;
+        localEditBaseRevisionRef.current = syncedRevisionRef.current;
+        hasIndexedDbOutboxRef.current = true;
         hasLocalDirtyChangesRef.current = true;
+        isDebouncePendingRef.current = true;
+        setIsDebouncingLocal(true);
         setPendingQueue(queue);
         dirtyForFirestoreRef.current = true;
         setLocalPending(true);
-        // Safely mirror dirty edits to IndexedDB outbox (never localStorage) so refresh/quota limit loses zero data
-        void saveQueuedStateToIndexedDB({
+        serverConfirmedOnceRef.current = false;
+        setServerConfirmed(false);
+        // Safely persist dirty edits to IndexedDB outbox immediately (never localStorage)
+        tryFlushQueuedStateSync({
           state: next,
-          savedAt: new Date().toISOString(),
+          savedAt: new Date(editMs).toISOString(),
+          savedAtMs: editMs,
+          generation: gen,
           baselineRevision: syncedRevisionRef.current,
           baselineBusinessJson: lastSyncedJsonRef.current,
           baselineSectionHashes: lastSyncedDocsRef.current,
@@ -1826,7 +1941,7 @@ export default function App() {
         }
         if (firebaseUserRef.current) {
           setFirestoreStatus('connecting');
-          setFirestoreStatusMessage('Saving changes to Firestore...');
+          setFirestoreStatusMessage('Saving locally... (pending cloud sync)');
         }
         scheduleExplicitPersist(next, 3500);
       }
@@ -2509,13 +2624,20 @@ export default function App() {
         summary: `Created retail customer ${newCust.name} (${id})`,
         afterValue: newCust,
       });
+      const shouldAdvanceIdFormat = Boolean(
+        options?.advanceCounterTo && options.advanceCounterTo > currentRule.nextNumber
+      );
       return {
         ...prev,
-        idFormats: {
-          ...DEFAULT_ID_FORMATS,
-          ...(prev.idFormats || {}),
-          customer: { ...currentRule, nextNumber: nextCounter },
-        },
+        ...(shouldAdvanceIdFormat
+          ? {
+              idFormats: {
+                ...DEFAULT_ID_FORMATS,
+                ...(prev.idFormats || {}),
+                customer: { ...currentRule, nextNumber: nextCounter },
+              },
+            }
+          : {}),
         customers: [newCust, ...prev.customers],
         blackBox: [bb, ...prev.blackBox],
       };
@@ -8125,8 +8247,11 @@ export default function App() {
       saveTimerRef.current = null;
     }
 
-    // Manual "Retry Sync" explicitly lifts the quota circuit breaker for one user-initiated attempt.
-    // If quota is still exhausted on the server, tripQuotaExhausted re-engages immediately.
+    // Manual "Retry Sync" explicitly lifts the quota/timeout circuit breaker for one user-initiated attempt.
+    // If quota is still exhausted or writes time out again, tripQuotaExhausted re-engages immediately.
+    resetWriteTimeoutFailures();
+    consecutiveWriteTimeoutsRef.current = 0;
+    syncBackoffAttemptRef.current = 0;
     if (sessionQuotaExhaustedRef.current || isSessionQuotaExhausted()) {
       resetSessionQuotaExhausted();
       sessionQuotaExhaustedRef.current = false;
@@ -8134,10 +8259,17 @@ export default function App() {
     }
 
     const activeWs = workspaceContextRef.current;
-    // Always run a fast one-shot server fetch (4s timeout) when clean,
+    const outboxHasItems =
+      hasIndexedDbOutboxRef.current ||
+      hasQueuedOutboxInMemory() ||
+      (await hasPendingOutboxInIndexedDB());
+    // Always run a fast one-shot server fetch (4s timeout) ONLY when genuinely clean & no outbox items exist,
     // and never overwrite local edits that arrive while the fetch is running.
     if (
       activeWs &&
+      !outboxHasItems &&
+      saveTimerRef.current === null &&
+      !isDebouncePendingRef.current &&
       !hasLocalDirtyChangesRef.current &&
       !dirtyForFirestoreRef.current &&
       !hasLocalPendingChangesRef.current &&
@@ -8155,6 +8287,10 @@ export default function App() {
         });
         // Re-check after await: if the user created/edited data during the fetch, keep it and flush instead of overwriting!
         if (
+          hasIndexedDbOutboxRef.current ||
+          hasQueuedOutboxInMemory() ||
+          saveTimerRef.current !== null ||
+          isDebouncePendingRef.current ||
           hasLocalDirtyChangesRef.current ||
           dirtyForFirestoreRef.current ||
           hasLocalPendingChangesRef.current ||
@@ -8166,6 +8302,17 @@ export default function App() {
         }
         if (res.status === 'data') {
           const remote = res.snapshot;
+          const remoteUpdatedAtMs =
+            typeof remote.remoteUpdatedAtMs === 'number' ? remote.remoteUpdatedAtMs : 0;
+          const isStale =
+            remote.syncRevision < syncedRevisionRef.current ||
+            (lastLocalEditAtMsRef.current > 0 &&
+              remoteUpdatedAtMs > 0 &&
+              remoteUpdatedAtMs < lastLocalEditAtMsRef.current);
+          if (isStale) {
+            showToast('Ignored older server snapshot to protect your latest local records.', 'warning');
+            return;
+          }
           isApplyingRemoteSnapshotRef.current = true;
           try {
             lastSnapshotFromCacheRef.current = false;
@@ -8174,25 +8321,14 @@ export default function App() {
             lastSyncedDocsRef.current = remote.sectionHashes;
             remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, remote.syncRevision);
             syncedRevisionRef.current = Math.max(syncedRevisionRef.current, remote.syncRevision);
-            hasLocalDirtyChangesRef.current = false;
-            dirtyForFirestoreRef.current = false;
-            pendingFollowupFlushRef.current = false;
-            setLocalPending(false);
             if (computeBusinessStateHash(latestStateRef.current) !== remote.businessJson) {
               isRemoteUpdateRef.current = true;
               latestStateRef.current = remote.state;
               setState(remote.state);
             }
-            setPendingQueue(
-              clearConfirmedQueue({
-                confirmedState: remote.state,
-                confirmedRevision: remote.syncRevision,
-                confirmedBusinessJson: remote.businessJson,
-                confirmedSectionHashes: remote.sectionHashes,
-              })
-            );
-            void clearQueuedStateFromIndexedDB();
             setLoadedFromServer(true);
+            serverConfirmedOnceRef.current = true;
+            setServerConfirmed(true);
             setFirestoreStatus('synced');
             setFirestoreStatusMessage('All changes confirmed in Firestore');
             setSyncErrorDismissed(false);
@@ -8202,6 +8338,8 @@ export default function App() {
           }
         } else {
           lastSnapshotFromCacheRef.current = false;
+          serverConfirmedOnceRef.current = true;
+          setServerConfirmed(true);
           setFirestoreStatus('synced');
           setFirestoreStatusMessage('Connected · Ready for business records');
           setSyncErrorDismissed(false);
@@ -8239,13 +8377,29 @@ export default function App() {
       return syncNextRetryAt !== null ? 'paused' : 'failed';
     }
     if (syncNextRetryAt !== null) return 'paused';
-    if (hasLocalPendingChanges) return 'saving';
     if (isSyncWriting) return 'syncing';
-    if (firestoreStatus === 'connecting') return 'syncing';
-    if (pendingQueue.length > 0) return 'pending';
-    if (firestoreStatus === 'synced' && !dirtyForFirestoreRef.current) return 'synced';
+    if (isDebouncingLocal) return 'saving';
+    if (hasLocalPendingChanges || pendingQueue.length > 0 || hasIndexedDbOutboxRef.current) return 'pending';
+    if (firestoreStatus === 'connecting') return 'pending';
+    if (
+      firestoreStatus === 'synced' &&
+      serverConfirmed &&
+      !dirtyForFirestoreRef.current &&
+      !hasLocalDirtyChangesRef.current
+    ) {
+      return 'synced';
+    }
     return 'pending';
-  }, [firestoreStatus, firebaseUser, hasLocalPendingChanges, isSyncWriting, pendingQueue.length, syncNextRetryAt]);
+  }, [
+    firestoreStatus,
+    firebaseUser,
+    hasLocalPendingChanges,
+    isDebouncingLocal,
+    isSyncWriting,
+    pendingQueue.length,
+    serverConfirmed,
+    syncNextRetryAt,
+  ]);
 
   const activeTheme = state.settings.appearanceTheme || 'colorful';
   const activeSidebarMeta = useMemo(() => {
@@ -8565,11 +8719,13 @@ export default function App() {
                 {cloudSyncUiState === 'synced'
                   ? 'Synced'
                   : cloudSyncUiState === 'saving'
-                    ? 'Saving...'
+                    ? 'Saving locally...'
                     : cloudSyncUiState === 'syncing'
                       ? 'Syncing...'
                       : cloudSyncUiState === 'pending'
-                        ? `Pending (${pendingQueue.length})`
+                        ? pendingQueue.length > 0
+                          ? `Pending sync (${pendingQueue.length})`
+                          : 'Pending sync...'
                         : cloudSyncUiState === 'failed'
                           ? 'Sync Failed'
                           : cloudSyncUiState === 'paused'
@@ -8585,6 +8741,7 @@ export default function App() {
             {firebaseUser &&
               cloudSyncUiState !== 'unauthorized' &&
               (pendingQueue.length > 0 ||
+                cloudSyncUiState === 'pending' ||
                 cloudSyncUiState === 'paused' ||
                 cloudSyncUiState === 'failed') && (
                 <button
@@ -8592,7 +8749,7 @@ export default function App() {
                   disabled={isSyncWriting}
                   onClick={() => void handleForceFirestoreSync()}
                   className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl btn-primary text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60"
-                  title="Retry syncing browser outbox to Firestore now"
+                  title="Sync pending local changes with Firestore now"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncWriting ? 'animate-spin' : ''}`} />
                   <span className="hidden sm:inline">

@@ -22,6 +22,24 @@ export function isQuotaExhaustedError(error: unknown): boolean {
   return isResourceExhaustedError(error);
 }
 
+export function isWriteTimeoutError(error: unknown): boolean {
+  if (!error) return false;
+  if (
+    typeof error === 'object' &&
+    'code' in error &&
+    typeof (error as { code?: unknown }).code === 'string' &&
+    (error as { code: string }).code.toLowerCase() === 'deadline-exceeded'
+  ) {
+    return true;
+  }
+  const msg = (error instanceof Error ? error.message : String(error || '')).toLowerCase();
+  return (
+    msg.includes('deadline-exceeded') ||
+    msg.includes('write timeout') ||
+    msg.includes('backend did not respond in time')
+  );
+}
+
 export type CloudSyncUiState =
   | 'synced'
   | 'saving'
@@ -249,15 +267,50 @@ export function savePendingQueue(queue: PendingSyncOperation[]): void {
 export interface IndexedDbOutboxRecord {
   state: ErpState;
   savedAt: string;
+  savedAtMs?: number;
+  generation?: number;
   baselineRevision: number;
   baselineBusinessJson: string;
   baselineSectionHashes: Record<string, string>;
   pendingOps: PendingSyncOperation[];
 }
 
+let cachedOutboxDb: IDBDatabase | null = null;
+let openingOutboxDbPromise: Promise<IDBDatabase | null> | null = null;
+let inMemoryHasPendingOutbox = false;
+let currentOutboxGeneration = 0;
+
+export function getCurrentOutboxGeneration(): number {
+  return currentOutboxGeneration;
+}
+
+export function nextOutboxGeneration(): number {
+  currentOutboxGeneration += 1;
+  inMemoryHasPendingOutbox = true;
+  return currentOutboxGeneration;
+}
+
+export function hasQueuedOutboxInMemory(): boolean {
+  return inMemoryHasPendingOutbox;
+}
+
+export function markOutboxPendingInMemory(pending: boolean, generation?: number): void {
+  if (typeof generation === 'number' && generation > currentOutboxGeneration) {
+    currentOutboxGeneration = generation;
+  }
+  inMemoryHasPendingOutbox = pending;
+}
+
 function openOutboxDb(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
+  if (cachedOutboxDb) {
+    return Promise.resolve(cachedOutboxDb);
+  }
+  if (openingOutboxDbPromise) {
+    return openingOutboxDbPromise;
+  }
+  openingOutboxDbPromise = new Promise((resolve) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
+      openingOutboxDbPromise = null;
       resolve(null);
       return;
     }
@@ -269,16 +322,73 @@ function openOutboxDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(OUTBOX_STORE_NAME);
         }
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          if (cachedOutboxDb === db) cachedOutboxDb = null;
+        };
+        db.onclose = () => {
+          if (cachedOutboxDb === db) cachedOutboxDb = null;
+        };
+        cachedOutboxDb = db;
+        openingOutboxDbPromise = null;
+        resolve(db);
+      };
       request.onerror = () => {
         console.warn('[Rinse Outbox] IndexedDB unavailable:', request.error);
+        openingOutboxDbPromise = null;
         resolve(null);
       };
     } catch (err) {
       console.warn('[Rinse Outbox] IndexedDB open failed (non-fatal):', err);
+      openingOutboxDbPromise = null;
       resolve(null);
     }
   });
+  return openingOutboxDbPromise;
+}
+
+/**
+ * Pre-warms the dedicated IndexedDB outbox connection so beforeunload/visibilitychange
+ * can start a readwrite transaction synchronously in the event handler tick.
+ */
+export async function warmOutboxDb(): Promise<void> {
+  await openOutboxDb();
+}
+
+/**
+ * Synchronously starts an IndexedDB put on the warm handle (no await before transaction),
+ * falling back to async openOutboxDb() if the handle is not open yet.
+ * Essential for flushing pending debounced edits on visibilitychange / pagehide / beforeunload.
+ */
+export function tryFlushQueuedStateSync(record: IndexedDbOutboxRecord): boolean {
+  const gen = typeof record.generation === 'number' ? record.generation : currentOutboxGeneration;
+  if (gen > currentOutboxGeneration) {
+    currentOutboxGeneration = gen;
+  }
+  const normalized: IndexedDbOutboxRecord = {
+    ...record,
+    savedAtMs: typeof record.savedAtMs === 'number' ? record.savedAtMs : Date.now(),
+    generation: gen,
+  };
+  inMemoryHasPendingOutbox = true;
+
+  if (cachedOutboxDb) {
+    try {
+      const tx = cachedOutboxDb.transaction(OUTBOX_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(OUTBOX_STORE_NAME);
+      store.put(normalized, OUTBOX_RECORD_KEY);
+      tx.onerror = () => {
+        console.warn('[Rinse Outbox] Sync flush to IndexedDB failed:', tx.error);
+      };
+      return true;
+    } catch (err) {
+      console.warn('[Rinse Outbox] Sync flush exception; retrying async:', err);
+    }
+  }
+  void saveQueuedStateToIndexedDB(normalized);
+  return false;
 }
 
 /**
@@ -288,25 +398,33 @@ function openOutboxDb(): Promise<IDBDatabase | null> {
 export async function saveQueuedStateToIndexedDB(
   record: IndexedDbOutboxRecord
 ): Promise<boolean> {
+  const gen = typeof record.generation === 'number' ? record.generation : currentOutboxGeneration;
+  if (gen > currentOutboxGeneration) {
+    currentOutboxGeneration = gen;
+  }
+  const normalized: IndexedDbOutboxRecord = {
+    ...record,
+    savedAtMs: typeof record.savedAtMs === 'number' ? record.savedAtMs : Date.now(),
+    generation: gen,
+  };
+  inMemoryHasPendingOutbox = true;
+
   const db = await openOutboxDb();
   if (!db) return false;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(OUTBOX_STORE_NAME, 'readwrite');
       const store = tx.objectStore(OUTBOX_STORE_NAME);
-      store.put(record, OUTBOX_RECORD_KEY);
+      store.put(normalized, OUTBOX_RECORD_KEY);
       tx.oncomplete = () => {
-        db.close();
         resolve(true);
       };
       tx.onerror = () => {
         console.warn('[Rinse Outbox] Failed to save queued changes to IndexedDB:', tx.error);
-        db.close();
         resolve(false);
       };
     } catch (err) {
       console.warn('[Rinse Outbox] IndexedDB write exception (non-fatal):', err);
-      db.close();
       resolve(false);
     }
   });
@@ -325,47 +443,84 @@ export async function loadQueuedStateFromIndexedDB(): Promise<IndexedDbOutboxRec
       const req = store.get(OUTBOX_RECORD_KEY);
       req.onsuccess = () => {
         const val = req.result as IndexedDbOutboxRecord | undefined;
-        db.close();
         if (val && val.state && typeof val.savedAt === 'string') {
+          inMemoryHasPendingOutbox = true;
+          if (typeof val.generation === 'number' && val.generation > currentOutboxGeneration) {
+            currentOutboxGeneration = val.generation;
+          }
           resolve(val);
         } else {
+          inMemoryHasPendingOutbox = false;
           resolve(null);
         }
       };
       req.onerror = () => {
-        db.close();
         resolve(null);
       };
     } catch {
-      db.close();
       resolve(null);
     }
   });
 }
 
 /**
- * Removes the pending outbox snapshot ONLY after Firestore has confirmed the write.
+ * Checks whether the dedicated IndexedDB outbox currently holds any unsynced record.
+ */
+export async function hasPendingOutboxInIndexedDB(): Promise<boolean> {
+  if (inMemoryHasPendingOutbox) return true;
+  const existing = await loadQueuedStateFromIndexedDB();
+  return existing !== null;
+}
+
+/**
+ * Removes the pending outbox snapshot ONLY after its exact Firestore writeBatch/setDoc promise
+ * resolves cleanly on the server. If a newer edit arrived (higher generation), leaves the outbox untouched.
  * Never clears Firestore's own IndexedDB cache.
  */
-export async function clearQueuedStateFromIndexedDB(): Promise<void> {
+export async function clearQueuedStateFromIndexedDB(opts?: {
+  expectedGeneration?: number;
+}): Promise<boolean> {
+  const expectedGen = opts?.expectedGeneration;
+  if (typeof expectedGen === 'number' && currentOutboxGeneration > expectedGen) {
+    // A newer local edit was written while the previous server batch was in flight — do NOT clear it!
+    return false;
+  }
+
   const db = await openOutboxDb();
-  if (!db) return;
+  if (!db) return false;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(OUTBOX_STORE_NAME, 'readwrite');
       const store = tx.objectStore(OUTBOX_STORE_NAME);
-      store.delete(OUTBOX_RECORD_KEY);
+      if (typeof expectedGen === 'number') {
+        const readReq = store.get(OUTBOX_RECORD_KEY);
+        readReq.onsuccess = () => {
+          const existing = readReq.result as IndexedDbOutboxRecord | undefined;
+          const existingGen = typeof existing?.generation === 'number' ? existing.generation : 0;
+          if (existing && (existingGen > expectedGen || currentOutboxGeneration > expectedGen)) {
+            // Keep newer unsynced record safely in IndexedDB
+            resolve(false);
+            return;
+          }
+          store.delete(OUTBOX_RECORD_KEY);
+        };
+        readReq.onerror = () => {
+          resolve(false);
+        };
+      } else {
+        store.delete(OUTBOX_RECORD_KEY);
+      }
       tx.oncomplete = () => {
-        db.close();
-        resolve();
+        if (typeof expectedGen !== 'number' || currentOutboxGeneration <= expectedGen) {
+          inMemoryHasPendingOutbox = false;
+        }
+        resolve(true);
       };
       tx.onerror = () => {
-        db.close();
-        resolve();
+        resolve(false);
       };
     } catch {
-      db.close();
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -517,7 +672,7 @@ export async function withWriteTimeout<T>(promise: Promise<T>, timeoutMs = 12_00
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           const timeoutErr = new Error(
-            'Firestore write timeout — backend did not respond in time.'
+            'Firestore write timeout — backend did not respond in time (possible quota limit or network stall).'
           ) as Error & { code?: string };
           timeoutErr.code = 'deadline-exceeded';
           reject(timeoutErr);
