@@ -3,19 +3,26 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocFromCache,
   getDocFromServer,
   getDocs,
   getDocsFromCache,
   getDocsFromServer,
+  limit,
   onSnapshot,
+  orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
+  type QueryDocumentSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
@@ -30,12 +37,13 @@ import {
   OperationType,
 } from '../firebase';
 import { INITIAL_ERP_STATE } from '../data/seedData';
-import type { ErpState } from '../types/erp';
+import type { BlackBoxEvent, ErpState, UserRole } from '../types/erp';
 import { migrateErpState } from '../utils/migration';
 
 export const STATIC_STATE_KEY = 'rinse_static_erp_state_v2';
 export const FIRESTORE_MIGRATED_KEY = 'rinse_firestore_migrated';
 export const RINSE_STATE_COLLECTION = 'rinse_state';
+export const RINSE_AUDIT_COLLECTION = 'rinse_audit';
 
 const WORKSPACE_CONFIG_COLLECTION = 'workspace_config';
 const WORKSPACE_PRIMARY_DOC = 'primary';
@@ -61,7 +69,7 @@ export type RinseSectionName =
   | 'tasks'
   | 'blackbox';
 
-const ALL_SECTIONS: RinseSectionName[] = [
+export const NON_AUDIT_SECTIONS: RinseSectionName[] = [
   'meta',
   'settings',
   'security',
@@ -74,8 +82,9 @@ const ALL_SECTIONS: RinseSectionName[] = [
   'inventory',
   'employees',
   'tasks',
-  'blackbox',
 ];
+
+const ALL_SECTIONS: RinseSectionName[] = [...NON_AUDIT_SECTIONS, 'blackbox'];
 
 export interface WorkspaceContext {
   ownerUid: string;
@@ -468,18 +477,8 @@ function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
     });
   });
 
-  // 13. blackbox (chunkable)
-  const blackBoxChunks = splitArrayByBytes(clean.blackBox, MAX_SECTION_BYTES);
-  blackBoxChunks.forEach((items, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'blackbox' : `blackbox__${idx}`,
-      section: 'blackbox',
-      chunkIndex: idx,
-      totalChunks: blackBoxChunks.length,
-      payload: { items },
-    });
-  });
-
+  // Legacy `blackbox` chunks in `rinse_state` are kept read-only forever and NEVER serialized,
+  // rewritten, or deleted. All new audit entries are stored in `rinse_audit` (one doc per action).
   return docs;
 }
 
@@ -574,7 +573,8 @@ function assembleErpStateFromDocs(
     docIds.push(d.id);
     const data = d.data;
     const section = data.section as RinseSectionName | undefined;
-    if (!section || !ALL_SECTIONS.includes(section)) continue;
+    // Never hydrate legacy blackbox docs into the workspace snapshot loader / onSnapshot stream
+    if (!section || section === 'blackbox' || !NON_AUDIT_SECTIONS.includes(section)) continue;
     const chunkIndex = typeof data.chunkIndex === 'number' ? data.chunkIndex : 0;
     const payload = (data.payload as Record<string, unknown>) || {};
     const rev = typeof data.syncRevision === 'number' ? data.syncRevision : 1;
@@ -747,12 +747,7 @@ function assembleErpStateFromDocs(
     );
   }
 
-  const blackBoxChunks = bySection.get('blackbox');
-  if (blackBoxChunks) {
-    partial.blackBox = blackBoxChunks.flatMap((c) =>
-      Array.isArray(c.payload.items) ? (c.payload.items as ErpState['blackBox']) : []
-    );
-  }
+  // Legacy `blackbox` documents are intentionally NOT loaded here; BlackBoxView loads them on demand.
 
   // Ensure settings & accounts exist before running migrateErpState
   const hydratedInput: Partial<ErpState> = {
@@ -1190,7 +1185,7 @@ export async function ensureWorkspaceAccess(
     try {
       const enrollBatch = writeBatch(db);
       let pendingOps = 0;
-      for (const sec of ALL_SECTIONS) {
+      for (const sec of NON_AUDIT_SECTIONS) {
         const ref = doc(db, RINSE_STATE_COLLECTION, sec);
         const snap = await getDoc(ref);
         if (snap.exists()) {
@@ -1277,9 +1272,7 @@ let consecutiveWriteTimeouts = 0;
 
 export function recordWriteTimeoutFailure(): number {
   consecutiveWriteTimeouts += 1;
-  if (consecutiveWriteTimeouts >= 2) {
-    markSessionQuotaExhausted();
-  }
+  // Timeouts are NOT quota errors — never call markSessionQuotaExhausted() here.
   return consecutiveWriteTimeouts;
 }
 
@@ -1287,13 +1280,490 @@ export function resetWriteTimeoutFailures(): void {
   consecutiveWriteTimeouts = 0;
 }
 
+export function evaluateRevisionGuard(params: {
+  metaExists: boolean;
+  liveRemoteRev: number;
+  localBaseRevision?: number;
+  targetRevision: number;
+}): { allowed: true } | { allowed: false; remoteRevision: number } {
+  const { metaExists, liveRemoteRev, localBaseRevision, targetRevision } = params;
+  if (!metaExists) {
+    return { allowed: true };
+  }
+  const safeTarget = Math.max(1, Math.trunc(targetRevision));
+  const safeRemote = Math.max(0, Math.trunc(liveRemoteRev));
+  if (
+    safeRemote >= safeTarget ||
+    (typeof localBaseRevision === 'number' && safeRemote > Math.trunc(localBaseRevision))
+  ) {
+    return { allowed: false, remoteRevision: safeRemote };
+  }
+  return { allowed: true };
+}
+
+export function isLegacyBlackBoxDocId(docId: string): boolean {
+  return docId === 'blackbox' || docId.startsWith('blackbox__');
+}
+
+export function buildAtomicWriteOps(params: {
+  serializedDocs: SerializedSectionDoc[];
+  sectionHashes: Record<string, string>;
+  knownDocIds: string[];
+  lastSyncedDocs?: Record<string, string>;
+  forceAll: boolean;
+  blackBoxModified?: boolean;
+}): {
+  docsToWrite: SerializedSectionDoc[];
+  staleDocIds: string[];
+  finalDocIds: string[];
+} {
+  const {
+    serializedDocs,
+    sectionHashes,
+    knownDocIds,
+    lastSyncedDocs,
+    forceAll,
+  } = params;
+  // Hard invariant: never write or delete any legacy rinse_state/blackbox* document.
+  const nonAuditDocs = serializedDocs.filter(
+    (d) => d.section !== 'blackbox' && !isLegacyBlackBoxDocId(d.docId)
+  );
+  const nextDocIds = nonAuditDocs.map((d) => d.docId);
+  const nextDocIdSet = new Set(nextDocIds);
+
+  const changedDocs = nonAuditDocs.filter(
+    (item) => forceAll || !lastSyncedDocs || lastSyncedDocs[item.docId] !== sectionHashes[item.docId]
+  );
+
+  // Only allow overflow chunk cleanup for a non-audit section that was actually modified in this write
+  // AND strictly shrunk in chunk count. Never delete or rewrite blackbox / blackbox__* docs!
+  const modifiedSections = new Set(changedDocs.map((d) => d.section));
+  const prevChunkCounts = new Map<string, number>();
+  for (const id of knownDocIds) {
+    if (isLegacyBlackBoxDocId(id)) continue;
+    const sec = id.split('__')[0];
+    prevChunkCounts.set(sec, (prevChunkCounts.get(sec) || 0) + 1);
+  }
+  const nextChunkCounts = new Map<string, number>();
+  for (const id of nextDocIds) {
+    const sec = id.split('__')[0];
+    nextChunkCounts.set(sec, (nextChunkCounts.get(sec) || 0) + 1);
+  }
+
+  const staleDocIds = knownDocIds.filter((id) => {
+    if (isLegacyBlackBoxDocId(id)) return false;
+    if (nextDocIdSet.has(id)) return false;
+    const sec = id.split('__')[0] as RinseSectionName;
+    if (sec === 'blackbox') return false;
+    const prevCount = prevChunkCounts.get(sec) || 0;
+    const nextCount = nextChunkCounts.get(sec) || 0;
+    if (prevCount <= nextCount) return false;
+    return modifiedSections.has(sec);
+  });
+
+  // Always include `meta` whenever any doc is written or deleted so meta.syncRevision
+  // advances atomically inside the Firestore transaction (even though lastUpdatedAt /
+  // lastUpdatedBy are excluded from the content hash).
+  let docsToWrite = changedDocs;
+  if (docsToWrite.length > 0 || staleDocIds.length > 0) {
+    const hasMeta = docsToWrite.some((d) => d.docId === 'meta');
+    if (!hasMeta) {
+      const metaDoc = nonAuditDocs.find((d) => d.docId === 'meta');
+      if (metaDoc) {
+        docsToWrite = [metaDoc, ...docsToWrite];
+      }
+    }
+  }
+
+  const staleDocIdSet = new Set(staleDocIds);
+  // Preserve references to untouched non-audit doc IDs without ever tracking/touching legacy blackbox* docs
+  const finalDocIds = Array.from(
+    new Set([
+      ...nextDocIds,
+      ...knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id) && !staleDocIdSet.has(id)),
+    ])
+  );
+
+  return { docsToWrite, staleDocIds, finalDocIds };
+}
+
+const MAX_AUDIT_FIELD_JSON_CHARS = 8_000;
+const MAX_AUDIT_CHANGED_KEYS = 80;
+
+function trimForAuditJson(value: unknown): unknown {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    return value.length > MAX_AUDIT_FIELD_JSON_CHARS
+      ? `${value.slice(0, MAX_AUDIT_FIELD_JSON_CHARS)}…[truncated]`
+      : value;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'boolean') return value;
+  const cleaned = stripUndefinedDeep(value);
+  try {
+    const serialized = JSON.stringify(cleaned);
+    if (serialized.length <= MAX_AUDIT_FIELD_JSON_CHARS) {
+      return cleaned;
+    }
+    return `${serialized.slice(0, MAX_AUDIT_FIELD_JSON_CHARS)}…[truncated]`;
+  } catch {
+    return String(value).slice(0, 500);
+  }
+}
+
+function stableEqualsForAudit(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  if (typeof a !== typeof b) return false;
+  try {
+    return JSON.stringify(stripUndefinedDeep(a)) === JSON.stringify(stripUndefinedDeep(b));
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Atomically writes only the changed partitioned rinse_state documents.
- * Uses direct setDoc/deleteDoc for single-doc changes and writeBatch for multi-doc changes.
- * Enforces a strict revision guard (rejects if remote syncRevision >= target or > localBaseRevision)
- * and a business-hash kill-switch (never writes unless computeBusinessStateHash differs from lastSyncedJson).
- * Only cleans up overflow chunks for a section that was actually modified and strictly shrunk in chunk count.
- * Never attaches blackbox__* cleanup-chunk deletes to unrelated edits (e.g., customers or settings).
+ * Computes ONLY the changed fields between `beforeValue` and `afterValue` so each
+ * `rinse_audit` document stays compact and never stores redundant unchanged data.
+ */
+export function extractChangedFields(
+  beforeValue: unknown,
+  afterValue: unknown
+): {
+  changedKeys: string[];
+  beforeDiff: Record<string, unknown>;
+  afterDiff: Record<string, unknown>;
+} {
+  const isPlainObj = (v: unknown): v is Record<string, unknown> =>
+    v !== null && typeof v === 'object' && !Array.isArray(v);
+
+  const beforeDiff: Record<string, unknown> = {};
+  const afterDiff: Record<string, unknown> = {};
+  const changedKeys: string[] = [];
+
+  if (isPlainObj(beforeValue) && isPlainObj(afterValue)) {
+    const allKeys = Array.from(
+      new Set([...Object.keys(beforeValue), ...Object.keys(afterValue)])
+    ).sort();
+    for (const key of allKeys) {
+      const bVal = beforeValue[key];
+      const aVal = afterValue[key];
+      if (!stableEqualsForAudit(bVal, aVal)) {
+        if (changedKeys.length >= MAX_AUDIT_CHANGED_KEYS) break;
+        changedKeys.push(key);
+        if (bVal !== undefined) beforeDiff[key] = trimForAuditJson(bVal);
+        if (aVal !== undefined) afterDiff[key] = trimForAuditJson(aVal);
+      }
+    }
+    return { changedKeys, beforeDiff, afterDiff };
+  }
+
+  if (beforeValue === undefined && isPlainObj(afterValue)) {
+    const keys = Object.keys(afterValue).sort().slice(0, MAX_AUDIT_CHANGED_KEYS);
+    for (const key of keys) {
+      if (afterValue[key] !== undefined) {
+        changedKeys.push(key);
+        afterDiff[key] = trimForAuditJson(afterValue[key]);
+      }
+    }
+    return { changedKeys, beforeDiff, afterDiff };
+  }
+
+  if (isPlainObj(beforeValue) && afterValue === undefined) {
+    const keys = Object.keys(beforeValue).sort().slice(0, MAX_AUDIT_CHANGED_KEYS);
+    for (const key of keys) {
+      if (beforeValue[key] !== undefined) {
+        changedKeys.push(key);
+        beforeDiff[key] = trimForAuditJson(beforeValue[key]);
+      }
+    }
+    return { changedKeys, beforeDiff, afterDiff };
+  }
+
+  if (!stableEqualsForAudit(beforeValue, afterValue)) {
+    changedKeys.push('value');
+    if (beforeValue !== undefined) beforeDiff.value = trimForAuditJson(beforeValue);
+    if (afterValue !== undefined) afterDiff.value = trimForAuditJson(afterValue);
+  }
+  return { changedKeys, beforeDiff, afterDiff };
+}
+
+/**
+ * Deterministic Firestore document ID for a BlackBoxEvent so retries and device-only
+ * uploads are strictly idempotent and duplicate-free.
+ */
+export function computeAuditDocId(eventId: string): string {
+  const cleaned = String(eventId || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 128);
+  if (cleaned) return cleaned;
+  return `BB_${Date.now().toString(36)}`;
+}
+
+/**
+ * Returns events present in `nextEvents` that did not exist in `prevEvents` (preserving order).
+ */
+export function extractNewAuditEvents(
+  prevEvents: BlackBoxEvent[],
+  nextEvents: BlackBoxEvent[]
+): BlackBoxEvent[] {
+  if (!Array.isArray(nextEvents) || nextEvents.length === 0) return [];
+  const prevIds = new Set((prevEvents || []).map((e) => e.id));
+  const seen = new Set<string>();
+  const added: BlackBoxEvent[] = [];
+  for (const ev of nextEvents) {
+    if (!ev || !ev.id || prevIds.has(ev.id) || seen.has(ev.id)) continue;
+    seen.add(ev.id);
+    added.push(ev);
+  }
+  return added;
+}
+
+/**
+ * Deduplicates multiple audit event lists by `id` and sorts newest-first by `timestamp`.
+ */
+export function mergeAuditEventLists(...lists: Array<BlackBoxEvent[] | undefined>): BlackBoxEvent[] {
+  const byId = new Map<string, BlackBoxEvent>();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const ev of list) {
+      if (!ev || !ev.id) continue;
+      if (!byId.has(ev.id)) {
+        byId.set(ev.id, ev);
+      }
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const tA = Date.parse(a.timestamp || '') || 0;
+    const tB = Date.parse(b.timestamp || '') || 0;
+    if (tB !== tA) return tB - tA;
+    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+  });
+}
+
+export interface RinseAuditDocPayload {
+  eventId: string;
+  timestamp: string;
+  timestampMs: number;
+  user: string;
+  role: string;
+  action: string;
+  module: string;
+  recordId: string;
+  summary: string;
+  integrityHash: string;
+  changedKeys: string[];
+  beforeDiff: Record<string, unknown>;
+  afterDiff: Record<string, unknown>;
+  ownerUid: string;
+  memberUids: string[];
+  createdByUid: string;
+  createdAt: unknown;
+}
+
+export function buildRinseAuditDocData(params: {
+  event: BlackBoxEvent;
+  ownerUid: string;
+  memberUids: string[];
+  createdByUid: string;
+  createdAtValue?: unknown;
+}): RinseAuditDocPayload {
+  const { event, ownerUid, memberUids, createdByUid, createdAtValue } = params;
+  const parsedMs = Date.parse(event.timestamp || '');
+  const timestampMs = Number.isFinite(parsedMs) && parsedMs >= 0 ? Math.trunc(parsedMs) : Date.now();
+  const safeMemberUids = Array.from(
+    new Set([ownerUid, ...memberUids, createdByUid].filter(Boolean))
+  ).slice(0, 50);
+  const { changedKeys, beforeDiff, afterDiff } = extractChangedFields(
+    event.beforeValue,
+    event.afterValue
+  );
+
+  return {
+    eventId: String(event.id || '').slice(0, 128),
+    timestamp: String(event.timestamp || new Date(timestampMs).toISOString()).slice(0, 64),
+    timestampMs,
+    user: String(event.user || 'Unknown').slice(0, 120),
+    role: String(event.role || 'Staff').slice(0, 40),
+    action: String(event.action || 'UPDATE').slice(0, 120),
+    module: String(event.module || 'System').slice(0, 80),
+    recordId: String(event.recordId || '').slice(0, 128),
+    summary: String(event.summary || '').slice(0, 2000),
+    integrityHash: String(event.integrityHash || '').slice(0, 64),
+    changedKeys,
+    beforeDiff: stripUndefinedDeep(beforeDiff),
+    afterDiff: stripUndefinedDeep(afterDiff),
+    ownerUid: normalizeId(ownerUid),
+    memberUids: safeMemberUids,
+    createdByUid: normalizeId(createdByUid),
+    createdAt: createdAtValue !== undefined ? createdAtValue : serverTimestamp(),
+  };
+}
+
+/**
+ * Pure helper returning the audit document write operations for a sync commit.
+ * Deduplicates by event ID and stores only changed fields per event.
+ */
+export function buildAuditWriteOps(params: {
+  events: BlackBoxEvent[];
+  ownerUid: string;
+  memberUids: string[];
+  createdByUid: string;
+  createdAtValue?: unknown;
+}): Array<{ docId: string; eventId: string; data: RinseAuditDocPayload }> {
+  const seen = new Set<string>();
+  const ops: Array<{ docId: string; eventId: string; data: RinseAuditDocPayload }> = [];
+  for (const event of params.events || []) {
+    if (!event || !event.id) continue;
+    const docId = computeAuditDocId(event.id);
+    if (seen.has(docId)) continue;
+    seen.add(docId);
+    ops.push({
+      docId,
+      eventId: event.id,
+      data: buildRinseAuditDocData({
+        event,
+        ownerUid: params.ownerUid,
+        memberUids: params.memberUids,
+        createdByUid: params.createdByUid,
+        createdAtValue: params.createdAtValue,
+      }),
+    });
+  }
+  return ops;
+}
+
+/**
+ * Pure query descriptor used by startup cache load, one-shot server load, and onSnapshot
+ * so both runtime code and unit tests guarantee zero audit documents are queried.
+ */
+export function describeNonAuditRinseStateQuery(isBootstrappedAdmin: boolean, uid?: string): {
+  collection: string;
+  includedSections: RinseSectionName[];
+  excludesBlackbox: boolean;
+  excludesRinseAudit: boolean;
+  memberUidFilter: string | null;
+} {
+  return {
+    collection: RINSE_STATE_COLLECTION,
+    includedSections: [...NON_AUDIT_SECTIONS],
+    excludesBlackbox: !NON_AUDIT_SECTIONS.includes('blackbox'),
+    excludesRinseAudit: true,
+    memberUidFilter: isBootstrappedAdmin ? null : uid || null,
+  };
+}
+
+function buildNonAuditRinseStateQuery(user: User, workspace: WorkspaceContext) {
+  const colRef = collection(db, RINSE_STATE_COLLECTION);
+  const sectionFilter = where('section', 'in', NON_AUDIT_SECTIONS);
+  return workspace.isBootstrappedAdmin
+    ? query(colRef, sectionFilter)
+    : query(colRef, where('memberUids', 'array-contains', user.uid), sectionFilter);
+}
+
+/**
+ * Atomically writes changed partitioned rinse_state documents AND `meta` inside a
+ * Firestore transaction (`runTransaction`).
+ * - Reads `meta.syncRevision` directly from the server inside the transaction (NEVER falls back to cache).
+ * - Aborts with `{ abortedReason: 'stale-revision', remoteRevision }` if server is newer than `localBaseRevision`.
+ * - Enforces a business-hash kill-switch (never writes unless computeBusinessStateHash differs from lastSyncedJson).
+ * - Always writes `meta` atomically alongside changed docs so `meta.syncRevision` always advances.
+ * - Only cleans up overflow chunks for a section that was actually modified and strictly shrunk in chunk count.
+ * - Never attaches blackbox__* cleanup-chunk deletes to unrelated edits (e.g., customers or settings).
+ */
+export async function uploadPendingAuditEvents(params: {
+  events: BlackBoxEvent[];
+  user: User;
+  workspace: WorkspaceContext;
+  reason?: string;
+}): Promise<{
+  confirmedAuditEventIds: string[];
+  writtenCount: number;
+  skippedDuplicateCount: number;
+  quotaExhausted?: boolean;
+}> {
+  const { events, user, workspace, reason = 'audit-upload' } = params;
+  if (!Array.isArray(events) || events.length === 0) {
+    return { confirmedAuditEventIds: [], writtenCount: 0, skippedDuplicateCount: 0 };
+  }
+  if (isSessionQuotaExhausted()) {
+    return {
+      confirmedAuditEventIds: [],
+      writtenCount: 0,
+      skippedDuplicateCount: 0,
+      quotaExhausted: true,
+    };
+  }
+
+  const auditOps = buildAuditWriteOps({
+    events,
+    ownerUid: workspace.ownerUid,
+    memberUids: workspace.memberUids,
+    createdByUid: user.uid,
+  });
+
+  if (auditOps.length === 0) {
+    return { confirmedAuditEventIds: [], writtenCount: 0, skippedDuplicateCount: 0 };
+  }
+
+  const confirmedAuditEventIds: string[] = [];
+  let writtenCount = 0;
+  let skippedDuplicateCount = 0;
+  const CHUNK_SIZE = 50;
+
+  try {
+    for (let i = 0; i < auditOps.length; i += CHUNK_SIZE) {
+      const slice = auditOps.slice(i, i + CHUNK_SIZE);
+      const txStats = await runTransaction(db, async (transaction) => {
+        // Read all target docs BEFORE writing so append-only rules never hit `update`
+        const existingChecks = await Promise.all(
+          slice.map((op) => transaction.get(doc(db, RINSE_AUDIT_COLLECTION, op.docId)))
+        );
+        let localWritten = 0;
+        let localSkipped = 0;
+        for (let idx = 0; idx < slice.length; idx += 1) {
+          const op = slice[idx];
+          const snap = existingChecks[idx];
+          if (snap.exists()) {
+            localSkipped += 1;
+            continue;
+          }
+          logFirestoreWrite(reason, `${RINSE_AUDIT_COLLECTION}/${op.docId}`);
+          transaction.set(doc(db, RINSE_AUDIT_COLLECTION, op.docId), op.data);
+          localWritten += 1;
+        }
+        return { localWritten, localSkipped };
+      });
+      writtenCount += txStats.localWritten;
+      skippedDuplicateCount += txStats.localSkipped;
+      for (const op of slice) {
+        confirmedAuditEventIds.push(op.eventId);
+      }
+    }
+    resetWriteTimeoutFailures();
+  } catch (err) {
+    if (isResourceExhaustedError(err)) {
+      markSessionQuotaExhausted();
+    } else if (extractFirestoreErrorCode(err) === 'deadline-exceeded') {
+      recordWriteTimeoutFailure();
+    }
+    handleFirestoreError(err, OperationType.WRITE, RINSE_AUDIT_COLLECTION);
+  }
+
+  return { confirmedAuditEventIds, writtenCount, skippedDuplicateCount };
+}
+
+/**
+ * Atomically writes changed partitioned rinse_state documents, `meta`, AND any new
+ * `rinse_audit` document(s) inside a single Firestore transaction (`runTransaction`).
+ * - Reads `meta.syncRevision` and target audit refs directly from the server inside the transaction.
+ * - Aborts with `{ abortedReason: 'stale-revision', remoteRevision }` if server is newer than `localBaseRevision`.
+ * - Enforces a business-hash kill-switch (never writes rinse_state unless business hash differs).
+ * - If only device-only audit entries are pending (no business changes), writes ONLY `rinse_audit` docs.
+ * - NEVER writes or deletes any legacy `rinse_state/blackbox*` document.
  */
 export async function saveStateToFirestoreBatch(params: {
   state: ErpState;
@@ -1308,12 +1778,15 @@ export async function saveStateToFirestoreBatch(params: {
   lastSyncedJson?: string;
   forceAll?: boolean;
   blackBoxModified?: boolean;
+  pendingAuditEvents?: BlackBoxEvent[];
   reason?: string;
 }): Promise<{
   docIds: string[];
   sectionHashes: Record<string, string>;
   businessJson: string;
   writtenCount: number;
+  auditWrittenCount: number;
+  confirmedAuditEventIds: string[];
   isServerConfirmedWrite: boolean;
   abortedReason?: 'unchanged-hash' | 'not-synced-yet' | 'stale-revision' | 'quota-exhausted';
   remoteRevision?: number;
@@ -1330,41 +1803,73 @@ export async function saveStateToFirestoreBatch(params: {
     lastSyncedDocs,
     lastSyncedJson,
     forceAll = false,
-    blackBoxModified = false,
+    pendingAuditEvents = [],
     reason = 'user-edit',
   } = params;
   const { docs: serializedDocs, sectionHashes, businessJson } = serializeStateSectionHashes(state);
 
-  // Kill-switch #0: if session quota circuit breaker is tripped, do zero reads and zero writes
+  // Kill-switch #0: if session quota circuit breaker is tripped (real resource-exhausted only), stop immediately
   if (isSessionQuotaExhausted()) {
     return {
-      docIds: knownDocIds,
+      docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
       sectionHashes: lastSyncedDocs || sectionHashes,
       businessJson,
       writtenCount: 0,
+      auditWrittenCount: 0,
+      confirmedAuditEventIds: [],
       isServerConfirmedWrite: false,
       abortedReason: 'quota-exhausted',
     };
   }
 
-  // Kill-switch #1: never allow a write unless business state hash differs from lastSyncedJsonRef
+  const auditOps = buildAuditWriteOps({
+    events: pendingAuditEvents,
+    ownerUid: workspace.ownerUid,
+    memberUids: workspace.memberUids,
+    createdByUid: user.uid,
+  });
+
+  // Kill-switch #1: never allow a rinse_state write unless business state hash differs from lastSyncedJsonRef
   if (!forceAll) {
     if (!lastSyncedJson) {
       return {
-        docIds: knownDocIds,
+        docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
         sectionHashes: lastSyncedDocs || sectionHashes,
         businessJson,
         writtenCount: 0,
+        auditWrittenCount: 0,
+        confirmedAuditEventIds: [],
         isServerConfirmedWrite: false,
         abortedReason: 'not-synced-yet',
       };
     }
     if (businessJson === lastSyncedJson) {
+      // No business section changed — still flush any device-only audit entries to rinse_audit!
+      if (auditOps.length > 0) {
+        const auditRes = await uploadPendingAuditEvents({
+          events: pendingAuditEvents,
+          user,
+          workspace,
+          reason: `${reason}:audit-only`,
+        });
+        return {
+          docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
+          sectionHashes: lastSyncedDocs || sectionHashes,
+          businessJson,
+          writtenCount: auditRes.writtenCount,
+          auditWrittenCount: auditRes.writtenCount,
+          confirmedAuditEventIds: auditRes.confirmedAuditEventIds,
+          isServerConfirmedWrite: auditRes.confirmedAuditEventIds.length > 0,
+          abortedReason: auditRes.quotaExhausted ? 'quota-exhausted' : 'unchanged-hash',
+        };
+      }
       return {
-        docIds: knownDocIds,
+        docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
         sectionHashes: lastSyncedDocs || sectionHashes,
         businessJson,
         writtenCount: 0,
+        auditWrittenCount: 0,
+        confirmedAuditEventIds: [],
         isServerConfirmedWrite: false,
         abortedReason: 'unchanged-hash',
       };
@@ -1375,133 +1880,59 @@ export async function saveStateToFirestoreBatch(params: {
   const effectiveBaseRev =
     typeof localBaseRevision === 'number' ? Math.trunc(localBaseRevision) : safeRevision - 1;
 
-  // Kill-switch #2a: abort immediately if known incoming remote syncRevision is >= candidate revision or > localBaseRevision
+  // Kill-switch #2a: abort immediately if known incoming remote syncRevision is already newer than localBaseRevision
   if (
     typeof remoteSyncRevision === 'number' &&
     (remoteSyncRevision >= safeRevision ||
       (typeof localBaseRevision === 'number' && remoteSyncRevision > effectiveBaseRev))
   ) {
     return {
-      docIds: knownDocIds,
+      docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
       sectionHashes: lastSyncedDocs || sectionHashes,
       businessJson,
       writtenCount: 0,
+      auditWrittenCount: 0,
+      confirmedAuditEventIds: [],
       isServerConfirmedWrite: false,
       abortedReason: 'stale-revision',
       remoteRevision: remoteSyncRevision,
     };
   }
 
-  // Kill-switch #2b: verify live remote meta.syncRevision before committing so stale cached tabs cannot overwrite newer state
-  try {
-    const metaRef = doc(db, RINSE_STATE_COLLECTION, 'meta');
-    let metaSnap;
-    try {
-      metaSnap = await withFirestoreTimeout(
-        getDocFromServer(metaRef),
-        3_500,
-        'Firestore meta preflight'
-      );
-    } catch (metaErr) {
-      const metaCode = extractFirestoreErrorCode(metaErr);
-      const errText = (metaErr instanceof Error ? metaErr.message : String(metaErr)).toLowerCase();
-      if (
-        isResourceExhaustedError(metaErr) ||
-        metaCode === 'permission-denied' ||
-        metaCode === 'unauthenticated' ||
-        metaCode === 'invalid-argument'
-      ) {
-        if (isResourceExhaustedError(metaErr)) {
-          markSessionQuotaExhausted();
-        }
-        console.error('[Rinse Sync] Meta preflight failed:', metaCode, metaErr);
-        handleFirestoreError(metaErr, OperationType.GET, `${RINSE_STATE_COLLECTION}/meta`);
-      }
-      console.warn(
-        '[Rinse Sync] Server meta lookup unavailable, checking cache:',
-        metaCode || errText
-      );
-      metaSnap = await getDoc(metaRef);
-    }
-    if (metaSnap.exists()) {
-      const liveRemoteRev = Number(metaSnap.data()?.syncRevision ?? 1);
-      if (
-        liveRemoteRev >= safeRevision ||
-        (typeof localBaseRevision === 'number' && liveRemoteRev > effectiveBaseRev)
-      ) {
-        return {
-          docIds: knownDocIds,
-          sectionHashes: lastSyncedDocs || sectionHashes,
-          businessJson,
-          writtenCount: 0,
-          isServerConfirmedWrite: false,
-          abortedReason: 'stale-revision',
-          remoteRevision: liveRemoteRev,
-        };
-      }
-    }
-  } catch (outerMetaErr) {
-    const outerCode = extractFirestoreErrorCode(outerMetaErr);
-    const errText = (outerMetaErr instanceof Error ? outerMetaErr.message : String(outerMetaErr)).toLowerCase();
-    const isTransientMeta =
-      outerCode === 'unavailable' ||
-      outerCode === 'deadline-exceeded' ||
-      errText.includes('client is offline') ||
-      errText.includes('failed to fetch') ||
-      errText.includes('timed out') ||
-      errText.includes('unavailable');
-    if (!isTransientMeta) {
-      console.error('[Rinse Sync] Aborting write due to meta lookup error:', outerCode, outerMetaErr);
-      throw outerMetaErr;
-    }
-    console.warn('[Rinse Sync] Transient meta lookup failure; proceeding with write:', outerCode || errText);
-  }
-
-  const nextDocIds = serializedDocs.map((d) => d.docId);
-  const nextDocIdSet = new Set(nextDocIds);
-
-  const docsToWrite = serializedDocs.filter(
-    (item) => forceAll || !lastSyncedDocs || lastSyncedDocs[item.docId] !== sectionHashes[item.docId]
-  );
-
-  // Only allow overflow chunk cleanup for a section that was actually modified in this write
-  // AND strictly shrunk in chunk count. Never run blackbox__* cleanup-chunk on unrelated edits!
-  const modifiedSections = new Set(docsToWrite.map((d) => d.section));
-  const prevChunkCounts = new Map<string, number>();
-  for (const id of knownDocIds) {
-    const sec = id.split('__')[0];
-    prevChunkCounts.set(sec, (prevChunkCounts.get(sec) || 0) + 1);
-  }
-  const nextChunkCounts = new Map<string, number>();
-  for (const id of nextDocIds) {
-    const sec = id.split('__')[0];
-    nextChunkCounts.set(sec, (nextChunkCounts.get(sec) || 0) + 1);
-  }
-
-  const staleDocIds = knownDocIds.filter((id) => {
-    if (nextDocIdSet.has(id)) return false;
-    const sec = id.split('__')[0] as RinseSectionName;
-    const prevCount = prevChunkCounts.get(sec) || 0;
-    const nextCount = nextChunkCounts.get(sec) || 0;
-    if (prevCount <= nextCount) return false;
-    if (sec === 'blackbox') {
-      return blackBoxModified && modifiedSections.has('blackbox');
-    }
-    return modifiedSections.has(sec);
+  const { docsToWrite, staleDocIds, finalDocIds } = buildAtomicWriteOps({
+    serializedDocs,
+    sectionHashes,
+    knownDocIds,
+    lastSyncedDocs,
+    forceAll,
   });
 
-  const staleDocIdSet = new Set(staleDocIds);
-  // Preserve references to any untouched knownDocIds (including untouched blackbox__* chunks)
-  const finalDocIds = Array.from(
-    new Set([...nextDocIds, ...knownDocIds.filter((id) => !staleDocIdSet.has(id))])
-  );
-
   if (docsToWrite.length === 0 && staleDocIds.length === 0) {
+    if (auditOps.length > 0) {
+      const auditRes = await uploadPendingAuditEvents({
+        events: pendingAuditEvents,
+        user,
+        workspace,
+        reason: `${reason}:audit-only`,
+      });
+      return {
+        docIds: finalDocIds,
+        sectionHashes,
+        businessJson,
+        writtenCount: auditRes.writtenCount,
+        auditWrittenCount: auditRes.writtenCount,
+        confirmedAuditEventIds: auditRes.confirmedAuditEventIds,
+        isServerConfirmedWrite: auditRes.confirmedAuditEventIds.length > 0,
+        abortedReason: auditRes.quotaExhausted ? 'quota-exhausted' : 'unchanged-hash',
+      };
+    }
     return {
       docIds: finalDocIds,
       sectionHashes,
       businessJson,
       writtenCount: 0,
+      auditWrittenCount: 0,
+      confirmedAuditEventIds: [],
       isServerConfirmedWrite: false,
       abortedReason: 'unchanged-hash',
     };
@@ -1537,43 +1968,137 @@ export async function saveStateToFirestoreBatch(params: {
     ops.push({ kind: 'delete', docId: staleId });
   }
 
+  // Embed inline audit writes directly inside the same atomic transaction (bounded so tx stays well under 500 ops)
+  const inlineAuditLimit = Math.max(0, Math.min(auditOps.length, 40));
+  const inlineAuditOps = ops.length + inlineAuditLimit <= MAX_BATCH_OPS ? auditOps.slice(0, inlineAuditLimit) : [];
+  const overflowAuditEvents =
+    inlineAuditOps.length < auditOps.length
+      ? pendingAuditEvents.filter((ev) => !inlineAuditOps.some((op) => op.eventId === ev.id))
+      : [];
+
+  const metaRef = doc(db, RINSE_STATE_COLLECTION, 'meta');
+  let auditWrittenCount = 0;
+  let confirmedAuditEventIds: string[] = [];
+
   try {
-    if (ops.length === 1) {
-      // Single-document update resolves directly via setDoc/deleteDoc without blocking on Listen/channel
-      const singleOp = ops[0];
-      const docPath = `${RINSE_STATE_COLLECTION}/${singleOp.docId}`;
-      const ref = doc(db, RINSE_STATE_COLLECTION, singleOp.docId);
-      if (singleOp.kind === 'set') {
-        logFirestoreWrite(reason, docPath);
-        await setDoc(ref, singleOp.data);
-      } else {
-        logFirestoreWrite(`${reason}:cleanup-chunk`, docPath);
-        await deleteDoc(ref);
-      }
-    } else {
-      for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
-        const slice = ops.slice(i, i + MAX_BATCH_OPS);
+    // Handle rare massive migrations (> 400 ops) by pre-writing non-meta chunks first,
+    // then atomically verifying meta.syncRevision and committing meta + tail ops in a transaction.
+    let transactionOps = ops;
+    if (ops.length > MAX_BATCH_OPS) {
+      const nonMetaOps = ops.filter((op) => op.docId !== 'meta');
+      const metaOp = ops.find((op) => op.docId === 'meta');
+      const tailNonMeta = nonMetaOps.slice(MAX_BATCH_OPS - 1);
+      const headNonMeta = nonMetaOps.slice(0, nonMetaOps.length - tailNonMeta.length);
+
+      for (let i = 0; i < headNonMeta.length; i += MAX_BATCH_OPS) {
+        const slice = headNonMeta.slice(i, i + MAX_BATCH_OPS);
         const batch = writeBatch(db);
         for (const op of slice) {
-          const docPath = `${RINSE_STATE_COLLECTION}/${op.docId}`;
           const ref = doc(db, RINSE_STATE_COLLECTION, op.docId);
           if (op.kind === 'set') {
-            logFirestoreWrite(reason, docPath);
+            logFirestoreWrite(reason, `${RINSE_STATE_COLLECTION}/${op.docId}`);
             batch.set(ref, op.data);
           } else {
-            logFirestoreWrite(`${reason}:cleanup-chunk`, docPath);
+            logFirestoreWrite(`${reason}:cleanup-chunk`, `${RINSE_STATE_COLLECTION}/${op.docId}`);
             batch.delete(ref);
           }
         }
         await batch.commit();
       }
+      transactionOps = metaOp ? [metaOp, ...tailNonMeta] : tailNonMeta;
     }
+
+    const txResult = await runTransaction(db, async (transaction) => {
+      // Strictly server-authoritative reads inside the Firestore transaction — all reads BEFORE writes!
+      const metaSnap = await transaction.get(metaRef);
+      const liveRemoteRev = metaSnap.exists() ? Number(metaSnap.data()?.syncRevision ?? 1) : 0;
+      const guard = evaluateRevisionGuard({
+        metaExists: metaSnap.exists(),
+        liveRemoteRev,
+        localBaseRevision: typeof localBaseRevision === 'number' ? effectiveBaseRev : undefined,
+        targetRevision: safeRevision,
+      });
+
+      if (!guard.allowed) {
+        return {
+          aborted: true as const,
+          remoteRevision: guard.remoteRevision,
+          inlineWrittenAudit: 0,
+          inlineConfirmedIds: [] as string[],
+        };
+      }
+
+      // Check existing inline audit docs so retries never hit append-only `update` deny rule
+      const existingAuditSnaps = await Promise.all(
+        inlineAuditOps.map((op) => transaction.get(doc(db, RINSE_AUDIT_COLLECTION, op.docId)))
+      );
+
+      for (const op of transactionOps) {
+        const docPath = `${RINSE_STATE_COLLECTION}/${op.docId}`;
+        const ref = doc(db, RINSE_STATE_COLLECTION, op.docId);
+        if (op.kind === 'set') {
+          logFirestoreWrite(reason, docPath);
+          transaction.set(ref, op.data);
+        } else {
+          logFirestoreWrite(`${reason}:cleanup-chunk`, docPath);
+          transaction.delete(ref);
+        }
+      }
+
+      let inlineWrittenAudit = 0;
+      const inlineConfirmedIds: string[] = [];
+      for (let i = 0; i < inlineAuditOps.length; i += 1) {
+        const aOp = inlineAuditOps[i];
+        const aSnap = existingAuditSnaps[i];
+        if (!aSnap.exists()) {
+          logFirestoreWrite(`${reason}:audit`, `${RINSE_AUDIT_COLLECTION}/${aOp.docId}`);
+          transaction.set(doc(db, RINSE_AUDIT_COLLECTION, aOp.docId), aOp.data);
+          inlineWrittenAudit += 1;
+        }
+        inlineConfirmedIds.push(aOp.eventId);
+      }
+
+      return {
+        aborted: false as const,
+        remoteRevision: safeRevision,
+        inlineWrittenAudit,
+        inlineConfirmedIds,
+      };
+    });
+
+    if (txResult.aborted) {
+      return {
+        docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
+        sectionHashes: lastSyncedDocs || sectionHashes,
+        businessJson,
+        writtenCount: 0,
+        auditWrittenCount: 0,
+        confirmedAuditEventIds: [],
+        isServerConfirmedWrite: false,
+        abortedReason: 'stale-revision',
+        remoteRevision: txResult.remoteRevision,
+      };
+    }
+
+    auditWrittenCount = txResult.inlineWrittenAudit;
+    confirmedAuditEventIds = [...txResult.inlineConfirmedIds];
+
+    if (overflowAuditEvents.length > 0 && !isSessionQuotaExhausted()) {
+      const overflowRes = await uploadPendingAuditEvents({
+        events: overflowAuditEvents,
+        user,
+        workspace,
+        reason: `${reason}:audit-overflow`,
+      });
+      auditWrittenCount += overflowRes.writtenCount;
+      confirmedAuditEventIds.push(...overflowRes.confirmedAuditEventIds);
+    }
+
     resetWriteTimeoutFailures();
   } catch (err) {
-    const errCode = extractFirestoreErrorCode(err);
     if (isResourceExhaustedError(err)) {
       markSessionQuotaExhausted();
-    } else if (errCode === 'deadline-exceeded') {
+    } else if (extractFirestoreErrorCode(err) === 'deadline-exceeded') {
       recordWriteTimeoutFailure();
     }
     handleFirestoreError(err, OperationType.WRITE, RINSE_STATE_COLLECTION);
@@ -1583,8 +2108,10 @@ export async function saveStateToFirestoreBatch(params: {
     docIds: finalDocIds,
     sectionHashes,
     businessJson,
-    writtenCount: ops.length,
-    isServerConfirmedWrite: ops.length > 0,
+    writtenCount: ops.length + auditWrittenCount,
+    auditWrittenCount,
+    confirmedAuditEventIds,
+    isServerConfirmedWrite: ops.length > 0 || confirmedAuditEventIds.length > 0,
   };
 }
 
@@ -1684,10 +2211,7 @@ export async function fetchRinseStateFromCache(params: {
   workspace: WorkspaceContext;
 }): Promise<RemoteStateSnapshot | null> {
   const { user, workspace } = params;
-  const colRef = collection(db, RINSE_STATE_COLLECTION);
-  const q = workspace.isBootstrappedAdmin
-    ? colRef
-    : query(colRef, where('memberUids', 'array-contains', user.uid));
+  const q = buildNonAuditRinseStateQuery(user, workspace);
 
   try {
     const querySnapshot = await getDocsFromCache(q);
@@ -1725,10 +2249,7 @@ export async function fetchRinseStateFromServer(params: {
     quotaErr.code = 'resource-exhausted';
     throw quotaErr;
   }
-  const colRef = collection(db, RINSE_STATE_COLLECTION);
-  const q = workspace.isBootstrappedAdmin
-    ? colRef
-    : query(colRef, where('memberUids', 'array-contains', user.uid));
+  const q = buildNonAuditRinseStateQuery(user, workspace);
 
   try {
     const querySnapshot = await withFirestoreTimeout(
@@ -1816,10 +2337,7 @@ export function subscribeRinseState(params: {
     prevClose();
   }
 
-  const colRef = collection(db, RINSE_STATE_COLLECTION);
-  const q = workspace.isBootstrappedAdmin
-    ? colRef
-    : query(colRef, where('memberUids', 'array-contains', user.uid));
+  const q = buildNonAuditRinseStateQuery(user, workspace);
 
   const holder = {
     uid: user.uid,
@@ -1887,6 +2405,21 @@ export function subscribeRinseState(params: {
   };
 }
 
+/**
+ * Immediately tears down the active singleton onSnapshot listener (if any),
+ * e.g. on Firebase logout or session quota exhaustion.
+ */
+export function unsubscribeActiveRinseStateListener(): void {
+  if (!activeRinseStateListener) return;
+  const toClose = activeRinseStateListener.unsubscribe;
+  activeRinseStateListener = null;
+  toClose();
+}
+
+export function hasActiveRinseStateListener(): boolean {
+  return activeRinseStateListener !== null;
+}
+
 export async function listWorkspaceInvites(user: User, isBootstrappedAdmin: boolean): Promise<WorkspaceInviteRecord[]> {
   try {
     const q = isBootstrappedAdmin
@@ -1935,4 +2468,174 @@ export async function revokeTeamInvite(email: string): Promise<void> {
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
+}
+
+function mapAuditDocToBlackBoxEvent(docId: string, data: Record<string, unknown>): BlackBoxEvent {
+  const beforeDiff =
+    data.beforeDiff && typeof data.beforeDiff === 'object' && !Array.isArray(data.beforeDiff)
+      ? (data.beforeDiff as Record<string, unknown>)
+      : undefined;
+  const afterDiff =
+    data.afterDiff && typeof data.afterDiff === 'object' && !Array.isArray(data.afterDiff)
+      ? (data.afterDiff as Record<string, unknown>)
+      : undefined;
+  const hasBefore = Boolean(beforeDiff && Object.keys(beforeDiff).length > 0);
+  const hasAfter = Boolean(afterDiff && Object.keys(afterDiff).length > 0);
+  return {
+    id: String(data.eventId || docId),
+    timestamp: String(data.timestamp || new Date(Number(data.timestampMs || Date.now())).toISOString()),
+    user: String(data.user || 'Unknown'),
+    role: String(data.role || 'Staff') as UserRole,
+    action: String(data.action || 'UPDATE'),
+    module: String(data.module || 'System'),
+    recordId: String(data.recordId || ''),
+    summary: String(data.summary || ''),
+    ...(hasBefore ? { beforeValue: beforeDiff } : {}),
+    ...(hasAfter ? { afterValue: afterDiff } : {}),
+    integrityHash: String(data.integrityHash || ''),
+  };
+}
+
+/**
+ * Loads one page of new `rinse_audit` documents on demand (ONLY when the audit screen opens).
+ * Never attaches an `onSnapshot` listener or polling loop.
+ */
+export async function fetchRinseAuditPage(params: {
+  user: User;
+  workspace: WorkspaceContext;
+  pageSize?: number;
+  cursor?: QueryDocumentSnapshot<DocumentData> | null;
+}): Promise<{
+  events: BlackBoxEvent[];
+  nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}> {
+  const { user, workspace, pageSize = 25, cursor = null } = params;
+  const colRef = collection(db, RINSE_AUDIT_COLLECTION);
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(pageSize)));
+
+  const constraints = [
+    ...(workspace.isBootstrappedAdmin ? [] : [where('memberUids', 'array-contains', user.uid)]),
+    orderBy('timestampMs', 'desc'),
+    orderBy(documentId(), 'desc'),
+    ...(cursor ? [startAfter(cursor)] : []),
+    limit(safeLimit),
+  ];
+  const q = query(colRef, ...constraints);
+
+  try {
+    const snap = await getDocs(q);
+    const events = snap.docs.map((d) =>
+      mapAuditDocToBlackBoxEvent(d.id, d.data() as Record<string, unknown>)
+    );
+    const lastDoc = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+    return {
+      events,
+      nextCursor: snap.docs.length === safeLimit ? lastDoc : null,
+      hasMore: snap.docs.length === safeLimit,
+    };
+  } catch (err) {
+    if (isResourceExhaustedError(err)) {
+      markSessionQuotaExhausted();
+    }
+    handleFirestoreError(err, OperationType.LIST, RINSE_AUDIT_COLLECTION);
+  }
+}
+
+/**
+ * Reads ONE legacy `rinse_state/blackbox` (chunk 0) or `rinse_state/blackbox__N` chunk strictly
+ * on demand. Never writes or deletes legacy audit documents.
+ */
+export async function fetchLegacyBlackBoxChunk(params: {
+  chunkIndex: number;
+  preferCache?: boolean;
+}): Promise<{
+  events: BlackBoxEvent[];
+  totalChunks: number;
+  hasMore: boolean;
+  nextChunkIndex: number | null;
+}> {
+  const idx = Math.max(0, Math.trunc(params.chunkIndex));
+  const docId = idx === 0 ? 'blackbox' : `blackbox__${idx}`;
+  const ref = doc(db, RINSE_STATE_COLLECTION, docId);
+
+  try {
+    let snap = null;
+    if (params.preferCache !== false) {
+      try {
+        snap = await getDocFromCache(ref);
+      } catch {
+        snap = null;
+      }
+    }
+    if (!snap || !snap.exists()) {
+      if (isSessionQuotaExhausted()) {
+        return { events: [], totalChunks: 0, hasMore: false, nextChunkIndex: null };
+      }
+      snap = await getDoc(ref);
+    }
+    if (!snap.exists()) {
+      return { events: [], totalChunks: idx, hasMore: false, nextChunkIndex: null };
+    }
+    const data = snap.data() as Record<string, unknown>;
+    const payload = (data.payload as Record<string, unknown>) || {};
+    const items = Array.isArray(payload.items) ? (payload.items as BlackBoxEvent[]) : [];
+    const totalChunks = typeof data.totalChunks === 'number' && data.totalChunks >= 1 ? Math.trunc(data.totalChunks) : idx + 1;
+    const hasMore = idx + 1 < totalChunks;
+    return {
+      events: items,
+      totalChunks,
+      hasMore,
+      nextChunkIndex: hasMore ? idx + 1 : null,
+    };
+  } catch (err) {
+    if (isResourceExhaustedError(err)) {
+      markSessionQuotaExhausted();
+    }
+    return { events: [], totalChunks: idx, hasMore: false, nextChunkIndex: null };
+  }
+}
+
+/**
+ * Read-only backup helper that gathers ALL audit history:
+ * 1) all `rinse_audit` documents (paged)
+ * 2) all legacy `rinse_state/blackbox*` chunks (read-only)
+ * 3) any local unsynced events on this device
+ * Deduplicates by event ID and sorts newest-first without ever rewriting old audit docs.
+ */
+export async function fetchAllAuditHistoryForBackup(params: {
+  user: User | null;
+  workspace: WorkspaceContext | null;
+  localEvents: BlackBoxEvent[];
+  maxAuditPages?: number;
+  maxLegacyChunks?: number;
+}): Promise<BlackBoxEvent[]> {
+  const { user, workspace, localEvents, maxAuditPages = 50, maxLegacyChunks = 200 } = params;
+  if (!user || !workspace || isSessionQuotaExhausted()) {
+    return mergeAuditEventLists(localEvents);
+  }
+
+  const collectedNew: BlackBoxEvent[] = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  for (let p = 0; p < maxAuditPages; p += 1) {
+    try {
+      const page = await fetchRinseAuditPage({ user, workspace, pageSize: 100, cursor });
+      collectedNew.push(...page.events);
+      if (!page.hasMore || !page.nextCursor) break;
+      cursor = page.nextCursor;
+    } catch {
+      break;
+    }
+  }
+
+  const collectedLegacy: BlackBoxEvent[] = [];
+  let chunkIndex: number | null = 0;
+  for (let c = 0; c < maxLegacyChunks && chunkIndex !== null; c += 1) {
+    const chunk = await fetchLegacyBlackBoxChunk({ chunkIndex, preferCache: true });
+    collectedLegacy.push(...chunk.events);
+    if (!chunk.hasMore || chunk.nextChunkIndex === null) break;
+    chunkIndex = chunk.nextChunkIndex;
+  }
+
+  return mergeAuditEventLists(localEvents, collectedNew, collectedLegacy);
 }

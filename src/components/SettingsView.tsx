@@ -55,7 +55,7 @@ import {
   UserRole,
 } from '../types/erp';
 import { exportInvoiceToA4Pdf } from '../utils/pdfExport';
-import { DEFAULT_ID_FORMATS, formatSmartId } from '../utils/smartId';
+import { DEFAULT_ID_FORMATS, formatSmartId, getOrCreateDeviceCode } from '../utils/smartId';
 import { getLogoMaxHeightPx, THEME_OPTIONS } from '../utils/theme';
 import { ScaledA4InvoicePreview } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
@@ -68,6 +68,7 @@ interface SettingsViewProps {
   onUpdateIdFormat: (key: IdFormatKey, patch: Partial<IdFormatRule>) => void;
   onUpdateDeliveryOption: (id: string, patch: Partial<DeliveryOption>) => void;
   onTriggerBackup: () => Promise<void>;
+  onExportFullBackup?: () => Promise<ErpState>;
   onRestoreState: (restored: ErpState) => Promise<void>;
   onCreateUser: (user: Omit<UserAccount, 'createdAt' | 'active'>) => void;
   onUpdateUser: (id: string, patch: Partial<UserAccount>) => void;
@@ -189,6 +190,7 @@ export function SettingsView({
   onUpdateIdFormat,
   onUpdateDeliveryOption,
   onTriggerBackup,
+  onExportFullBackup,
   onRestoreState,
   onCreateUser,
   onUpdateUser,
@@ -359,14 +361,23 @@ export function SettingsView({
     img.src = rinseLogo;
   };
 
-  const handleDownloadJsonBackup = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rinse-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownloadJsonBackup = async () => {
+    setStatusMessage('Preparing full backup (including audit history)...');
+    try {
+      const backupPayload = onExportFullBackup ? await onExportFullBackup() : state;
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rinse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatusMessage(
+        `Backup exported with ${backupPayload.blackBox.length} total audit event(s).`
+      );
+    } catch {
+      setStatusMessage('Failed to export full backup JSON.');
+    }
   };
 
   const handleUploadRestore = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1072,7 +1083,11 @@ export function SettingsView({
                 ID Formats (Smart ID System)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Configure prefix, separator, optional year/month token, zero-padding, and starting numbers for retail and corporate records
+                Configure prefix, separator, optional year/month token, zero-padding, and starting numbers. New numbers automatically include this browser&apos;s device code{' '}
+                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
+                  {getOrCreateDeviceCode()}
+                </span>{' '}
+                so devices never collide. Existing record IDs are unchanged.
               </p>
             </div>
 
@@ -1588,7 +1603,7 @@ export function SettingsView({
                   Backup Now
                 </button>
                 <button
-                  onClick={handleDownloadJsonBackup}
+                  onClick={() => void handleDownloadJsonBackup()}
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-medium rounded-xl btn-secondary"
                 >
                   <Download className="w-3.5 h-3.5" />

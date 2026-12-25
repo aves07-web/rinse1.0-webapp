@@ -258,6 +258,49 @@
         }
       },
       "required": ["developerId", "salt", "passcodeHash", "updatedAt"]
+    },
+    "RinseAuditEvent": {
+      "title": "RinseAuditEvent",
+      "description": "Append-only per-action audit document storing only changed fields",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "timestamp": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "timestampMs": { "type": "integer", "description": "Epoch ms for deterministic descending pagination" },
+        "user": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "module": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "integrityHash": { "type": "string", "maxLength": 64 },
+        "changedKeys": { "type": "array", "description": "Names of changed fields (bounded <= 80)" },
+        "beforeDiff": { "type": "object", "description": "Previous values of changed fields only" },
+        "afterDiff": { "type": "object", "description": "New values of changed fields only" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberUids": { "type": "array", "description": "Authorized member UIDs (bounded <= 50)" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "eventId",
+        "timestamp",
+        "timestampMs",
+        "user",
+        "role",
+        "action",
+        "module",
+        "recordId",
+        "summary",
+        "integrityHash",
+        "changedKeys",
+        "beforeDiff",
+        "afterDiff",
+        "ownerUid",
+        "memberUids",
+        "createdByUid",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -284,6 +327,10 @@
     "/system_control/{docId}": {
       "schema": { "$ref": "#/entities/SystemMaintenanceControl" },
       "description": "Serverless maintenance state (maintenance) and admin-restricted developer auth hash (dev_auth)"
+    },
+    "/rinse_audit/{auditId}": {
+      "schema": { "$ref": "#/entities/RinseAuditEvent" },
+      "description": "Append-only per-action audit trail replacing legacy rinse_state/blackbox* chunks for new writes"
     }
   }
 }

@@ -47,14 +47,27 @@ import {
   ensureWorkspaceAccess,
   fetchRinseStateFromCache,
   fetchRinseStateFromServer,
+  extractNewAuditEvents,
+  fetchAllAuditHistoryForBackup,
   FIRESTORE_MIGRATED_KEY,
   migrateLocalStorageToFirestoreIfNeeded,
   recordWriteTimeoutFailure,
   resetWriteTimeoutFailures,
   saveStateToFirestoreBatch,
   subscribeRinseState,
+  unsubscribeActiveRinseStateListener,
+  uploadPendingAuditEvents,
   type WorkspaceContext,
 } from './services/firestoreSync';
+import {
+  canClearStuckPendingState,
+  computeBoundedRestoreBackoffMs,
+  createSingleListenerGuard,
+  evaluatePostWritePendingStatus,
+  planReconnectActions,
+  reconcileIncomingSnapshot,
+  shouldScheduleMergeUpload,
+} from './services/syncCoordinator';
 import {
   clearStealthDevSession,
   fetchMaintenanceControlOnce,
@@ -68,19 +81,23 @@ import {
   cleanupLegacyLocalStorageState,
   type CloudSyncUiState,
   computeNextRetryDelayMs,
+  dedupePendingAuditEvents,
   getCurrentOutboxGeneration,
   hasPendingOutboxInIndexedDB,
   hasQueuedOutboxInMemory,
+  type IdRenameEntry,
   isQuotaExhaustedError,
   isWriteTimeoutError,
+  loadAllRecoverableOutboxRecords,
   loadPendingQueue,
-  loadQueuedStateFromIndexedDB,
   loadSyncDiagnostics,
   markQueueStatus,
+  mergeRemoteWithOfflineLocal,
   nextOutboxGeneration,
   type PendingSyncOperation,
   recordSuccessfulSyncWrite,
   recordSyncError,
+  removeConfirmedAuditEvents,
   saveLocalAndQueueSync,
   saveQueuedStateToIndexedDB,
   type SyncDiagnostics,
@@ -139,6 +156,7 @@ import {
   AppSettings,
   BillingBasis,
   BillingCycle,
+  BlackBoxEvent,
   ChemicalItem,
   CorporateCustomer,
   CorporateMovement,
@@ -198,6 +216,7 @@ import {
 import { getCorporateBrandColor, migrateErpState } from './utils/migration';
 import {
   DEFAULT_ID_FORMATS,
+  formatSequentialDeviceId,
   generateNextSmartId,
   getExistingIdsForType,
 } from './utils/smartId';
@@ -510,10 +529,23 @@ export default function App() {
   const isFlushingQueueRef = useRef<boolean>(false);
   const startupSyncStartedUidRef = useRef<string | null>(null);
   const hasIndexedDbOutboxRef = useRef<boolean>(false);
+  const pendingRecoveredOutboxKeysRef = useRef<string[]>([]);
   const isDebouncePendingRef = useRef<boolean>(false);
   const lastLocalEditAtMsRef = useRef<number>(0);
   const localEditBaseRevisionRef = useRef<number>(0);
   const serverConfirmedOnceRef = useRef<boolean>(false);
+  const listenerGuardRef = useRef(createSingleListenerGuard());
+  const attachSnapshotListenerOnceRef = useRef<(() => void) | null>(null);
+  const restoreUploadFailedRef = useRef<boolean>(false);
+  const restoreForceAllRef = useRef<boolean>(false);
+  const restoreRetryAttemptRef = useRef<number>(0);
+  const restoreRetryTimerRef = useRef<number | null>(null);
+  const pendingAuditEventsRef = useRef<BlackBoxEvent[]>([]);
+  const [pendingAuditEvents, setPendingAuditEvents] = useState<BlackBoxEvent[]>([]);
+  const updatePendingAuditEvents = useCallback((nextEvents: BlackBoxEvent[]) => {
+    pendingAuditEventsRef.current = nextEvents;
+    setPendingAuditEvents(nextEvents);
+  }, []);
   const latestStateRef = useRef<ErpState>(state);
   latestStateRef.current = state;
   // Stealth Developer session (tab-scoped sessionStorage) & Firestore-synced Maintenance Control
@@ -577,6 +609,10 @@ export default function App() {
       window.clearTimeout(syncRetryTimerRef.current);
       syncRetryTimerRef.current = null;
     }
+    if (restoreRetryTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(restoreRetryTimerRef.current);
+      restoreRetryTimerRef.current = null;
+    }
     setFirestoreStatus('error');
     setFirestoreStatusMessage(QUOTA_EXHAUSTED_BANNER_MESSAGE);
   }, []);
@@ -585,6 +621,7 @@ export default function App() {
   const flushPendingSyncQueueRef = useRef<
     ((targetState?: ErpState, opts?: { manual?: boolean; forceAll?: boolean; reason?: string }) => Promise<void>) | null
   >(null);
+  const scheduleExplicitPersistRef = useRef<((nextState: ErpState, delayMs?: number) => void) | null>(null);
 
   const firebaseUserRef = useRef<User | null>(firebaseUser);
   firebaseUserRef.current = firebaseUser;
@@ -646,6 +683,16 @@ export default function App() {
       setFirebaseUser(user);
       setFirebaseAuthReady(true);
       if (!user) {
+        listenerGuardRef.current.detach();
+        unsubscribeActiveRinseStateListener();
+        attachSnapshotListenerOnceRef.current = null;
+        if (restoreRetryTimerRef.current !== null && typeof window !== 'undefined') {
+          window.clearTimeout(restoreRetryTimerRef.current);
+          restoreRetryTimerRef.current = null;
+        }
+        restoreUploadFailedRef.current = false;
+        restoreForceAllRef.current = false;
+        restoreRetryAttemptRef.current = 0;
         lastSnapshotFromCacheRef.current = true;
         isApplyingRemoteSnapshotRef.current = false;
         isFlushingQueueRef.current = false;
@@ -732,7 +779,6 @@ export default function App() {
     if (!firebaseAuthReady || !firebaseUser) return;
 
     let cancelled = false;
-    let unsubscribeSnapshot: (() => void) | null = null;
     let retryTimer: number | null = null;
     let startupAttempt = 0;
 
@@ -760,10 +806,6 @@ export default function App() {
         setFirestoreStatus('error');
         setFirestoreStatusMessage('Browser offline — working locally; will sync automatically when online.');
         return;
-      }
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
       }
       setFirestoreStatus('connecting');
       setFirestoreStatusMessage('Loading workspace...');
@@ -884,10 +926,29 @@ export default function App() {
               hasLocalPendingChangesRef.current ||
               pendingFollowupFlushRef.current;
 
-            // 1. Never let a cached snapshot or a snapshot with uncommitted local writes overwrite local state,
-            //    clear the outbox, or show "Synced".
-            if (!isServerConfirmed) {
-              if (!lastSyncedJsonRef.current && !hasAnyPendingLocal) {
+            const localBusinessJson = computeBusinessStateHash(latestStateRef.current);
+            const decision = reconcileIncomingSnapshot({
+              localState: latestStateRef.current,
+              localBusinessJson,
+              remoteState: remote.state,
+              remoteBusinessJson: remote.businessJson,
+              remoteSectionHashes: remote.sectionHashes,
+              remoteSyncRevision: remote.syncRevision,
+              remoteUpdatedAtMs: remote.remoteUpdatedAtMs,
+              baselineSectionHashes: lastSyncedDocsRef.current,
+              pendingOps: loadPendingQueue(),
+              syncedRevision: syncedRevisionRef.current,
+              localEditBaseRevision: localEditBaseRevisionRef.current,
+              lastLocalEditAtMs: lastLocalEditAtMsRef.current,
+              lastSyncedJson: lastSyncedJsonRef.current,
+              fromCache: isFromCache,
+              hasPendingWrites,
+              isFlushingInFlight: isFlushingQueueRef.current,
+              hasAnyPendingLocal,
+            });
+
+            if (decision.action === 'ignore-unconfirmed') {
+              if (decision.hydrateInitialCache) {
                 isRemoteUpdateRef.current = true;
                 latestStateRef.current = remote.state;
                 setState(remote.state);
@@ -906,52 +967,140 @@ export default function App() {
               return;
             }
 
-            // 2. If there are ANY unsynced items in IndexedDB outbox, pending debounced writes,
-            //    or active local edits, NEVER replace React state or clear the outbox!
-            if (hasAnyPendingLocal) {
+            if (decision.action === 'defer-in-flight') {
               remoteSyncRevisionRef.current = Math.max(
                 remoteSyncRevisionRef.current,
                 remote.syncRevision
               );
+              pendingFollowupFlushRef.current = true;
               serverConfirmedOnceRef.current = false;
               setServerConfirmed(false);
-              if (firestoreStatusRef.current !== 'error') {
-                setFirestoreStatus('connecting');
-                setFirestoreStatusMessage(
-                  saveTimerRef.current !== null || isDebouncePendingRef.current
-                    ? 'Saving locally... (pending cloud sync)'
-                    : 'Pending sync... unsynced local edits protected'
-                );
-              }
               return;
             }
 
-            // 3. Reject stale server snapshots whose revision or timestamp is older than our latest local edit/revision
-            const remoteUpdatedAtMs =
-              typeof remote.remoteUpdatedAtMs === 'number' ? remote.remoteUpdatedAtMs : 0;
-            const isStaleRevision =
-              remote.syncRevision < syncedRevisionRef.current ||
-              (localEditBaseRevisionRef.current > 0 &&
-                remote.syncRevision < localEditBaseRevisionRef.current);
-            const isStaleTimestamp =
-              lastLocalEditAtMsRef.current > 0 &&
-              remoteUpdatedAtMs > 0 &&
-              remoteUpdatedAtMs < lastLocalEditAtMsRef.current;
-
-            if (isStaleRevision || isStaleTimestamp) {
+            if (decision.action === 'ignore-stale') {
               console.warn('[Rinse Sync] Ignoring stale server snapshot:', {
                 remoteRev: remote.syncRevision,
                 localSyncedRev: syncedRevisionRef.current,
                 localBaseRev: localEditBaseRevisionRef.current,
-                remoteUpdatedAtMs,
+                remoteUpdatedAtMs: remote.remoteUpdatedAtMs,
                 lastLocalEditAtMs: lastLocalEditAtMsRef.current,
               });
               return;
             }
 
+            if (decision.action === 'merge-with-local') {
+              // Incoming server data MUST be merged with unsaved local edits — never replace them!
+              lastSnapshotFromCacheRef.current = false;
+              firestoreDocIdsRef.current = remote.docIds;
+              lastSyncedJsonRef.current = remote.businessJson;
+              lastSyncedDocsRef.current = remote.sectionHashes;
+              remoteSyncRevisionRef.current = Math.max(
+                remoteSyncRevisionRef.current,
+                remote.syncRevision
+              );
+              syncedRevisionRef.current = Math.max(syncedRevisionRef.current, remote.syncRevision);
+              localEditBaseRevisionRef.current = remote.syncRevision;
+
+              if (decision.idRenames.length > 0) {
+                showToastRef.current(
+                  `Renumbered duplicate ID(s) so all records were kept: ${decision.idRenames
+                    .slice(0, 3)
+                    .map((r) => `${r.oldId} -> ${r.newId}`)
+                    .join(', ')}${decision.idRenames.length > 3 ? ` (+${decision.idRenames.length - 3} more)` : ''}.`,
+                  'warning'
+                );
+              }
+
+              if (decision.mergedHash !== localBusinessJson) {
+                isRemoteUpdateRef.current = true;
+                latestStateRef.current = decision.mergedState;
+                setState(decision.mergedState);
+              }
+              setLoadedFromServer(true);
+
+              if (decision.alreadyMatchesRemote && pendingAuditEventsRef.current.length === 0) {
+                serverConfirmedOnceRef.current = true;
+                setServerConfirmed(true);
+                if (
+                  saveTimerRef.current === null &&
+                  !isDebouncePendingRef.current &&
+                  !isFlushingQueueRef.current &&
+                  !pendingFollowupFlushRef.current
+                ) {
+                  const keysToClear = pendingRecoveredOutboxKeysRef.current;
+                  void clearQueuedStateFromIndexedDB({
+                    expectedGeneration: getCurrentOutboxGeneration(),
+                    ...(keysToClear.length > 0 ? { recoveredKeysToClear: keysToClear } : {}),
+                  }).then((cleared) => {
+                    if (cleared) {
+                      pendingRecoveredOutboxKeysRef.current = [];
+                      hasIndexedDbOutboxRef.current = false;
+                      hasLocalDirtyChangesRef.current = false;
+                      dirtyForFirestoreRef.current = false;
+                      setLocalPending(false);
+                      setPendingQueue(
+                        clearConfirmedQueue({
+                          confirmedState: decision.mergedState,
+                          confirmedRevision: syncedRevisionRef.current,
+                          confirmedBusinessJson: remote.businessJson,
+                          confirmedSectionHashes: remote.sectionHashes,
+                        })
+                      );
+                      setFirestoreStatus('synced');
+                      setFirestoreStatusMessage('All changes confirmed in Firestore');
+                      setSyncErrorDismissed(false);
+                    }
+                  });
+                }
+              } else {
+                hasIndexedDbOutboxRef.current = true;
+                hasLocalDirtyChangesRef.current = true;
+                dirtyForFirestoreRef.current = true;
+                pendingFollowupFlushRef.current = true;
+                setLocalPending(true);
+                serverConfirmedOnceRef.current = false;
+                setServerConfirmed(false);
+                // Persist merged state & unconfirmed audit entries safely in IndexedDB outbox
+                const mergeGen = nextOutboxGeneration();
+                void saveQueuedStateToIndexedDB({
+                  state: decision.mergedState,
+                  savedAt: new Date().toISOString(),
+                  savedAtMs: Date.now(),
+                  generation: mergeGen,
+                  baselineRevision: remote.syncRevision,
+                  baselineBusinessJson: remote.businessJson,
+                  baselineSectionHashes: remote.sectionHashes,
+                  pendingOps: loadPendingQueue(),
+                  pendingAuditEvents: pendingAuditEventsRef.current,
+                });
+                if (firestoreStatusRef.current !== 'error') {
+                  setFirestoreStatus('connecting');
+                  setFirestoreStatusMessage('Merged cloud updates with local edits — pending upload...');
+                }
+                // Requirement 7: schedule exactly ONE debounced upload when a merge leaves unsaved edits (no loops)
+                if (
+                  shouldScheduleMergeUpload({
+                    alreadyMatchesRemote: decision.alreadyMatchesRemote,
+                    hasPendingAuditEvents: pendingAuditEventsRef.current.length > 0,
+                    hasActiveDebounceTimer: saveTimerRef.current !== null,
+                    isFlushingInFlight: isFlushingQueueRef.current,
+                    isQuotaExhausted:
+                      sessionQuotaExhaustedRef.current || isSessionQuotaExhausted(),
+                    isOnline: typeof navigator === 'undefined' || navigator.onLine !== false,
+                    hasBackoffTimer: syncRetryTimerRef.current !== null,
+                  })
+                ) {
+                  isDebouncePendingRef.current = true;
+                  setIsDebouncingLocal(true);
+                  scheduleExplicitPersistRef.current?.(decision.mergedState, 3500);
+                }
+              }
+              return;
+            }
+
             // Snapshot is confirmed from server (fromCache === false, hasPendingWrites === false),
             // strictly no pending local edits/outbox exist, and it is NOT older than local state.
-            // Update baseline and hydrate without deleting/touching any outbox entry.
             lastSnapshotFromCacheRef.current = false;
             firestoreDocIdsRef.current = remote.docIds;
             lastSyncedJsonRef.current = remote.businessJson;
@@ -962,8 +1111,7 @@ export default function App() {
             );
             syncedRevisionRef.current = Math.max(syncedRevisionRef.current, remote.syncRevision);
 
-            const currentLocalHash = computeBusinessStateHash(latestStateRef.current);
-            if (currentLocalHash !== remote.businessJson) {
+            if (decision.shouldReplaceState) {
               isRemoteUpdateRef.current = true;
               latestStateRef.current = remote.state;
               setState(remote.state);
@@ -1027,68 +1175,390 @@ export default function App() {
           }
         };
 
+        const attachSnapshotListenerOnce = () => {
+          if (
+            cancelled ||
+            sessionQuotaExhaustedRef.current ||
+            isSessionQuotaExhausted()
+          ) {
+            return;
+          }
+          listenerGuardRef.current.attach(firebaseUser.uid, () =>
+            subscribeRinseState({
+              user: firebaseUser,
+              workspace: access.context,
+              onSnapshotState: (remote) => applyRemoteSnapshot(remote),
+              onEmpty: handleEmptyState,
+              onError: (err) => {
+                if (cancelled) return;
+                const code = extractFirestoreErrorCode(err);
+                const cleanMsg = formatFirestoreErrorMessage(err);
+                console.error('[Rinse Sync] Listener error:', code, cleanMsg, err);
+                setSyncDiagnostics(recordSyncError(cleanMsg, code));
+                setSyncErrorDismissed(false);
+
+                if (isFirestoreQuotaError(err)) {
+                  listenerGuardRef.current.detach();
+                  unsubscribeActiveRinseStateListener();
+                  tripQuotaExhausted('subscribeRinseState', err);
+                  return;
+                }
+                if (isTransientOfflineFirestoreError(err)) {
+                  if (!lastSnapshotFromCacheRef.current) {
+                    console.warn(
+                      '[Rinse Sync] Listen/channel transient hiccup; cached state remains valid:',
+                      code || cleanMsg
+                    );
+                    return;
+                  }
+                  setFirestoreStatus('error');
+                  setFirestoreStatusMessage(
+                    `Cloud sync offline${code ? ` (${code})` : ''} — saved locally; click Sync Now to reconnect.`
+                  );
+                  return;
+                }
+                setFirestoreStatus('error');
+                setFirestoreStatusMessage(`Sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`);
+                showToastRef.current(`Cloud sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`, 'error');
+              },
+            })
+          );
+        };
+        attachSnapshotListenerOnceRef.current = attachSnapshotListenerOnce;
+
         // 1b. CACHE-FIRST READING (persistentLocalCache) + IndexedDB outbox restore:
-        // Read workspace state from IndexedDB cache FIRST. Only hit the Firestore server
-        // (single getDocsFromServer + single onSnapshot) when cache is EMPTY or the user clicks "Sync Now".
-        const [cached, offlineOutbox] = await Promise.all([
+        // Read workspace state from IndexedDB cache FIRST, then attach exactly ONE onSnapshot listener.
+        const [cached, recoverableOutbox] = await Promise.all([
           fetchRinseStateFromCache({
             user: firebaseUser,
             workspace: access.context,
           }),
-          loadQueuedStateFromIndexedDB(),
+          loadAllRecoverableOutboxRecords(),
         ]);
         if (cancelled) return;
 
-        // If the user has unsynced edits saved safely in the IndexedDB outbox (e.g., from offline/quota mode
-        // or closing the tab mid-debounce), restore them over the cached baseline without ever wiping them.
-        if (offlineOutbox && offlineOutbox.state) {
+        // If there are unsynced edits in the IndexedDB outbox (own tab, legacy key, or orphaned closed tabs),
+        // merge EVERY recovered record onto the current server state (never replace state blindly) and upload.
+        if (recoverableOutbox.entries.length > 0) {
+          pendingRecoveredOutboxKeysRef.current = Array.from(
+            new Set([
+              ...pendingRecoveredOutboxKeysRef.current,
+              ...recoverableOutbox.recoverableKeys,
+            ])
+          );
+
+          let serverSnapshot: {
+            state: ErpState;
+            syncRevision: number;
+            docIds: string[];
+            sectionHashes: Record<string, string>;
+            businessJson: string;
+          } | null = null;
+          let serverConfirmedEmpty = false;
+
+          if (!sessionQuotaExhaustedRef.current && !isSessionQuotaExhausted()) {
+            try {
+              const serverRes = await fetchRinseStateFromServer({
+                user: firebaseUser,
+                workspace: access.context,
+                timeoutMs: 5_000,
+              });
+              if (cancelled) return;
+              if (serverRes.status === 'data') {
+                serverSnapshot = serverRes.snapshot;
+              } else {
+                serverConfirmedEmpty = true;
+              }
+            } catch (restoreFetchErr) {
+              if (cancelled) return;
+              if (isFirestoreQuotaError(restoreFetchErr)) {
+                tripQuotaExhausted('outbox-restore-fetch', restoreFetchErr);
+              } else {
+                console.warn(
+                  '[Rinse Sync] Could not fetch server state while restoring outbox; merging onto local cache and keeping outbox records:',
+                  extractFirestoreErrorCode(restoreFetchErr),
+                  restoreFetchErr
+                );
+              }
+            }
+          }
+
+          const baseSnapshot = serverSnapshot || cached;
+          let currentMerged = baseSnapshot ? baseSnapshot.state : INITIAL_ERP_STATE;
+          let currentHashes = baseSnapshot
+            ? baseSnapshot.sectionHashes
+            : computeSectionHashes(INITIAL_ERP_STATE);
+          const allRecoveredOps: PendingSyncOperation[] = [];
+          const allRecoveredRenames: IdRenameEntry[] = [];
+          const allRecoveredAuditEvents: BlackBoxEvent[] = [];
+          let maxSavedAtMs = 0;
+          let maxBaselineRev = baseSnapshot ? baseSnapshot.syncRevision : 0;
+
+          for (const entry of recoverableOutbox.entries) {
+            const rec = entry.record;
+            if (!rec?.state) continue;
+            const mergeResult = mergeRemoteWithOfflineLocal({
+              remoteState: currentMerged,
+              remoteSectionHashes: currentHashes,
+              localState: rec.state,
+              baselineSectionHashes: rec.baselineSectionHashes || {},
+              pendingOps: rec.pendingOps || [],
+            });
+            currentMerged = mergeResult.mergedState;
+            currentHashes = computeSectionHashes(currentMerged);
+            if (mergeResult.idRenames.length > 0) {
+              allRecoveredRenames.push(...mergeResult.idRenames);
+            }
+            if (Array.isArray(rec.pendingOps) && rec.pendingOps.length > 0) {
+              allRecoveredOps.push(...rec.pendingOps);
+            }
+            if (Array.isArray(rec.pendingAuditEvents) && rec.pendingAuditEvents.length > 0) {
+              allRecoveredAuditEvents.push(...rec.pendingAuditEvents);
+            }
+            if (typeof rec.savedAtMs === 'number' && rec.savedAtMs > maxSavedAtMs) {
+              maxSavedAtMs = rec.savedAtMs;
+            }
+            if (typeof rec.baselineRevision === 'number' && rec.baselineRevision > maxBaselineRev) {
+              maxBaselineRev = rec.baselineRevision;
+            }
+          }
+          if (allRecoveredAuditEvents.length > 0) {
+            updatePendingAuditEvents(
+              dedupePendingAuditEvents(pendingAuditEventsRef.current, allRecoveredAuditEvents)
+            );
+          }
+          if (allRecoveredRenames.length > 0) {
+            showToast(
+              `Renumbered duplicate offline ID(s) so all records were kept: ${allRecoveredRenames
+                .slice(0, 3)
+                .map((r) => `${r.oldId} -> ${r.newId}`)
+                .join(', ')}${allRecoveredRenames.length > 3 ? ` (+${allRecoveredRenames.length - 3} more)` : ''}.`,
+              'warning'
+            );
+          }
+
+          const mergedHash = computeBusinessStateHash(currentMerged);
+          const alreadyMatchesServer =
+            pendingAuditEventsRef.current.length === 0 &&
+            Boolean(
+              (serverSnapshot && mergedHash === serverSnapshot.businessJson) ||
+                (serverConfirmedEmpty && mergedHash === computeBusinessStateHash(INITIAL_ERP_STATE))
+            );
+
           isApplyingRemoteSnapshotRef.current = true;
           try {
-            if (cached) {
+            if (serverSnapshot) {
+              lastSnapshotFromCacheRef.current = false;
+              firestoreDocIdsRef.current = serverSnapshot.docIds;
+              lastSyncedJsonRef.current = serverSnapshot.businessJson;
+              lastSyncedDocsRef.current = serverSnapshot.sectionHashes;
+              remoteSyncRevisionRef.current = Math.max(
+                remoteSyncRevisionRef.current,
+                serverSnapshot.syncRevision
+              );
+              syncedRevisionRef.current = serverSnapshot.syncRevision;
+              localEditBaseRevisionRef.current = serverSnapshot.syncRevision;
+            } else if (serverConfirmedEmpty) {
+              lastSnapshotFromCacheRef.current = false;
+              const emptyHash = computeBusinessStateHash(INITIAL_ERP_STATE);
+              lastSyncedJsonRef.current = emptyHash;
+              lastSyncedDocsRef.current = computeSectionHashes(INITIAL_ERP_STATE);
+              remoteSyncRevisionRef.current = 0;
+              syncedRevisionRef.current = 0;
+              localEditBaseRevisionRef.current = 0;
+            } else if (cached) {
               firestoreDocIdsRef.current = cached.docIds;
               lastSyncedJsonRef.current = cached.businessJson;
               lastSyncedDocsRef.current = cached.sectionHashes;
-              remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, cached.syncRevision);
+              remoteSyncRevisionRef.current = Math.max(
+                remoteSyncRevisionRef.current,
+                cached.syncRevision
+              );
               syncedRevisionRef.current = Math.max(syncedRevisionRef.current, cached.syncRevision);
+              localEditBaseRevisionRef.current = Math.max(
+                localEditBaseRevisionRef.current,
+                maxBaselineRev
+              );
             } else {
-              if (offlineOutbox.baselineBusinessJson) {
-                lastSyncedJsonRef.current = offlineOutbox.baselineBusinessJson;
+              const firstWithBase = recoverableOutbox.entries.find(
+                (e) =>
+                  e.record?.baselineBusinessJson ||
+                  Object.keys(e.record?.baselineSectionHashes || {}).length > 0
+              )?.record;
+              if (firstWithBase?.baselineBusinessJson) {
+                lastSyncedJsonRef.current = firstWithBase.baselineBusinessJson;
               }
-              if (Object.keys(offlineOutbox.baselineSectionHashes || {}).length > 0) {
-                lastSyncedDocsRef.current = offlineOutbox.baselineSectionHashes;
+              if (firstWithBase && Object.keys(firstWithBase.baselineSectionHashes || {}).length > 0) {
+                lastSyncedDocsRef.current = firstWithBase.baselineSectionHashes;
               }
-              syncedRevisionRef.current = Math.max(syncedRevisionRef.current, offlineOutbox.baselineRevision);
+              syncedRevisionRef.current = Math.max(syncedRevisionRef.current, maxBaselineRev);
+              localEditBaseRevisionRef.current = Math.max(
+                localEditBaseRevisionRef.current,
+                maxBaselineRev
+              );
             }
+
             isRemoteUpdateRef.current = true;
-            latestStateRef.current = offlineOutbox.state;
-            setState(offlineOutbox.state);
+            latestStateRef.current = currentMerged;
+            setState(currentMerged);
             setLoadedFromServer(true);
-            hasIndexedDbOutboxRef.current = true;
-            hasLocalDirtyChangesRef.current = true;
-            dirtyForFirestoreRef.current = true;
-            setLocalPending(true);
-            serverConfirmedOnceRef.current = false;
-            setServerConfirmed(false);
-            if (typeof offlineOutbox.savedAtMs === 'number' && offlineOutbox.savedAtMs > 0) {
-              lastLocalEditAtMsRef.current = Math.max(lastLocalEditAtMsRef.current, offlineOutbox.savedAtMs);
+
+            if (maxSavedAtMs > 0) {
+              lastLocalEditAtMsRef.current = Math.max(lastLocalEditAtMsRef.current, maxSavedAtMs);
             }
-            localEditBaseRevisionRef.current = Math.max(
-              localEditBaseRevisionRef.current,
-              offlineOutbox.baselineRevision
-            );
-            if (offlineOutbox.pendingOps.length > 0) {
-              setPendingQueue(offlineOutbox.pendingOps);
-            }
-            if (sessionQuotaExhaustedRef.current || isSessionQuotaExhausted()) {
-              setFirestoreStatus('error');
-              setFirestoreStatusMessage(QUOTA_EXHAUSTED_BANNER_MESSAGE);
+
+            if (alreadyMatchesServer) {
+              const keysToClear = pendingRecoveredOutboxKeysRef.current;
+              const cleared = await clearQueuedStateFromIndexedDB({
+                expectedGeneration: getCurrentOutboxGeneration(),
+                ...(keysToClear.length > 0 ? { recoveredKeysToClear: keysToClear } : {}),
+              });
+              if (cleared) {
+                pendingRecoveredOutboxKeysRef.current = [];
+                hasIndexedDbOutboxRef.current = false;
+                hasLocalDirtyChangesRef.current = false;
+                dirtyForFirestoreRef.current = false;
+                setLocalPending(false);
+                serverConfirmedOnceRef.current = true;
+                setServerConfirmed(true);
+                setFirestoreStatus('synced');
+                setFirestoreStatusMessage('All changes confirmed in Firestore');
+              } else {
+                hasIndexedDbOutboxRef.current = true;
+                hasLocalDirtyChangesRef.current = true;
+                dirtyForFirestoreRef.current = true;
+                setLocalPending(true);
+                serverConfirmedOnceRef.current = false;
+                setServerConfirmed(false);
+                setFirestoreStatus('connecting');
+                setFirestoreStatusMessage('Pending sync... newer local edits protected');
+              }
             } else {
-              setFirestoreStatus('connecting');
-              setFirestoreStatusMessage('Pending sync... unsynced local edits restored');
+              hasIndexedDbOutboxRef.current = true;
+              hasLocalDirtyChangesRef.current = true;
+              dirtyForFirestoreRef.current = true;
+              setLocalPending(true);
+              serverConfirmedOnceRef.current = false;
+              setServerConfirmed(false);
+              if (allRecoveredOps.length > 0) {
+                const dedupedOps: PendingSyncOperation[] = [];
+                const seenIds = new Set<string>();
+                for (const op of allRecoveredOps) {
+                  if (op?.id && !seenIds.has(op.id)) {
+                    seenIds.add(op.id);
+                    dedupedOps.push(op);
+                  }
+                }
+                if (dedupedOps.length > 0) {
+                  setPendingQueue(dedupedOps);
+                }
+              }
+              if (sessionQuotaExhaustedRef.current || isSessionQuotaExhausted()) {
+                setFirestoreStatus('error');
+                setFirestoreStatusMessage(QUOTA_EXHAUSTED_BANNER_MESSAGE);
+              } else {
+                setFirestoreStatus('connecting');
+                setFirestoreStatusMessage(
+                  serverSnapshot || serverConfirmedEmpty
+                    ? 'Merged local outbox with server — uploading...'
+                    : 'Pending sync... unsynced local edits merged & kept safe'
+                );
+              }
             }
           } finally {
             isApplyingRemoteSnapshotRef.current = false;
           }
+
+          const scheduleRestoreUploadRetry = () => {
+            if (
+              cancelled ||
+              typeof window === 'undefined' ||
+              restoreRetryTimerRef.current !== null ||
+              sessionQuotaExhaustedRef.current ||
+              isSessionQuotaExhausted() ||
+              (typeof navigator !== 'undefined' && navigator.onLine === false)
+            ) {
+              return;
+            }
+            const delayMs = computeBoundedRestoreBackoffMs(restoreRetryAttemptRef.current);
+            if (delayMs === null) {
+              // Max bounded restore retries reached; stay safely queued in IndexedDB until online/manual retry
+              return;
+            }
+            restoreRetryAttemptRef.current += 1;
+            setSyncNextRetryAt(Date.now() + delayMs);
+            restoreRetryTimerRef.current = window.setTimeout(() => {
+              restoreRetryTimerRef.current = null;
+              setSyncNextRetryAt(null);
+              if (
+                cancelled ||
+                sessionQuotaExhaustedRef.current ||
+                isSessionQuotaExhausted() ||
+                (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+                !restoreUploadFailedRef.current
+              ) {
+                return;
+              }
+              void (async () => {
+                if (!serverSnapshot && !serverConfirmedEmpty) {
+                  await startFirestoreSync();
+                  return;
+                }
+                await flushPendingSyncQueueRef.current?.(latestStateRef.current, {
+                  reason: 'outbox-restore-retry',
+                  forceAll: restoreForceAllRef.current,
+                });
+                if (
+                  pendingRecoveredOutboxKeysRef.current.length === 0 &&
+                  !dirtyForFirestoreRef.current
+                ) {
+                  restoreUploadFailedRef.current = false;
+                  restoreForceAllRef.current = false;
+                  restoreRetryAttemptRef.current = 0;
+                } else {
+                  scheduleRestoreUploadRetry();
+                }
+              })();
+            }, delayMs);
+          };
+
+          if (alreadyMatchesServer) {
+            restoreUploadFailedRef.current = false;
+            restoreForceAllRef.current = false;
+            restoreRetryAttemptRef.current = 0;
+            if (restoreRetryTimerRef.current !== null && typeof window !== 'undefined') {
+              window.clearTimeout(restoreRetryTimerRef.current);
+              restoreRetryTimerRef.current = null;
+            }
+          } else if (
+            (serverSnapshot || serverConfirmedEmpty) &&
+            !sessionQuotaExhaustedRef.current &&
+            !isSessionQuotaExhausted() &&
+            (typeof navigator === 'undefined' || navigator.onLine !== false)
+          ) {
+            restoreForceAllRef.current = serverConfirmedEmpty;
+            await flushPendingSyncQueueRef.current?.(currentMerged, {
+              reason: 'outbox-restore-merge',
+              forceAll: serverConfirmedEmpty,
+            });
+            if (
+              pendingRecoveredOutboxKeysRef.current.length === 0 &&
+              !dirtyForFirestoreRef.current
+            ) {
+              restoreUploadFailedRef.current = false;
+              restoreForceAllRef.current = false;
+              restoreRetryAttemptRef.current = 0;
+            } else {
+              restoreUploadFailedRef.current = true;
+              scheduleRestoreUploadRetry();
+            }
+          } else if (!alreadyMatchesServer) {
+            restoreUploadFailedRef.current = true;
+            restoreForceAllRef.current = serverConfirmedEmpty;
+            scheduleRestoreUploadRetry();
+          }
+          // Attach exactly ONE live onSnapshot listener after outbox restore completes
+          attachSnapshotListenerOnce();
           return;
         }
 
@@ -1126,6 +1596,8 @@ export default function App() {
           } finally {
             isApplyingRemoteSnapshotRef.current = false;
           }
+          // Attach exactly ONE live onSnapshot listener after showing cached data
+          attachSnapshotListenerOnce();
           return;
         }
 
@@ -1168,54 +1640,9 @@ export default function App() {
           );
         }
 
-        // Only attach ONE live onSnapshot listener when initial server load succeeded & quota is healthy
-        if (
-          serverFetchSucceeded &&
-          !cancelled &&
-          !unsubscribeSnapshot &&
-          !sessionQuotaExhaustedRef.current &&
-          !isSessionQuotaExhausted()
-        ) {
-          unsubscribeSnapshot = subscribeRinseState({
-            user: firebaseUser,
-            workspace: access.context,
-            onSnapshotState: (remote) => applyRemoteSnapshot(remote),
-            onEmpty: handleEmptyState,
-            onError: (err) => {
-              if (cancelled) return;
-              const code = extractFirestoreErrorCode(err);
-              const cleanMsg = formatFirestoreErrorMessage(err);
-              console.error('[Rinse Sync] Listener error:', code, cleanMsg, err);
-              setSyncDiagnostics(recordSyncError(cleanMsg, code));
-              setSyncErrorDismissed(false);
-
-              if (isFirestoreQuotaError(err)) {
-                if (unsubscribeSnapshot) {
-                  unsubscribeSnapshot();
-                  unsubscribeSnapshot = null;
-                }
-                tripQuotaExhausted('subscribeRinseState', err);
-                return;
-              }
-              if (isTransientOfflineFirestoreError(err)) {
-                if (!lastSnapshotFromCacheRef.current) {
-                  console.warn(
-                    '[Rinse Sync] Listen/channel transient hiccup; cached state remains valid:',
-                    code || cleanMsg
-                  );
-                  return;
-                }
-                setFirestoreStatus('error');
-                setFirestoreStatusMessage(
-                  `Cloud sync offline${code ? ` (${code})` : ''} — saved locally; click Sync Now to reconnect.`
-                );
-                return;
-              }
-              setFirestoreStatus('error');
-              setFirestoreStatusMessage(`Sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`);
-              showToastRef.current(`Cloud sync failed${code ? ` (${code})` : ''}: ${cleanMsg}`, 'error');
-            },
-          });
+        // Attach exactly ONE live onSnapshot listener when initial server load succeeded & quota is healthy
+        if (serverFetchSucceeded) {
+          attachSnapshotListenerOnce();
         }
       } catch (err) {
         if (cancelled) return;
@@ -1252,6 +1679,7 @@ export default function App() {
       }
       startupAttempt = 0;
       syncBackoffAttemptRef.current = 0;
+      restoreRetryAttemptRef.current = 0;
       setSyncNextRetryAt(null);
       if (retryTimer !== null && typeof window !== 'undefined') {
         window.clearTimeout(retryTimer);
@@ -1261,13 +1689,99 @@ export default function App() {
         window.clearTimeout(syncRetryTimerRef.current);
         syncRetryTimerRef.current = null;
       }
-      // Only refresh on reconnect if cache wasn't already loaded
-      if (!lastSyncedJsonRef.current) {
+      if (restoreRetryTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(restoreRetryTimerRef.current);
+        restoreRetryTimerRef.current = null;
+      }
+
+      const hasPendingEdits =
+        hasIndexedDbOutboxRef.current ||
+        hasQueuedOutboxInMemory() ||
+        pendingRecoveredOutboxKeysRef.current.length > 0 ||
+        saveTimerRef.current !== null ||
+        isDebouncePendingRef.current ||
+        hasLocalDirtyChangesRef.current ||
+        dirtyForFirestoreRef.current ||
+        hasLocalPendingChangesRef.current ||
+        pendingFollowupFlushRef.current ||
+        loadPendingQueue().length > 0;
+
+      const plan = planReconnectActions({
+        hasLastSyncedJson: Boolean(lastSyncedJsonRef.current),
+        hasListenerAttached: listenerGuardRef.current.isAttached(),
+        hasPendingEdits,
+        hasFailedRestoreUpload: restoreUploadFailedRef.current,
+        isQuotaExhausted: sessionQuotaExhaustedRef.current || isSessionQuotaExhausted(),
+        isFlushing: isFlushingQueueRef.current,
+      });
+
+      if (plan.shouldStartStartupSync) {
         void startFirestoreSync();
+        return;
+      }
+
+      if (plan.shouldAttachListener) {
+        attachSnapshotListenerOnceRef.current?.();
+      }
+
+      if (plan.shouldRetryRestoreUpload || plan.shouldFlushPending) {
+        if (saveTimerRef.current !== null && typeof window !== 'undefined') {
+          window.clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        isDebouncePendingRef.current = false;
+        setIsDebouncingLocal(false);
+        hasLocalDirtyChangesRef.current = true;
+        dirtyForFirestoreRef.current = true;
+        const reason = plan.shouldRetryRestoreUpload ? 'online-restore-retry' : 'online-reconnect';
+        const forceAll = plan.shouldRetryRestoreUpload ? restoreForceAllRef.current : false;
+        void (async () => {
+          await flushPendingSyncQueueRef.current?.(latestStateRef.current, { reason, forceAll });
+          if (plan.shouldRetryRestoreUpload) {
+            if (
+              pendingRecoveredOutboxKeysRef.current.length === 0 &&
+              !dirtyForFirestoreRef.current
+            ) {
+              restoreUploadFailedRef.current = false;
+              restoreForceAllRef.current = false;
+              restoreRetryAttemptRef.current = 0;
+            } else if (
+              !cancelled &&
+              !sessionQuotaExhaustedRef.current &&
+              !isSessionQuotaExhausted() &&
+              (typeof navigator === 'undefined' || navigator.onLine !== false)
+            ) {
+              const delayMs = computeBoundedRestoreBackoffMs(restoreRetryAttemptRef.current);
+              if (delayMs !== null && restoreRetryTimerRef.current === null && typeof window !== 'undefined') {
+                restoreRetryAttemptRef.current += 1;
+                setSyncNextRetryAt(Date.now() + delayMs);
+                restoreRetryTimerRef.current = window.setTimeout(() => {
+                  restoreRetryTimerRef.current = null;
+                  setSyncNextRetryAt(null);
+                  if (
+                    !cancelled &&
+                    !sessionQuotaExhaustedRef.current &&
+                    !isSessionQuotaExhausted() &&
+                    restoreUploadFailedRef.current
+                  ) {
+                    void flushPendingSyncQueueRef.current?.(latestStateRef.current, {
+                      reason: 'outbox-restore-retry',
+                      forceAll: restoreForceAllRef.current,
+                    });
+                  }
+                }, delayMs);
+              }
+            }
+          }
+        })();
       }
     };
 
     const handleOffline = () => {
+      if (restoreRetryTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(restoreRetryTimerRef.current);
+        restoreRetryTimerRef.current = null;
+      }
       if (!cancelled && !sessionQuotaExhaustedRef.current) {
         setFirestoreStatus('error');
         setFirestoreStatusMessage('Browser offline — changes saved locally until reconnected.');
@@ -1291,17 +1805,20 @@ export default function App() {
     return () => {
       cancelled = true;
       startFirestoreSyncRef.current = null;
+      attachSnapshotListenerOnceRef.current = null;
       if (retryTimer !== null && typeof window !== 'undefined') {
         window.clearTimeout(retryTimer);
+      }
+      if (restoreRetryTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(restoreRetryTimerRef.current);
+        restoreRetryTimerRef.current = null;
       }
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
       }
-      if (unsubscribeSnapshot) {
-        unsubscribeSnapshot();
-        unsubscribeSnapshot = null;
-      }
+      listenerGuardRef.current.detach();
+      unsubscribeActiveRinseStateListener();
     };
   }, [firebaseAuthReady, firebaseUser?.uid, tripQuotaExhausted]);
 
@@ -1377,19 +1894,54 @@ export default function App() {
       }
 
       const queuedOps = loadPendingQueue();
+      const pendingAuditsSnapshot = pendingAuditEventsRef.current;
+      const hasPendingAudits = pendingAuditsSnapshot.length > 0;
       const currentHash = computeBusinessStateHash(targetState);
       const hasHashDiff =
         forceAll ||
         (Boolean(lastSyncedJsonRef.current) && currentHash !== lastSyncedJsonRef.current) ||
-        (hasLocalDirtyChangesRef.current && queuedOps.length > 0);
+        (hasLocalDirtyChangesRef.current && queuedOps.length > 0) ||
+        hasPendingAudits;
 
-      // Skip write only if hash matches AND there is no unsynced IndexedDB outbox entry waiting for server confirmation
-      if (!forceAll && Boolean(lastSyncedJsonRef.current) && currentHash === lastSyncedJsonRef.current) {
-        if (hasIndexedDbOutboxRef.current || hasQueuedOutboxInMemory()) {
+      // If local data equals confirmed server data, no pending audit entries exist, and nothing is in flight, clear pending flags & outbox
+      if (
+        !forceAll &&
+        !hasPendingAudits &&
+        Boolean(lastSyncedJsonRef.current) &&
+        currentHash === lastSyncedJsonRef.current
+      ) {
+        const canClear = canClearStuckPendingState({
+          localBusinessJson: currentHash,
+          lastSyncedJson: lastSyncedJsonRef.current,
+          serverConfirmedOnce: serverConfirmedOnceRef.current,
+          lastSnapshotFromCache: lastSnapshotFromCacheRef.current,
+          isFlushingInFlight: isFlushingQueueRef.current,
+          hasActiveDebounceTimer: saveTimerRef.current !== null,
+          isDebouncePending: isDebouncePendingRef.current,
+          pendingFollowupFlush: pendingFollowupFlushRef.current,
+          hasPendingAuditEvents: hasPendingAudits,
+        });
+        if (!canClear && (hasIndexedDbOutboxRef.current || hasQueuedOutboxInMemory())) {
           if (manual) {
             showToast('Verifying pending local outbox with Firestore...');
           }
           return;
+        }
+        if (hasIndexedDbOutboxRef.current || hasQueuedOutboxInMemory() || pendingRecoveredOutboxKeysRef.current.length > 0) {
+          const keysToClear = pendingRecoveredOutboxKeysRef.current;
+          const cleared = await clearQueuedStateFromIndexedDB({
+            expectedGeneration: getCurrentOutboxGeneration(),
+            ...(keysToClear.length > 0 ? { recoveredKeysToClear: keysToClear } : {}),
+          });
+          if (!cleared) {
+            hasIndexedDbOutboxRef.current = true;
+            dirtyForFirestoreRef.current = true;
+            setLocalPending(true);
+            pendingFollowupFlushRef.current = true;
+            return;
+          }
+          pendingRecoveredOutboxKeysRef.current = [];
+          hasIndexedDbOutboxRef.current = false;
         }
         hasLocalDirtyChangesRef.current = false;
         dirtyForFirestoreRef.current = false;
@@ -1397,13 +1949,106 @@ export default function App() {
         isDebouncePendingRef.current = false;
         setIsDebouncingLocal(false);
         setLocalPending(false);
-        if (serverConfirmedOnceRef.current && firestoreDocIdsRef.current.length > 0 && !lastSnapshotFromCacheRef.current) {
+        setPendingQueue(
+          clearConfirmedQueue({
+            confirmedState: targetState,
+            confirmedRevision: syncedRevisionRef.current,
+            confirmedBusinessJson: lastSyncedJsonRef.current,
+            confirmedSectionHashes: lastSyncedDocsRef.current,
+          })
+        );
+        if (serverConfirmedOnceRef.current && !lastSnapshotFromCacheRef.current) {
+          setServerConfirmed(true);
           setFirestoreStatus('synced');
           setFirestoreStatusMessage('All changes confirmed in Firestore');
           setSyncErrorDismissed(false);
         }
         if (manual) {
           showToast('Already up to date with Firestore (no changed data to write).');
+        }
+        return;
+      }
+
+      // Fast path: business state already matches server, ONLY device-only audit entries need uploading to rinse_audit
+      if (
+        !forceAll &&
+        hasPendingAudits &&
+        Boolean(lastSyncedJsonRef.current) &&
+        currentHash === lastSyncedJsonRef.current &&
+        !isFlushingQueueRef.current &&
+        firebaseUserRef.current &&
+        workspaceContextRef.current &&
+        (typeof navigator === 'undefined' || navigator.onLine !== false)
+      ) {
+        if (saveTimerRef.current !== null && typeof window !== 'undefined') {
+          window.clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        isFlushingQueueRef.current = true;
+        isDebouncePendingRef.current = false;
+        setIsDebouncingLocal(false);
+        setIsSyncWriting(true);
+        const auditWriteGen = getCurrentOutboxGeneration();
+        try {
+          const auditRes = await withWriteTimeout(
+            uploadPendingAuditEvents({
+              events: pendingAuditsSnapshot,
+              user: firebaseUserRef.current,
+              workspace: workspaceContextRef.current,
+              reason: 'audit-only-upload',
+            }),
+            12_000
+          );
+          if (auditRes.quotaExhausted) {
+            tripQuotaExhausted('uploadPendingAuditEvents-quota');
+            return;
+          }
+          const remainingAudits = removeConfirmedAuditEvents(
+            pendingAuditEventsRef.current,
+            auditRes.confirmedAuditEventIds
+          );
+          updatePendingAuditEvents(remainingAudits);
+          if (remainingAudits.length === 0 && getCurrentOutboxGeneration() <= auditWriteGen) {
+            const keysToClear = pendingRecoveredOutboxKeysRef.current;
+            const cleared = await clearQueuedStateFromIndexedDB({
+              expectedGeneration: auditWriteGen,
+              ...(keysToClear.length > 0 ? { recoveredKeysToClear: keysToClear } : {}),
+            });
+            if (cleared) {
+              pendingRecoveredOutboxKeysRef.current = [];
+              hasIndexedDbOutboxRef.current = false;
+              hasLocalDirtyChangesRef.current = false;
+              dirtyForFirestoreRef.current = false;
+              setLocalPending(false);
+              serverConfirmedOnceRef.current = true;
+              setServerConfirmed(true);
+              setFirestoreStatus('synced');
+              setFirestoreStatusMessage('All changes & audit entries confirmed in Firestore');
+            }
+          }
+          if (manual) {
+            showToast(`Uploaded ${auditRes.writtenCount} audit entr${auditRes.writtenCount === 1 ? 'y' : 'ies'} to rinse_audit.`);
+          }
+        } catch (auditErr) {
+          const wrapped = auditErr instanceof Error ? auditErr : new Error(String(auditErr));
+          if (isQuotaExhaustedError(wrapped)) {
+            tripQuotaExhausted('uploadPendingAuditEvents', wrapped);
+          }
+          // Keep unconfirmed audit entries safely in IndexedDB outbox
+          void saveQueuedStateToIndexedDB({
+            state: latestStateRef.current,
+            savedAt: new Date().toISOString(),
+            savedAtMs: Date.now(),
+            generation: getCurrentOutboxGeneration(),
+            baselineRevision: syncedRevisionRef.current,
+            baselineBusinessJson: lastSyncedJsonRef.current,
+            baselineSectionHashes: lastSyncedDocsRef.current,
+            pendingOps: loadPendingQueue(),
+            pendingAuditEvents: pendingAuditEventsRef.current,
+          });
+        } finally {
+          isFlushingQueueRef.current = false;
+          setIsSyncWriting(false);
         }
         return;
       }
@@ -1506,6 +2151,10 @@ export default function App() {
         return;
       }
 
+      if (saveTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
       isFlushingQueueRef.current = true;
       isDebouncePendingRef.current = false;
       setIsDebouncingLocal(false);
@@ -1548,10 +2197,16 @@ export default function App() {
             lastSyncedJson: lastSyncedJsonRef.current,
             forceAll,
             blackBoxModified: false,
+            pendingAuditEvents: pendingAuditsSnapshot,
             reason: writeReason,
           }),
           12_000
         );
+
+        let effectiveResult = result;
+        let effectiveConfirmedRev = nextRev;
+        let effectiveTargetState = targetState;
+        let confirmedAuditIdsThisFlush: string[] = result.confirmedAuditEventIds || [];
 
         if (result.abortedReason === 'quota-exhausted') {
           skipImmediateFollowup = true;
@@ -1565,35 +2220,229 @@ export default function App() {
             baselineBusinessJson: lastSyncedJsonRef.current,
             baselineSectionHashes: lastSyncedDocsRef.current,
             pendingOps: loadPendingQueue(),
+            pendingAuditEvents: pendingAuditEventsRef.current,
           });
           return;
         }
 
         if (result.abortedReason === 'stale-revision') {
           skipImmediateFollowup = true;
-          const latestRev = Math.max(localBaseRev, result.remoteRevision ?? remoteRev);
-          syncedRevisionRef.current = latestRev;
-          remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, latestRev);
-          const stillDirty =
-            loadPendingQueue().length > 0 ||
-            computeBusinessStateHash(latestStateRef.current) !== lastSyncedJsonRef.current;
-          dirtyForFirestoreRef.current = stillDirty;
-          setLocalPending(stillDirty);
-          pendingFollowupFlushRef.current = stillDirty;
-          setFirestoreStatus('connecting');
-          setFirestoreStatusMessage('Newer cloud revision detected — reconciling...');
-          setPendingQueue(
-            markQueueStatus('paused', {
-              errorMessage: 'Newer cloud revision detected; reconciling...',
-            })
-          );
-          if (manual && startFirestoreSyncRef.current) {
-            await startFirestoreSyncRef.current();
+          let currentLocalBaseRev = localBaseRev;
+          let currentBaselineDocs = lastSyncedDocsRef.current;
+          let lastStaleRev = result.remoteRevision ?? remoteRev;
+          let confirmedFromMerge: {
+            confirmedRev: number;
+            docIds: string[];
+            sectionHashes: Record<string, string>;
+            businessJson: string;
+            writtenCount: number;
+            mergedState: ErpState;
+          } | null = null;
+          const maxMergeAttempts = 2;
+
+          for (let attempt = 0; attempt < maxMergeAttempts; attempt += 1) {
+            setFirestoreStatus('connecting');
+            setFirestoreStatusMessage(
+              'Newer cloud revision detected — fetching and merging latest changes...'
+            );
+            setPendingQueue(
+              markQueueStatus('syncing', {
+                errorMessage: 'Fetching latest cloud state to merge...',
+              })
+            );
+
+            const fetchRes = await fetchRinseStateFromServer({
+              user: activeFbUser,
+              workspace: activeWs,
+              timeoutMs: 5_000,
+            });
+
+            if (fetchRes.status !== 'data') {
+              dirtyForFirestoreRef.current = true;
+              hasLocalDirtyChangesRef.current = true;
+              setLocalPending(true);
+              setFirestoreStatus('error');
+              setFirestoreStatusMessage(
+                'Newer cloud revision detected, but server state could not be fetched — changes kept locally.'
+              );
+              setPendingQueue(
+                markQueueStatus('paused', {
+                  errorMessage: 'Cloud revision conflict; server fetch returned no data.',
+                })
+              );
+              return;
+            }
+
+            const latestRemote = fetchRes.snapshot;
+            const localToMerge = latestStateRef.current;
+            const opsToMerge = loadPendingQueue();
+            const mergeOutcome = mergeRemoteWithOfflineLocal({
+              remoteState: latestRemote.state,
+              remoteSectionHashes: latestRemote.sectionHashes,
+              localState: localToMerge,
+              baselineSectionHashes: currentBaselineDocs,
+              pendingOps: opsToMerge,
+            });
+
+            const mergedState = mergeOutcome.mergedState;
+            const mergedHash = computeBusinessStateHash(mergedState);
+            if (mergeOutcome.idRenames.length > 0) {
+              showToast(
+                `Renumbered duplicate ID(s) so all records survived: ${mergeOutcome.idRenames
+                  .slice(0, 3)
+                  .map((r) => `${r.oldId} -> ${r.newId}`)
+                  .join(', ')}${mergeOutcome.idRenames.length > 3 ? ` (+${mergeOutcome.idRenames.length - 3} more)` : ''}.`,
+                'warning'
+              );
+            }
+
+            firestoreDocIdsRef.current = latestRemote.docIds;
+            lastSyncedDocsRef.current = latestRemote.sectionHashes;
+            lastSyncedJsonRef.current = latestRemote.businessJson;
+            remoteSyncRevisionRef.current = Math.max(
+              remoteSyncRevisionRef.current,
+              latestRemote.syncRevision
+            );
+            syncedRevisionRef.current = latestRemote.syncRevision;
+            localEditBaseRevisionRef.current = latestRemote.syncRevision;
+            currentLocalBaseRev = latestRemote.syncRevision;
+            currentBaselineDocs = latestRemote.sectionHashes;
+
+            if (computeBusinessStateHash(latestStateRef.current) !== mergedHash) {
+              isApplyingRemoteSnapshotRef.current = true;
+              try {
+                isRemoteUpdateRef.current = true;
+                latestStateRef.current = mergedState;
+                setState(mergedState);
+              } finally {
+                isApplyingRemoteSnapshotRef.current = false;
+              }
+            }
+
+            if (mergedHash === latestRemote.businessJson) {
+              confirmedFromMerge = {
+                confirmedRev: latestRemote.syncRevision,
+                docIds: latestRemote.docIds,
+                sectionHashes: latestRemote.sectionHashes,
+                businessJson: latestRemote.businessJson,
+                writtenCount: 0,
+                mergedState,
+              };
+              break;
+            }
+
+            const mergedRev = latestRemote.syncRevision + 1;
+            const stampedMerged: ErpState = {
+              ...mergedState,
+              syncRevision: mergedRev,
+              lastUpdatedAt: new Date().toISOString(),
+              lastUpdatedBy: activeUserNameRef.current,
+            };
+
+            const retryResult = await withWriteTimeout(
+              saveStateToFirestoreBatch({
+                state: stampedMerged,
+                user: activeFbUser,
+                workspace: activeWs,
+                syncRevision: mergedRev,
+                localBaseRevision: latestRemote.syncRevision,
+                remoteSyncRevision: latestRemote.syncRevision,
+                originClientId: clientIdRef.current,
+                knownDocIds: latestRemote.docIds,
+                lastSyncedDocs: latestRemote.sectionHashes,
+                lastSyncedJson: latestRemote.businessJson,
+                forceAll: false,
+                blackBoxModified: false,
+                pendingAuditEvents: pendingAuditEventsRef.current,
+                reason: 'stale-revision-merge',
+              }),
+              12_000
+            );
+
+            if (retryResult.abortedReason === 'quota-exhausted') {
+              tripQuotaExhausted('stale-revision-merge-aborted');
+              void saveQueuedStateToIndexedDB({
+                state: latestStateRef.current,
+                savedAt: new Date().toISOString(),
+                savedAtMs: Date.now(),
+                generation: getCurrentOutboxGeneration(),
+                baselineRevision: currentLocalBaseRev,
+                baselineBusinessJson: latestRemote.businessJson,
+                baselineSectionHashes: latestRemote.sectionHashes,
+                pendingOps: opsToMerge,
+                pendingAuditEvents: pendingAuditEventsRef.current,
+              });
+              return;
+            }
+
+            if (retryResult.abortedReason === 'stale-revision') {
+              lastStaleRev = retryResult.remoteRevision ?? latestRemote.syncRevision;
+              continue;
+            }
+
+            if (!retryResult.isServerConfirmedWrite) {
+              dirtyForFirestoreRef.current = true;
+              hasLocalDirtyChangesRef.current = true;
+              setLocalPending(true);
+              serverConfirmedOnceRef.current = false;
+              setServerConfirmed(false);
+              setFirestoreStatus('connecting');
+              setFirestoreStatusMessage('Pending sync... waiting for merged write confirmation');
+              return;
+            }
+
+            confirmedAuditIdsThisFlush = retryResult.confirmedAuditEventIds || [];
+            confirmedFromMerge = {
+              confirmedRev: mergedRev,
+              docIds: retryResult.docIds,
+              sectionHashes: retryResult.sectionHashes,
+              businessJson: retryResult.businessJson,
+              writtenCount: retryResult.writtenCount,
+              mergedState: stampedMerged,
+            };
+            break;
           }
-          return;
+
+          if (!confirmedFromMerge) {
+            dirtyForFirestoreRef.current = true;
+            hasLocalDirtyChangesRef.current = true;
+            setLocalPending(true);
+            setFirestoreStatus('error');
+            setFirestoreStatusMessage(
+              'Cloud revision changed repeatedly during merge — merged state saved locally; click Retry Sync.'
+            );
+            setPendingQueue(
+              markQueueStatus('paused', {
+                errorMessage: `Stale revision after ${maxMergeAttempts} merge attempts (remote rev ${lastStaleRev}).`,
+              })
+            );
+            void saveQueuedStateToIndexedDB({
+              state: latestStateRef.current,
+              savedAt: new Date().toISOString(),
+              savedAtMs: Date.now(),
+              generation: getCurrentOutboxGeneration(),
+              baselineRevision: currentLocalBaseRev,
+              baselineBusinessJson: lastSyncedJsonRef.current,
+              baselineSectionHashes: lastSyncedDocsRef.current,
+              pendingOps: loadPendingQueue(),
+              pendingAuditEvents: pendingAuditEventsRef.current,
+            });
+            return;
+          }
+
+          effectiveConfirmedRev = confirmedFromMerge.confirmedRev;
+          effectiveResult = {
+            ...result,
+            docIds: confirmedFromMerge.docIds,
+            sectionHashes: confirmedFromMerge.sectionHashes,
+            businessJson: confirmedFromMerge.businessJson,
+            writtenCount: confirmedFromMerge.writtenCount,
+            isServerConfirmedWrite: true,
+          };
+          effectiveTargetState = confirmedFromMerge.mergedState;
         }
 
-        if (result.abortedReason === 'not-synced-yet' && !forceAll) {
+        if (effectiveResult.abortedReason === 'not-synced-yet' && !forceAll) {
           skipImmediateFollowup = true;
           dirtyForFirestoreRef.current = true;
           setLocalPending(true);
@@ -1607,7 +2456,7 @@ export default function App() {
         }
 
         // Only treat as truly server-confirmed when writeBatch/setDoc actually resolved on the server!
-        if (!result.isServerConfirmedWrite) {
+        if (!effectiveResult.isServerConfirmedWrite) {
           skipImmediateFollowup = true;
           serverConfirmedOnceRef.current = false;
           setServerConfirmed(false);
@@ -1626,12 +2475,12 @@ export default function App() {
         }
         setSyncNextRetryAt(null);
 
-        firestoreDocIdsRef.current = result.docIds;
-        lastSyncedDocsRef.current = result.sectionHashes;
-        lastSyncedJsonRef.current = result.businessJson;
+        firestoreDocIdsRef.current = effectiveResult.docIds;
+        lastSyncedDocsRef.current = effectiveResult.sectionHashes;
+        lastSyncedJsonRef.current = effectiveResult.businessJson;
         lastSnapshotFromCacheRef.current = false;
-        syncedRevisionRef.current = nextRev;
-        remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, nextRev);
+        syncedRevisionRef.current = effectiveConfirmedRev;
+        remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, effectiveConfirmedRev);
         const nextDiag = recordSuccessfulSyncWrite();
         setSyncDiagnostics(nextDiag);
         if (typeof window !== 'undefined') {
@@ -1642,22 +2491,33 @@ export default function App() {
           }
         }
 
-        // Critical guard: only clear outbox & show Synced if NO newer local edits arrived while this write was in flight
-        const latestHashAfterWrite = computeBusinessStateHash(latestStateRef.current);
-        const hasNewerGeneration = getCurrentOutboxGeneration() > writeGeneration;
-        const hasNewerMidFlightEdits =
-          hasNewerGeneration ||
-          saveTimerRef.current !== null ||
-          isDebouncePendingRef.current ||
-          latestHashAfterWrite !== result.businessJson ||
-          pendingFollowupFlushRef.current;
+        // Remove ONLY the audit entries confirmed by the server inside this transaction
+        const remainingAuditsAfterFlush = removeConfirmedAuditEvents(
+          pendingAuditEventsRef.current,
+          confirmedAuditIdsThisFlush
+        );
+        updatePendingAuditEvents(remainingAuditsAfterFlush);
 
-        if (hasNewerMidFlightEdits) {
+        // Critical guard: only clear outbox & show Synced if NO newer local edits OR unconfirmed audit entries remain
+        const latestHashAfterWrite = computeBusinessStateHash(latestStateRef.current);
+        const postWrite = evaluatePostWritePendingStatus({
+          writeGeneration,
+          currentGeneration: getCurrentOutboxGeneration(),
+          confirmedBusinessJson: effectiveResult.businessJson,
+          latestLocalBusinessJson: latestHashAfterWrite,
+          hasActiveDebounceTimer: saveTimerRef.current !== null,
+          isDebouncePending: isDebouncePendingRef.current,
+          pendingFollowupFlush: pendingFollowupFlushRef.current || remainingAuditsAfterFlush.length > 0,
+        });
+
+        if (postWrite.hasNewerMidFlightEdits) {
           dirtyForFirestoreRef.current = true;
+          hasLocalDirtyChangesRef.current = true;
           hasIndexedDbOutboxRef.current = true;
           setLocalPending(true);
-          pendingFollowupFlushRef.current = true;
-          serverConfirmedOnceRef.current = false;
+          pendingFollowupFlushRef.current = postWrite.shouldScheduleFollowupFlush;
+          serverConfirmedOnceRef.current =
+            latestHashAfterWrite === effectiveResult.businessJson;
           setServerConfirmed(false);
           setFirestoreStatus('connecting');
           setFirestoreStatusMessage('Saving locally... newer changes queued for sync');
@@ -1667,9 +2527,12 @@ export default function App() {
           return;
         }
 
-        // Clear IndexedDB outbox ONLY for this exact confirmed generation
+        // Clear IndexedDB outbox (and any recovered keys merged into this confirmed write)
+        // ONLY for this exact confirmed generation
+        const keysToClear = pendingRecoveredOutboxKeysRef.current;
         const clearedOutbox = await clearQueuedStateFromIndexedDB({
           expectedGeneration: writeGeneration,
+          ...(keysToClear.length > 0 ? { recoveredKeysToClear: keysToClear } : {}),
         });
         if (!clearedOutbox || getCurrentOutboxGeneration() > writeGeneration) {
           hasIndexedDbOutboxRef.current = true;
@@ -1683,6 +2546,7 @@ export default function App() {
           return;
         }
 
+        pendingRecoveredOutboxKeysRef.current = [];
         hasIndexedDbOutboxRef.current = false;
         hasLocalDirtyChangesRef.current = false;
         dirtyForFirestoreRef.current = false;
@@ -1695,17 +2559,17 @@ export default function App() {
         setSyncErrorDismissed(false);
         setPendingQueue(
           clearConfirmedQueue({
-            confirmedState: targetState,
+            confirmedState: effectiveTargetState,
             confirmedRevision: syncedRevisionRef.current,
-            confirmedBusinessJson: result.businessJson,
-            confirmedSectionHashes: result.sectionHashes,
+            confirmedBusinessJson: effectiveResult.businessJson,
+            confirmedSectionHashes: effectiveResult.sectionHashes,
           })
         );
         setFirestoreStatus('synced');
         setFirestoreStatusMessage('All changes confirmed in Firestore');
         if (manual) {
           showToast(
-            `Synced ${result.writtenCount} changed document(s) to Firestore.`
+            `Synced ${effectiveResult.writtenCount} changed document(s) to Firestore.`
           );
         }
       } catch (err) {
@@ -1750,6 +2614,7 @@ export default function App() {
             baselineBusinessJson: lastSyncedJsonRef.current,
             baselineSectionHashes: lastSyncedDocsRef.current,
             pendingOps: pausedQueue,
+            pendingAuditEvents: pendingAuditEventsRef.current,
           });
           showToast(QUOTA_EXHAUSTED_BANNER_MESSAGE, 'warning');
         } else if (isTimeout) {
@@ -1769,6 +2634,7 @@ export default function App() {
             baselineBusinessJson: lastSyncedJsonRef.current,
             baselineSectionHashes: lastSyncedDocsRef.current,
             pendingOps: pausedQueue,
+            pendingAuditEvents: pendingAuditEventsRef.current,
           });
           if (
             consecutiveWriteTimeoutsRef.current >= 2 ||
@@ -1874,6 +2740,7 @@ export default function App() {
     },
     [flushPendingSyncQueue]
   );
+  scheduleExplicitPersistRef.current = scheduleExplicitPersist;
 
   // Batch all state saves behind a 3.5s debounce (reducing Firestore write churn)
   // while immediately protecting pending edits in the dedicated IndexedDB outbox.
@@ -1897,6 +2764,13 @@ export default function App() {
       }
       setState(next);
 
+      const newlyAddedAudits = extractNewAuditEvents(prev.blackBox, next.blackBox);
+      if (newlyAddedAudits.length > 0) {
+        updatePendingAuditEvents(
+          dedupePendingAuditEvents(pendingAuditEventsRef.current, newlyAddedAudits)
+        );
+      }
+
       const { queued, queue, targetDocIds } = saveLocalAndQueueSync({
         prevState: prev,
         nextState: next,
@@ -1905,25 +2779,26 @@ export default function App() {
         baselineSectionHashes: lastSyncedDocsRef.current,
       });
 
-      if (queued) {
+      if (queued || newlyAddedAudits.length > 0) {
         const changedSections = Array.from(
           new Set(targetDocIds.map((docId) => docId.split('__')[0]))
         );
         const editMs = Date.now();
         const gen = nextOutboxGeneration();
-        lastWriteReasonRef.current = `user-edit:${changedSections.join(',') || 'workspace'}`;
+        lastWriteReasonRef.current =
+          changedSections.length > 0
+            ? `user-edit:${changedSections.join(',')}`
+            : 'user-audit-event';
         lastLocalEditAtMsRef.current = editMs;
         localEditBaseRevisionRef.current = syncedRevisionRef.current;
         hasIndexedDbOutboxRef.current = true;
         hasLocalDirtyChangesRef.current = true;
-        isDebouncePendingRef.current = true;
-        setIsDebouncingLocal(true);
         setPendingQueue(queue);
         dirtyForFirestoreRef.current = true;
         setLocalPending(true);
         serverConfirmedOnceRef.current = false;
         setServerConfirmed(false);
-        // Safely persist dirty edits to IndexedDB outbox immediately (never localStorage)
+        // Safely persist dirty edits & unconfirmed audit entries to IndexedDB outbox immediately
         tryFlushQueuedStateSync({
           state: next,
           savedAt: new Date(editMs).toISOString(),
@@ -1933,12 +2808,27 @@ export default function App() {
           baselineBusinessJson: lastSyncedJsonRef.current,
           baselineSectionHashes: lastSyncedDocsRef.current,
           pendingOps: queue,
+          pendingAuditEvents: pendingAuditEventsRef.current,
         });
         if (sessionQuotaExhaustedRef.current || isSessionQuotaExhausted()) {
           setFirestoreStatus('error');
           setFirestoreStatusMessage(QUOTA_EXHAUSTED_BANNER_MESSAGE);
           return;
         }
+        // If a save is already running, queue directly for immediate follow-up flush in its finally block
+        // instead of starting a stale debounce timer that could leave "Pending" stuck.
+        if (isFlushingQueueRef.current) {
+          pendingFollowupFlushRef.current = true;
+          isDebouncePendingRef.current = false;
+          setIsDebouncingLocal(false);
+          if (firebaseUserRef.current) {
+            setFirestoreStatus('connecting');
+            setFirestoreStatusMessage('Saving in progress — latest changes queued next...');
+          }
+          return;
+        }
+        isDebouncePendingRef.current = true;
+        setIsDebouncingLocal(true);
         if (firebaseUserRef.current) {
           setFirestoreStatus('connecting');
           setFirestoreStatusMessage('Saving locally... (pending cloud sync)');
@@ -1946,7 +2836,7 @@ export default function App() {
         scheduleExplicitPersist(next, 3500);
       }
     },
-    [scheduleExplicitPersist, setLocalPending]
+    [scheduleExplicitPersist, setLocalPending, updatePendingAuditEvents]
   );
 
   // Automated Notification Rules Scanner (strictly local alerts so idle scans never mark Firestore dirty or increment Rev #)
@@ -2709,7 +3599,7 @@ export default function App() {
 
       const splitNote = splits.map((s) => `${s.accountName}: ${s.amount}`).join(', ');
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: new Date().toISOString(),
         reference: cust.id,
         description: `${params.mode} from ${cust.name} (${splitNote})`,
@@ -3002,7 +3892,7 @@ export default function App() {
             ? ` · Paid via ${normalizedSplits.map((s) => `${s.accountName} ${s.amount}`).join(' + ')}`
             : '';
         const je = buildJournalEntry({
-          id: `JE-${1001 + prev.journalEntries.length}`,
+          id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
           date: invoiceIssuedAt,
           reference: orderId,
           description: `Retail order ${orderId} (${cust.name})${splitDesc}`,
@@ -3022,7 +3912,7 @@ export default function App() {
 
       // Automatically create a synchronized Calendar Task for delivery deadline
       const deliveryTask: ScheduledTask = {
-        id: `TSK-${101 + prev.tasks.length}`,
+        id: formatSequentialDeviceId('TSK', 101 + prev.tasks.length),
         title: `Deliver ${orderId} (${cust.name} — ${del.name})`,
         description: orderLines.map((l) => `${l.quantityOrdered}x ${l.productName} (${l.serviceName})`).join(', '),
         category: 'Order Delivery',
@@ -3248,7 +4138,7 @@ export default function App() {
 
       const splitNote = splits.map((s) => `${s.accountName}: ${s.amount}`).join(', ');
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: new Date().toISOString(),
         reference: ord.id,
         description: `Payment collection for ${ord.id} (${ord.customerName}) · ${splitNote}`,
@@ -3531,7 +4421,7 @@ export default function App() {
       const movDate = params.date ? dateInputToIso(params.date) : new Date().toISOString();
 
       const newMov: CorporateMovement = {
-        id: `CMOV-${101 + prev.corporateMovements.length}`,
+        id: formatSequentialDeviceId('CMOV', 101 + prev.corporateMovements.length),
         orderId,
         corporateId: corp.id,
         date: movDate,
@@ -3700,7 +4590,7 @@ export default function App() {
 
       if (arAcc && revAcc && grandTotal > 0) {
         const je = buildJournalEntry({
-          id: `JE-${1001 + prev.journalEntries.length}`,
+          id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
           date: issuedAt,
           reference: invoiceId,
           description: `Corporate ${corp.billingBasis} invoice ${invoiceId} (${corp.name})`,
@@ -3791,7 +4681,7 @@ export default function App() {
       const splitNote = splits.map((s) => `${s.accountName}: ${s.amount}`).join(', ');
       const targetSuffix = cleanTargetInv ? ` · Invoice ${cleanTargetInv}` : '';
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: new Date().toISOString(),
         reference: cleanTargetInv || corp.id,
         description: `Corporate payment received from ${corp.name}${targetSuffix} (${splitNote})`,
@@ -3850,7 +4740,7 @@ export default function App() {
     if (!requireAction(activePerms.actions.canAdjustInventory, 'add chemical inventory items')) return;
     commitState((prev) => ({
       ...prev,
-      chemicals: [...prev.chemicals, { ...chem, id: `CHEM-${10 + prev.chemicals.length}` }],
+      chemicals: [...prev.chemicals, { ...chem, id: formatSequentialDeviceId('CHEM', 10 + prev.chemicals.length) }],
     }));
   };
 
@@ -3874,7 +4764,7 @@ export default function App() {
       const value = Number((params.qty * params.unitCost).toFixed(2));
 
       const mov: StockMovement = {
-        id: `SMOV-${10 + prev.stockMovements.length}`,
+        id: formatSequentialDeviceId('SMOV', 10 + prev.stockMovements.length),
         itemId: chem.id,
         itemName: chem.name,
         date: new Date().toISOString(),
@@ -3912,7 +4802,7 @@ export default function App() {
           : prev.accounts.find((a) => a.code === resolvedAccountCode) || apAcc;
         if (creditAcc) {
           const je = buildJournalEntry({
-            id: `JE-${1001 + prev.journalEntries.length}`,
+            id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
             date: mov.date,
             reference: mov.reference,
             description: `Chemical purchase: ${params.qty} ${chem.unit} ${chem.name} (${creditAcc.name})`,
@@ -3935,7 +4825,7 @@ export default function App() {
         }
       } else if ((params.type === 'Consumed' || params.type === 'Issued' || params.type === 'Damaged') && invAcc && chemExpAcc && value > 0) {
         const je = buildJournalEntry({
-          id: `JE-${1001 + prev.journalEntries.length}`,
+          id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
           date: mov.date,
           reference: mov.reference,
           description: `Chemical ${params.type.toLowerCase()}: ${params.qty} ${chem.unit} ${chem.name}`,
@@ -3979,7 +4869,7 @@ export default function App() {
       ...prev,
       suppliers: [
         ...prev.suppliers,
-        { ...sup, id: `SUP-${10 + prev.suppliers.length}`, dueBalance: 0 },
+        { ...sup, id: formatSequentialDeviceId('SUP', 10 + prev.suppliers.length), dueBalance: 0 },
       ],
     }));
   };
@@ -3993,7 +4883,7 @@ export default function App() {
       if (!sup || !payAcc || !apAcc) return prev;
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: new Date().toISOString(),
         reference: sup.id,
         description: `Supplier payment to ${sup.name}`,
@@ -4047,7 +4937,7 @@ export default function App() {
       if (!drawAcc || !payAcc) return prev;
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: date ? dateInputToIso(date) : new Date().toISOString(),
         reference: `DRAW-${Date.now().toString().slice(-4)}`,
         description: `Owner Draw: ${note}`,
@@ -4098,7 +4988,7 @@ export default function App() {
       if (!toAcc || !creditAcc) return prev;
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: params.date ? dateInputToIso(params.date) : new Date().toISOString(),
         reference: `IN-${Date.now().toString().slice(-4)}`,
         description: `${params.inflowType}: ${params.note}`,
@@ -4143,7 +5033,7 @@ export default function App() {
       if (!fromAcc || !toAcc) return prev;
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: date ? dateInputToIso(date) : new Date().toISOString(),
         reference: `XFER-${Date.now().toString().slice(-4)}`,
         description: note,
@@ -4179,7 +5069,7 @@ export default function App() {
       if (!dr || !cr) return prev;
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: params.date ? dateInputToIso(params.date) : new Date().toISOString(),
         reference: params.reference,
         description: params.description,
@@ -4216,7 +5106,7 @@ export default function App() {
       const orig = prev.journalEntries.find((j) => j.id === entryId);
       if (!orig || orig.reversedByEntryId) return prev;
 
-      const revId = `JE-${1001 + prev.journalEntries.length}`;
+      const revId = formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length);
       const reversal = buildJournalEntry({
         id: revId,
         date: new Date().toISOString(),
@@ -4479,7 +5369,7 @@ export default function App() {
         : new Date().toISOString();
 
       const je = buildJournalEntry({
-        id: `JE-ADJ-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE-ADJ', 1001 + prev.journalEntries.length),
         date: jeDate,
         reference: isAdd ? 'SUDDEN-ADD' : 'SUDDEN-DEDUCT',
         description: `Sudden ${isAdd ? 'Add' : 'Deduct'} (${moneyAcc.name} ↔ ${offsetAcc.name}): ${cleanReason}`,
@@ -4531,7 +5421,7 @@ export default function App() {
         ...prev.employees,
         {
           ...emp,
-          id: `EMP-0${prev.employees.length + 1}`,
+          id: formatSequentialDeviceId('EMP', prev.employees.length + 1, 2),
           advanceBalance: 0,
           salaryDue: 0,
           active: true,
@@ -4559,7 +5449,7 @@ export default function App() {
       const netPaid = Math.max(0, Number((params.grossAmount - params.deductionAmount).toFixed(2)));
       const recDate = params.date ? dateInputToIso(params.date) : new Date().toISOString();
       const rec: PayrollRecord = {
-        id: `PAY-${201 + prev.payrollRecords.length}`,
+        id: formatSequentialDeviceId('PAY', 201 + prev.payrollRecords.length),
         employeeId: emp.id,
         employeeName: emp.name,
         date: recDate,
@@ -4572,7 +5462,7 @@ export default function App() {
       };
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: rec.date,
         reference: rec.id,
         description: `Payroll (${params.type}): ${emp.name}`,
@@ -4652,7 +5542,7 @@ export default function App() {
           ).toISOString()
         : undefined;
 
-      const expId = `EXP-${401 + prev.expenses.length}`;
+      const expId = formatSequentialDeviceId('EXP', 401 + prev.expenses.length);
       const newExp = {
         id: expId,
         date,
@@ -4667,7 +5557,7 @@ export default function App() {
       };
 
       const je = buildJournalEntry({
-        id: `JE-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date,
         reference: expId,
         description: `Expense (${params.category}): ${params.description} [${params.reference}]`,
@@ -4682,7 +5572,7 @@ export default function App() {
       const nextTasks = [...prev.tasks];
       if (params.recurring && nextDueDate) {
         nextTasks.unshift({
-          id: `TSK-${101 + prev.tasks.length}`,
+          id: formatSequentialDeviceId('TSK', 101 + prev.tasks.length),
           title: `Recurring ${params.category} Expense Due`,
           description: params.description,
           category: 'Expense Due',
@@ -4722,7 +5612,7 @@ export default function App() {
   const handleAddTask = (task: Omit<ScheduledTask, 'id'>) => {
     if (!requireAction(activePerms.actions.canManageTasks, 'schedule tasks')) return;
     commitState((prev) => {
-      const created: ScheduledTask = { ...task, id: `TSK-${101 + prev.tasks.length}` };
+      const created: ScheduledTask = { ...task, id: formatSequentialDeviceId('TSK', 101 + prev.tasks.length) };
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -5482,7 +6372,7 @@ export default function App() {
       const emp = prev.employees.find((e) => e.id === params.employeeId);
       if (!emp) return prev;
       const fine: StaffFineRecord = {
-        id: `FINE-${101 + (prev.staffFines?.length || 0)}-${Date.now().toString().slice(-3)}`,
+        id: formatSequentialDeviceId('FINE', 101 + (prev.staffFines?.length || 0), 0, Date.now().toString().slice(-3)),
         employeeId: emp.id,
         employeeName: emp.name,
         amount: amt,
@@ -5597,7 +6487,7 @@ export default function App() {
       const corp = prev.corporateCustomers.find((c) => c.id === params.corporateId);
       if (!corp) return prev;
       const rec: CorporateRewashRecord = {
-        id: `CRW-${101 + (prev.corporateRewashRecords?.length || 0)}-${Date.now().toString().slice(-3)}`,
+        id: formatSequentialDeviceId('CRW', 101 + (prev.corporateRewashRecords?.length || 0), 0, Date.now().toString().slice(-3)),
         corporateId: corp.id,
         itemName: params.itemName.trim(),
         category: params.category?.trim() || undefined,
@@ -5818,7 +6708,7 @@ export default function App() {
     commitState((prev) => {
       if (prev.openingBalance.status === 'finalized') return prev;
       const asOfIso = `${draft.asOfDate}T08:00:00.000Z`;
-      const journalId = `JE-OPEN-${1001 + prev.journalEntries.length}`;
+      const journalId = formatSequentialDeviceId('JE-OPEN', 1001 + prev.journalEntries.length);
 
       // Sync Step 2 Cash / Bank / E-Wallet accounts with Chart of Accounts
       const draftCodes = new Set(draft.cashAndBanks.map((cb) => cb.accountCode));
@@ -5980,7 +6870,7 @@ export default function App() {
         if (item.alreadyReceivedTotal > 0 || item.alreadyDeliveredTotal > 0 || item.pendingQty > 0) {
           const netPending = item.pendingQty;
           openingCorpMovements.push({
-            id: `CMOV-OPEN-${Date.now()}-${idx}`,
+            id: formatSequentialDeviceId('CMOV-OPEN', Date.now(), 0, String(idx)),
             orderId: `OPEN-${idx + 1}`,
             corporateId: corp.id,
             date: asOfIso,
@@ -6030,7 +6920,7 @@ export default function App() {
       const openingOrders: Order[] = draft.pendingRetailOrders.map((po, idx) => {
         const cust = prev.customers.find((c) => c.id === po.customerId);
         return {
-          id: po.id || `OPEN-ORD-${idx + 1}`,
+          id: po.id || formatSequentialDeviceId('OPEN-ORD', idx + 1),
           customerId: po.customerId,
           customerName: cust?.name || 'Retail Customer',
           createdAt: asOfIso,
@@ -6142,7 +7032,7 @@ export default function App() {
 
       const je: JournalEntry = {
         ...buildJournalEntry({
-          id: `JE-ADJ-${1001 + prev.journalEntries.length}`,
+          id: formatSequentialDeviceId('JE-ADJ', 1001 + prev.journalEntries.length),
           date: `${params.date}T12:00:00.000Z`,
           reference: 'OPEN-ADJ',
           description: `Opening Adjustment: ${params.reason}`,
@@ -6436,7 +7326,7 @@ export default function App() {
               ? ` · Paid via ${normalizedSplits.map((s) => `${s.accountName} ${s.amount}`).join(' + ')}`
               : '';
           const rebuiltJe = buildJournalEntry({
-            id: existingSales?.id || `JE-${1001 + prev.journalEntries.length}`,
+            id: existingSales?.id || formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
             date: invoiceIssuedIso,
             reference: orderId,
             description: `Retail order ${orderId} (${newCust.name})${splitDesc} [Customized]`,
@@ -6581,7 +7471,7 @@ export default function App() {
         if (arAcc) {
           const abs = Math.abs(outDelta);
           const je = buildJournalEntry({
-            id: `JE-ADJ-${1001 + nextJournals.length}`,
+            id: formatSequentialDeviceId('JE-ADJ', 1001 + nextJournals.length),
             date: adjDate,
             reference: target.id,
             description: `Owner customer due adjustment (${patch.name}): ${patch.reason || 'Balance adjustment'}`,
@@ -6607,7 +7497,7 @@ export default function App() {
         if (advAcc) {
           const abs = Math.abs(advDelta);
           const je = buildJournalEntry({
-            id: `JE-ADJ-${1001 + nextJournals.length}`,
+            id: formatSequentialDeviceId('JE-ADJ', 1001 + nextJournals.length),
             date: adjDate,
             reference: target.id,
             description: `Owner customer advance adjustment (${patch.name}): ${patch.reason || 'Balance adjustment'}`,
@@ -6710,7 +7600,7 @@ export default function App() {
         if (arAcc && offsetAcc) {
           const abs = Math.abs(outDelta);
           const je = buildJournalEntry({
-            id: `JE-ADJ-${1001 + nextJournals.length}`,
+            id: formatSequentialDeviceId('JE-ADJ', 1001 + nextJournals.length),
             date: patch.adjustmentDate
               ? dateInputToIso(patch.adjustmentDate)
               : new Date().toISOString(),
@@ -6995,7 +7885,7 @@ export default function App() {
         }
         if (jeLines.length >= 2) {
           const je = buildJournalEntry({
-            id: `JE-${1001 + prev.journalEntries.length}`,
+            id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
             date: issuedAt,
             reference: invoiceId,
             description: `Owner custom invoice ${invoiceId} (${cust.name})`,
@@ -7202,7 +8092,7 @@ export default function App() {
           }
           if (jeLines.length >= 2) {
             const je = buildJournalEntry({
-              id: existingSales?.id || `JE-${1001 + prev.journalEntries.length}`,
+              id: existingSales?.id || formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
               date: issuedAtIso,
               reference: existingSales?.reference || inv.id,
               description: `${inv.isCorporate ? 'Corporate' : 'Retail'} invoice ${inv.id} (${updatedInv.customerName}) [Customized]`,
@@ -7416,7 +8306,7 @@ export default function App() {
       const accGetsDebit = debitNormal ? delta > 0 : delta < 0;
 
       const je = buildJournalEntry({
-        id: `JE-ADJ-${1001 + prev.journalEntries.length}`,
+        id: formatSequentialDeviceId('JE-ADJ', 1001 + prev.journalEntries.length),
         date: dateInputToIso(params.date),
         reference: `BAL-${acc.code}`,
         description: `Owner Balance Adjustment (${acc.name}): ${params.reason || 'Balance set'}`,
@@ -7571,7 +8461,7 @@ export default function App() {
       let nextJournals = prev.journalEntries.filter((j) => !matchJournal(j));
       if (amt > 0) {
         const rebuiltJe = buildJournalEntry({
-          id: existingJe?.id || `JE-${1001 + prev.journalEntries.length}`,
+          id: existingJe?.id || formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
           date: dateIso,
           reference: expId,
           description: `Expense (${updated.category}): ${updated.description} [${updated.reference}]`,
@@ -7590,7 +8480,7 @@ export default function App() {
       if (updated.recurring && nextDueDate) {
         nextTasks = [
           {
-            id: `TSK-${101 + prev.tasks.length}`,
+            id: formatSequentialDeviceId('TSK', 101 + prev.tasks.length),
             title: `Recurring ${updated.category} Expense Due`,
             description: updated.description,
             category: 'Expense Due',
@@ -7711,7 +8601,7 @@ export default function App() {
       let nextJournals = prev.journalEntries.filter((j) => j.reference !== recId);
       if (netPaid > 0) {
         const rebuiltJe = buildJournalEntry({
-          id: existingJe?.id || `JE-${1001 + prev.journalEntries.length}`,
+          id: existingJe?.id || formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
           date: dateIso,
           reference: recId,
           description: `Payroll (${updated.type}): ${oldRec.employeeName}`,
@@ -7797,7 +8687,7 @@ export default function App() {
       const prevDraft = prev.openingBalance;
       const wasFinalized = prevDraft.status === 'finalized';
       const asOfIso = `${draft.asOfDate}T08:00:00.000Z`;
-      const journalId = prevDraft.finalizedJournalId || `JE-OPEN-${1001 + prev.journalEntries.length}`;
+      const journalId = prevDraft.finalizedJournalId || formatSequentialDeviceId('JE-OPEN', 1001 + prev.journalEntries.length);
 
       const draftCodes = new Set(draft.cashAndBanks.map((cb) => cb.accountCode));
       const nonOpeningJournals = prev.journalEntries.filter(
@@ -7958,7 +8848,7 @@ export default function App() {
           corp.prices.find((p) => p.productId === prod.id && p.serviceId === srv.id)?.price ?? 0;
         if (item.alreadyReceivedTotal > 0 || item.alreadyDeliveredTotal > 0 || item.pendingQty > 0) {
           openingCorpMovements.push({
-            id: `CMOV-OPEN-${Date.now()}-${idx}`,
+            id: formatSequentialDeviceId('CMOV-OPEN', Date.now(), 0, String(idx)),
             orderId: `OPEN-${idx + 1}`,
             corporateId: corp.id,
             date: asOfIso,
@@ -8024,7 +8914,7 @@ export default function App() {
       const openingOrders: Order[] = draft.pendingRetailOrders.map((po, idx) => {
         const cust = prev.customers.find((c) => c.id === po.customerId);
         return {
-          id: po.id || `OPEN-ORD-${idx + 1}`,
+          id: po.id || formatSequentialDeviceId('OPEN-ORD', idx + 1),
           customerId: po.customerId,
           customerName: cust?.name || 'Retail Customer',
           createdAt: asOfIso,
@@ -8175,12 +9065,32 @@ export default function App() {
     const results: Array<{ label: string; sub: string; section: NavSection; recordId?: string }> = [];
     if (allowedSections.includes('orders')) {
       for (const o of state.orders) {
-        if (o.id.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q)) {
+        if (
+          o.id.toLowerCase().includes(q) ||
+          (o.invoiceId || '').toLowerCase().includes(q) ||
+          o.customerName.toLowerCase().includes(q)
+        ) {
           results.push({
             label: `${o.id} — ${o.customerName}`,
-            sub: `Order · ${o.stage}`,
+            sub: `Order · ${o.stage}${o.invoiceId ? ` · ${o.invoiceId}` : ''}`,
             section: 'orders',
             recordId: o.id,
+          });
+        }
+      }
+    }
+    if (allowedSections.includes('documents')) {
+      for (const inv of state.invoices) {
+        if (
+          inv.id.toLowerCase().includes(q) ||
+          (inv.orderId || '').toLowerCase().includes(q) ||
+          inv.customerName.toLowerCase().includes(q)
+        ) {
+          results.push({
+            label: `${inv.id} — ${inv.customerName}`,
+            sub: `Invoice${inv.orderId ? ` · ${inv.orderId}` : ''}`,
+            section: 'documents',
+            recordId: inv.id,
           });
         }
       }
@@ -8199,9 +9109,9 @@ export default function App() {
     }
     if (allowedSections.includes('corporate')) {
       for (const corp of state.corporateCustomers) {
-        if (corp.name.toLowerCase().includes(q)) {
+        if (corp.name.toLowerCase().includes(q) || corp.id.toLowerCase().includes(q)) {
           results.push({
-            label: `${corp.name}`,
+            label: `${corp.name} (${corp.id})`,
             sub: `Corporate · ${corp.billingBasis}`,
             section: 'corporate',
             recordId: corp.id,
@@ -8211,7 +9121,7 @@ export default function App() {
     }
     if (allowedSections.includes('tasks')) {
       for (const t of state.tasks) {
-        if (t.title.toLowerCase().includes(q)) {
+        if (t.title.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)) {
           results.push({ label: t.title, sub: `Task · ${t.status}`, section: 'tasks', recordId: t.id });
         }
       }
@@ -8221,6 +9131,7 @@ export default function App() {
     quickSearchQuery,
     allowedSections,
     state.orders,
+    state.invoices,
     state.customers,
     state.corporateCustomers,
     state.tasks,
@@ -8233,6 +9144,8 @@ export default function App() {
   }, []);
 
   const handleGoogleSignOut = useCallback(async () => {
+    listenerGuardRef.current.detach();
+    unsubscribeActiveRinseStateListener();
     await signOutFirebase();
     showToast('Disconnected Google Cloud Sync.');
   }, [showToast]);
@@ -9282,7 +10195,12 @@ export default function App() {
 
           {/* Strictly Owner-Only Black Box Render Enforcement */}
           {activeSection === 'blackbox' && currentUser.role === 'Owner' && (
-            <BlackBoxView state={state} />
+            <BlackBoxView
+              state={state}
+              firebaseUser={firebaseUser}
+              workspaceContext={workspaceContext}
+              pendingAuditEvents={pendingAuditEvents}
+            />
           )}
 
           {activeSection === 'settings' && allowedSections.includes('settings') && (
@@ -9312,31 +10230,65 @@ export default function App() {
                   settings: { ...prev.settings, lastBackupAt: nowIso },
                 }));
               }}
+              onExportFullBackup={async () => {
+                if (!requireAction(activePerms.actions.canManageBackups, 'export system backups')) {
+                  return latestStateRef.current;
+                }
+                // Read-only: gathers all rinse_audit + legacy rinse_state/blackbox* + local events without rewriting old audit docs
+                const allAuditHistory = await fetchAllAuditHistoryForBackup({
+                  user: firebaseUserRef.current,
+                  workspace: workspaceContextRef.current,
+                  localEvents: dedupePendingAuditEvents(
+                    pendingAuditEventsRef.current,
+                    latestStateRef.current.blackBox
+                  ),
+                });
+                return {
+                  ...latestStateRef.current,
+                  blackBox: allAuditHistory,
+                };
+              }}
               onRestoreState={async (restored: ErpState) => {
                 if (!requireAction(activePerms.actions.canManageBackups, 'restore system backups')) {
                   return;
                 }
                 const migrated = migrateErpState(restored);
                 const prevSnap = latestStateRef.current;
-                latestStateRef.current = migrated;
+                // Keep historical audit docs untouched — never rewrite old blackbox* docs or re-upload backup history as new audit entries
+                const restoredBusinessState: ErpState = {
+                  ...migrated,
+                  blackBox: prevSnap.blackBox,
+                };
+                latestStateRef.current = restoredBusinessState;
                 lastWriteReasonRef.current = 'user-backup-restore';
                 hasLocalDirtyChangesRef.current = true;
                 dirtyForFirestoreRef.current = true;
                 setLocalPending(true);
-                setState(migrated);
+                setState(restoredBusinessState);
                 const { queue } = saveLocalAndQueueSync({
                   prevState: prevSnap,
-                  nextState: migrated,
+                  nextState: restoredBusinessState,
                   baselineRevision: syncedRevisionRef.current,
                   baselineBusinessJson: lastSyncedJsonRef.current,
                   baselineSectionHashes: lastSyncedDocsRef.current,
                 });
                 setPendingQueue(queue);
+                tryFlushQueuedStateSync({
+                  state: restoredBusinessState,
+                  savedAt: new Date().toISOString(),
+                  savedAtMs: Date.now(),
+                  generation: nextOutboxGeneration(),
+                  baselineRevision: syncedRevisionRef.current,
+                  baselineBusinessJson: lastSyncedJsonRef.current,
+                  baselineSectionHashes: lastSyncedDocsRef.current,
+                  pendingOps: queue,
+                  pendingAuditEvents: pendingAuditEventsRef.current,
+                });
                 if (firebaseUserRef.current) {
                   setFirestoreStatus('connecting');
                   setFirestoreStatusMessage('Restored backup locally · Syncing to Firestore...');
                 }
-                scheduleExplicitPersist(migrated, 0);
+                scheduleExplicitPersist(restoredBusinessState, 0);
               }}
               onCreateUser={handleCreateUser}
               onUpdateUser={handleUpdateUser}

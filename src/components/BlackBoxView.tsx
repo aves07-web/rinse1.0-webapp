@@ -1,23 +1,170 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Download, Search, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { User } from 'firebase/auth';
+import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import { Download, Loader2, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { BlackBoxEvent, ErpState } from '../types/erp';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import {
+  fetchLegacyBlackBoxChunk,
+  fetchRinseAuditPage,
+  mergeAuditEventLists,
+  type WorkspaceContext,
+} from '../services/firestoreSync';
+import { isSessionQuotaExhausted } from '../firebase';
 import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
+
+const AUDIT_PAGE_SIZE = 25;
 
 interface BlackBoxViewProps {
   state: ErpState;
+  firebaseUser?: User | null;
+  workspaceContext?: WorkspaceContext | null;
+  pendingAuditEvents?: BlackBoxEvent[];
 }
 
-export function BlackBoxView({ state }: BlackBoxViewProps) {
+export function BlackBoxView({
+  state,
+  firebaseUser = null,
+  workspaceContext = null,
+  pendingAuditEvents = [],
+}: BlackBoxViewProps) {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 150);
   const [moduleFilter, setModuleFilter] = useState('ALL');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [eventLimit, setEventLimit] = useState(30);
 
+  const [newAuditEvents, setNewAuditEvents] = useState<BlackBoxEvent[]>([]);
+  const [newCursor, setNewCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMoreNew, setHasMoreNew] = useState(false);
+
+  const [legacyEvents, setLegacyEvents] = useState<BlackBoxEvent[]>([]);
+  const [nextLegacyChunk, setNextLegacyChunk] = useState<number | null>(0);
+  const [hasMoreLegacy, setHasMoreLegacy] = useState(false);
+  const [legacyTotalChunks, setLegacyTotalChunks] = useState<number | null>(null);
+
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [hasLoadedCloudOnce, setHasLoadedCloudOnce] = useState(false);
+
+  const loadInitialHistory = useCallback(async () => {
+    if (!firebaseUser || !workspaceContext) {
+      setHasLoadedCloudOnce(false);
+      return;
+    }
+    if (isSessionQuotaExhausted()) {
+      setHistoryError('Cloud quota reached — showing locally available audit events only.');
+      setHasLoadedCloudOnce(true);
+      return;
+    }
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const [newRes, legacyRes] = await Promise.all([
+        fetchRinseAuditPage({
+          user: firebaseUser,
+          workspace: workspaceContext,
+          pageSize: AUDIT_PAGE_SIZE,
+          cursor: null,
+        }).catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          setHistoryError(`New audit stream unavailable: ${msg}`);
+          return { events: [] as BlackBoxEvent[], nextCursor: null, hasMore: false };
+        }),
+        fetchLegacyBlackBoxChunk({
+          chunkIndex: 0,
+          preferCache: true,
+        }),
+      ]);
+
+      setNewAuditEvents(newRes.events);
+      setNewCursor(newRes.nextCursor);
+      setHasMoreNew(newRes.hasMore);
+
+      setLegacyEvents(legacyRes.events);
+      setNextLegacyChunk(legacyRes.nextChunkIndex);
+      setHasMoreLegacy(legacyRes.hasMore);
+      setLegacyTotalChunks(legacyRes.totalChunks > 0 ? legacyRes.totalChunks : null);
+      setHasLoadedCloudOnce(true);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, [firebaseUser, workspaceContext]);
+
+  // Load page 1 ONLY when the Audit (Black Box) screen is opened — never on app startup.
+  useEffect(() => {
+    void loadInitialHistory();
+  }, [loadInitialHistory]);
+
+  const loadOlderHistory = useCallback(async () => {
+    if (!firebaseUser || !workspaceContext || isLoadingMore) return;
+    if (isSessionQuotaExhausted()) {
+      setHistoryError('Cloud quota reached — cannot load older history right now.');
+      return;
+    }
+    setIsLoadingMore(true);
+    setHistoryError(null);
+    try {
+      const tasks: Promise<void>[] = [];
+      if (hasMoreNew && newCursor) {
+        tasks.push(
+          fetchRinseAuditPage({
+            user: firebaseUser,
+            workspace: workspaceContext,
+            pageSize: AUDIT_PAGE_SIZE,
+            cursor: newCursor,
+          }).then((res) => {
+            setNewAuditEvents((prev) => mergeAuditEventLists(prev, res.events));
+            setNewCursor(res.nextCursor);
+            setHasMoreNew(res.hasMore);
+          })
+        );
+      }
+      if (hasMoreLegacy && nextLegacyChunk !== null) {
+        tasks.push(
+          fetchLegacyBlackBoxChunk({
+            chunkIndex: nextLegacyChunk,
+            preferCache: true,
+          }).then((res) => {
+            setLegacyEvents((prev) => mergeAuditEventLists(prev, res.events));
+            setNextLegacyChunk(res.nextChunkIndex);
+            setHasMoreLegacy(res.hasMore);
+            if (res.totalChunks > 0) setLegacyTotalChunks(res.totalChunks);
+          })
+        );
+      }
+      await Promise.all(tasks);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setHistoryError(`Failed to load older history: ${msg}`);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [
+    firebaseUser,
+    workspaceContext,
+    isLoadingMore,
+    hasMoreNew,
+    newCursor,
+    hasMoreLegacy,
+    nextLegacyChunk,
+  ]);
+
+  // Show unsynced/local events + new rinse_audit events + legacy rinse_state/blackbox events together, deduped newest-first
+  const combinedEvents = useMemo(
+    () => mergeAuditEventLists(pendingAuditEvents, state.blackBox, newAuditEvents, legacyEvents),
+    [pendingAuditEvents, state.blackBox, newAuditEvents, legacyEvents]
+  );
+
+  const pendingIdSet = useMemo(
+    () => new Set(pendingAuditEvents.map((e) => e.id)),
+    [pendingAuditEvents]
+  );
+
   const modules = useMemo(
-    () => ['ALL', ...Array.from(new Set(state.blackBox.map((b) => b.module)))],
-    [state.blackBox]
+    () => ['ALL', ...Array.from(new Set(combinedEvents.map((b) => b.module)))],
+    [combinedEvents]
   );
 
   useEffect(() => {
@@ -26,7 +173,7 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
 
   const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
-    return state.blackBox.filter((ev) => {
+    return combinedEvents.filter((ev) => {
       const matchesMod = moduleFilter === 'ALL' || ev.module === moduleFilter;
       const matchesQ =
         !q ||
@@ -37,12 +184,14 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
         ev.user.toLowerCase().includes(q);
       return matchesMod && matchesQ;
     });
-  }, [state.blackBox, debouncedSearch, moduleFilter]);
+  }, [combinedEvents, debouncedSearch, moduleFilter]);
 
   const visibleEvents = useMemo(
     () => filtered.slice(0, eventLimit),
     [filtered, eventLimit]
   );
+
+  const hasMoreCloudPages = hasMoreNew || hasMoreLegacy;
 
   const exportCsv = () => {
     const headers = ['Event ID', 'Timestamp', 'User', 'Role', 'Module', 'Action', 'Record ID', 'Summary', 'Integrity Hash'];
@@ -74,12 +223,15 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
     <div className="divide-y divide-slate-200/60 dark:divide-white/10">
       {items.length === 0 ? (
         <div className="py-10 text-center text-xs text-slate-400 dark:text-slate-400">
-          No audit events match your current search or module filter.
+          {isLoadingHistory
+            ? 'Loading audit history page...'
+            : 'No audit events match your current search or module filter.'}
         </div>
       ) : (
         items.map((ev: BlackBoxEvent) => {
           const isExpanded = expandedId === ev.id;
           const hasDiff = ev.beforeValue !== undefined || ev.afterValue !== undefined;
+          const isPendingUpload = pendingIdSet.has(ev.id);
           return (
             <div key={ev.id} className="p-4 hover:bg-white/25 dark:hover:bg-white/[0.06] transition-colors text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -91,6 +243,11 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
                   <span className="font-mono text-slate-700 dark:text-slate-200">{ev.action}</span>
                   <span>·</span>
                   <span className="font-mono text-slate-600 dark:text-slate-300">Ref: {ev.recordId}</span>
+                  {isPendingUpload && (
+                    <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                      (Pending upload)
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                   <span>
@@ -146,15 +303,32 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
             Black Box: Tamper-Evident Activity History
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Append-only audit trail recording every order, price edit, stock change, accounting posting, and document print
+            Append-only audit trail combining new activity logs and historical archive on demand
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
             <ShieldCheck className="w-4 h-4" />
-            Append-Only Chain Verified ({state.blackBox.length} events)
+            {isLoadingHistory ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Loading page…
+              </>
+            ) : (
+              `Append-Only Chain (${combinedEvents.length} loaded${hasMoreCloudPages ? '+' : ''})`
+            )}
           </span>
+          {firebaseUser && workspaceContext && (
+            <button
+              onClick={() => void loadInitialHistory()}
+              disabled={isLoadingHistory}
+              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingHistory ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          )}
           <button
             onClick={exportCsv}
             className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] text-xs font-medium rounded-xl"
@@ -165,9 +339,19 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
         </div>
       </div>
 
+      {historyError && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200">
+          {historyError}
+        </div>
+      )}
+
       <ExpandableHistoryCard
         title="Append-Only Audit Trail"
-        subtitle="Real-time tamper-evident log with before/after JSON diff inspector"
+        subtitle={
+          hasLoadedCloudOnce
+            ? `Showing new audit entries + archived history${legacyTotalChunks ? ` (archive pages: ${legacyTotalChunks})` : ''}`
+            : 'Tamper-evident log loaded page by page on demand with before/after diff inspector'
+        }
         icon={<ShieldCheck className="w-4 h-4" />}
         countBadge={
           <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-900/5 dark:bg-white/10 text-slate-600 dark:text-slate-300">
@@ -207,14 +391,28 @@ export function BlackBoxView({ state }: BlackBoxViewProps) {
           </div>
         }
         footer={
-          <WindowPaginationFooter
-            shownCount={visibleEvents.length}
-            totalCount={filtered.length}
-            step={30}
-            onShowMore={() => setEventLimit((n) => n + 30)}
-            onShowAll={() => setEventLimit(filtered.length)}
-            itemLabel="events"
-          />
+          <div className="space-y-2">
+            <WindowPaginationFooter
+              shownCount={visibleEvents.length}
+              totalCount={filtered.length}
+              step={30}
+              onShowMore={() => setEventLimit((n) => n + 30)}
+              onShowAll={() => setEventLimit(filtered.length)}
+              itemLabel="events"
+            />
+            {hasMoreCloudPages && (
+              <div className="flex justify-center pt-1">
+                <button
+                  onClick={() => void loadOlderHistory()}
+                  disabled={isLoadingMore}
+                  className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 min-h-[36px] text-xs font-medium rounded-xl disabled:opacity-60"
+                >
+                  {isLoadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {isLoadingMore ? 'Loading older history…' : 'Load Older History Page'}
+                </button>
+              </div>
+            )}
+          </div>
         }
         renderExpanded={() => renderEventList(filtered)}
       >

@@ -9,6 +9,7 @@ import type {
   PaymentSplit,
   UserRole,
 } from '../types/erp.ts';
+import { getOrCreateDeviceCode } from './smartId.ts';
 
 export function formatMoney(amount: number, symbol = 'Tk'): string {
   const abs = Math.abs(amount);
@@ -362,6 +363,8 @@ export function computeSimpleHash(input: string): string {
   return combined.padStart(12, '0');
 }
 
+let auditEventSeqCounter = 0;
+
 export function createBlackBoxEvent(
   prevEvents: BlackBoxEvent[],
   params: {
@@ -373,11 +376,17 @@ export function createBlackBoxEvent(
     summary: string;
     beforeValue?: unknown;
     afterValue?: unknown;
+    deviceCode?: string;
   }
 ): BlackBoxEvent {
   const prevHash = prevEvents.length > 0 ? prevEvents[0].integrityHash : 'GENESIS00000';
-  const timestamp = new Date().toISOString();
-  const id = `BB-${String(prevEvents.length + 1001)}`;
+  const nowMs = Date.now();
+  const timestamp = new Date(nowMs).toISOString();
+  const deviceCode = params.deviceCode || getOrCreateDeviceCode();
+  auditEventSeqCounter = (auditEventSeqCounter + 1) % 1679616; // 36^4
+  const tsPart = nowMs.toString(36).toUpperCase();
+  const seqPart = auditEventSeqCounter.toString(36).toUpperCase().padStart(2, '0');
+  const id = `BB-${deviceCode}-${tsPart}-${seqPart}`;
   const payload = `${prevHash}|${id}|${timestamp}|${params.user}|${params.action}|${params.recordId}|${params.summary}`;
   return {
     id,
