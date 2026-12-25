@@ -59,6 +59,7 @@ import { DEFAULT_ID_FORMATS, formatSmartId, getOrCreateDeviceCode } from '../uti
 import { getLogoMaxHeightPx, THEME_OPTIONS } from '../utils/theme';
 import { ScaledA4InvoicePreview } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
+import { DryRunPanel } from './DryRunPanel';
 
 interface SettingsViewProps {
   state: ErpState;
@@ -1616,6 +1617,10 @@ export function SettingsView({
                 </label>
               </div>
             </div>
+          )}
+
+          {isOwner && (
+            <DryRunPanel state={state} currentUserRole={currentUserRole} />
           )}
 
           <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 text-xs space-y-2">
