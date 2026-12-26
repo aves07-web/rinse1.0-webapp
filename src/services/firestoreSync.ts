@@ -35,13 +35,25 @@ import {
   logFirestoreWrite,
   markSessionQuotaExhausted,
   OperationType,
+  scopeStorageKey,
 } from '../firebase';
 import { INITIAL_ERP_STATE } from '../data/seedData';
 import type { BlackBoxEvent, ErpState, UserRole } from '../types/erp';
 import { migrateErpState } from '../utils/migration';
 
-export const STATIC_STATE_KEY = 'rinse_static_erp_state_v2';
-export const FIRESTORE_MIGRATED_KEY = 'rinse_firestore_migrated';
+function stripInvoiceLogoSnapshot<T extends Record<string, unknown>>(
+  invoice: T
+): Omit<T, 'logoSnapshotDataUrl'> {
+  if (!('logoSnapshotDataUrl' in invoice)) {
+    return invoice;
+  }
+  const copy = { ...invoice };
+  delete copy.logoSnapshotDataUrl;
+  return copy;
+}
+
+export const STATIC_STATE_KEY = scopeStorageKey('rinse_static_erp_state_v2');
+export const FIRESTORE_MIGRATED_KEY = scopeStorageKey('rinse_firestore_migrated');
 export const RINSE_STATE_COLLECTION = 'rinse_state';
 export const RINSE_AUDIT_COLLECTION = 'rinse_audit';
 
@@ -106,6 +118,7 @@ export interface RemoteStateSnapshot {
   originClientId: string;
   docIds: string[];
   sectionHashes: Record<string, string>;
+  sectionTotalChunks?: Record<string, number>;
   businessJson: string;
   fromCache?: boolean;
   hasPendingWrites?: boolean;
@@ -268,7 +281,7 @@ interface SerializedSectionDoc {
   payload: Record<string, unknown>;
 }
 
-function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
+export function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
   const clean = stripUndefinedDeep(state);
   const docs: SerializedSectionDoc[] = [];
 
@@ -378,18 +391,10 @@ function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
     });
   });
 
-  // 8. invoices (chunkable, guard giant inline logo snapshots)
-  const sanitizedInvoices = clean.invoices.map((inv) => {
-    if (inv.logoSnapshotDataUrl && estimateBytes(inv.logoSnapshotDataUrl) > 150_000) {
-      console.warn(
-        `[Rinse Sync] Inline logo snapshot for invoice ${inv.id} exceeds 150KB and was omitted from Firestore.`
-      );
-      const rest = { ...inv };
-      delete rest.logoSnapshotDataUrl;
-      return rest;
-    }
-    return inv;
-  });
+  // 8. invoices (chunkable; never save inline logoSnapshotDataUrl in Firestore)
+  const sanitizedInvoices = clean.invoices.map((inv) =>
+    stripInvoiceLogoSnapshot(inv as unknown as Record<string, unknown>) as unknown as ErpState['invoices'][number]
+  );
   const invoiceChunks = splitArrayByBytes(sanitizedInvoices, MAX_SECTION_BYTES);
   invoiceChunks.forEach((items, idx) => {
     docs.push({
@@ -528,10 +533,12 @@ function normalizeSectionPayloadForHash(
 export function serializeStateSectionHashes(state: ErpState): {
   docs: SerializedSectionDoc[];
   sectionHashes: Record<string, string>;
+  sectionTotalChunks: Record<string, number>;
   businessJson: string;
 } {
   const docs = serializeErpStateToSections(state);
   const sectionHashes: Record<string, string> = {};
+  const sectionTotalChunks: Record<string, number> = {};
   const entries: Array<[string, string]> = [];
 
   for (const d of docs) {
@@ -539,14 +546,26 @@ export function serializeStateSectionHashes(state: ErpState): {
     const hashJson = JSON.stringify(normalizedPayload);
     sectionHashes[d.docId] = hashJson;
     if (d.section === 'blackbox') continue;
+    sectionTotalChunks[d.section] = Math.max(
+      sectionTotalChunks[d.section] || 0,
+      Math.trunc(d.totalChunks)
+    );
     if (d.section === 'tasks' && d.chunkIndex > 0) continue;
     entries.push([d.docId, hashJson]);
+  }
+
+  // Include every non-audit section's chunk count in businessJson so chunk-count
+  // transitions (growth, shrink, or regrowth) are always detected across restarts
+  // while keeping sectionHashes[docId] pure canonical JSON for 3-way merges.
+  for (const [sec, count] of Object.entries(sectionTotalChunks)) {
+    entries.push([`__chunkCount:${sec}`, String(count)]);
   }
 
   entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return {
     docs,
     sectionHashes,
+    sectionTotalChunks,
     businessJson: JSON.stringify(entries),
   };
 }
@@ -559,24 +578,34 @@ export function computeSectionHashes(state: ErpState): Record<string, string> {
   return serializeStateSectionHashes(state).sectionHashes;
 }
 
-function assembleErpStateFromDocs(
+export async function assembleErpStateFromDocs(
   rawDocs: Array<{ id: string; data: Record<string, unknown> }>
-): RemoteStateSnapshot | null {
+): Promise<RemoteStateSnapshot | null> {
   if (rawDocs.length === 0) return null;
 
-  const bySection = new Map<RinseSectionName, Array<{ chunkIndex: number; payload: Record<string, unknown> }>>();
+  const bySection = new Map<
+    RinseSectionName,
+    Map<
+      number,
+      { docId: string; chunkIndex: number; totalChunks: number; syncRevision: number; payload: Record<string, unknown> }
+    >
+  >();
   let maxRevision = 0;
   let maxRevOriginClientId = '';
-  const docIds: string[] = [];
 
   for (const d of rawDocs) {
-    docIds.push(d.id);
     const data = d.data;
     const section = data.section as RinseSectionName | undefined;
     // Never hydrate legacy blackbox docs into the workspace snapshot loader / onSnapshot stream
     if (!section || section === 'blackbox' || !NON_AUDIT_SECTIONS.includes(section)) continue;
     const chunkIndex = typeof data.chunkIndex === 'number' ? data.chunkIndex : 0;
-    const payload = (data.payload as Record<string, unknown>) || {};
+    const totalChunks =
+      typeof data.totalChunks === 'number' && data.totalChunks >= 1 ? Math.trunc(data.totalChunks) : 1;
+    const rawPayload = data.payload;
+    const payload =
+      rawPayload && typeof rawPayload === 'object' && !Array.isArray(rawPayload)
+        ? (rawPayload as Record<string, unknown>)
+        : {};
     const rev = typeof data.syncRevision === 'number' ? data.syncRevision : 1;
     const docOrigin = typeof data.originClientId === 'string' ? data.originClientId : '';
     if (rev > maxRevision) {
@@ -587,21 +616,43 @@ function assembleErpStateFromDocs(
     } else if (rev === maxRevision && docOrigin && (section === 'meta' || !maxRevOriginClientId)) {
       maxRevOriginClientId = docOrigin;
     }
-    const list = bySection.get(section) || [];
-    list.push({ chunkIndex, payload });
-    bySection.set(section, list);
+    const sectionMap = bySection.get(section) || new Map();
+    const existingEntry = sectionMap.get(chunkIndex);
+    if (!existingEntry || rev >= existingEntry.syncRevision) {
+      sectionMap.set(chunkIndex, { docId: d.id, chunkIndex, totalChunks, syncRevision: rev, payload });
+    }
+    bySection.set(section, sectionMap);
   }
   if (maxRevision === 0) maxRevision = 1;
 
-  for (const list of bySection.values()) {
-    list.sort((a, b) => a.chunkIndex - b.chunkIndex);
+  // Keep only active chunks bounded by chunk 0's totalChunks so any leftover tail chunks
+  // never duplicate stale rows and never pollute active docIds or sectionTotalChunks.
+  const activeChunksBySection = new Map<
+    RinseSectionName,
+    Array<{ chunkIndex: number; payload: Record<string, unknown> }>
+  >();
+  const sectionTotalChunks: Record<string, number> = {};
+  const docIds: string[] = [];
+  for (const [section, sectionMap] of bySection.entries()) {
+    const entries = Array.from(sectionMap.values()).sort((a, b) => a.chunkIndex - b.chunkIndex);
+    const chunk0 = entries.find((e) => e.chunkIndex === 0);
+    const activeTotalChunks = chunk0 ? chunk0.totalChunks : Number.POSITIVE_INFINITY;
+    const activeEntries = entries.filter((e) => e.chunkIndex < activeTotalChunks);
+    sectionTotalChunks[section] = chunk0 ? chunk0.totalChunks : activeEntries.length;
+    for (const e of activeEntries) {
+      docIds.push(e.docId);
+    }
+    activeChunksBySection.set(
+      section,
+      activeEntries.map((e) => ({ chunkIndex: e.chunkIndex, payload: e.payload }))
+    );
   }
 
   const partial: Partial<ErpState> = {
     syncRevision: maxRevision,
   };
 
-  const metaChunks = bySection.get('meta');
+  const metaChunks = activeChunksBySection.get('meta');
   if (metaChunks && metaChunks[0]) {
     const p = metaChunks[0].payload;
     if (typeof p.schemaVersion === 'number') partial.schemaVersion = p.schemaVersion;
@@ -612,7 +663,7 @@ function assembleErpStateFromDocs(
     }
   }
 
-  const settingsChunks = bySection.get('settings');
+  const settingsChunks = activeChunksBySection.get('settings');
   if (settingsChunks && settingsChunks[0]) {
     const p = settingsChunks[0].payload;
     if (p.settings) partial.settings = p.settings as ErpState['settings'];
@@ -620,14 +671,14 @@ function assembleErpStateFromDocs(
     if (p.openingBalance) partial.openingBalance = p.openingBalance as ErpState['openingBalance'];
   }
 
-  const securityChunks = bySection.get('security');
+  const securityChunks = activeChunksBySection.get('security');
   if (securityChunks && securityChunks[0]) {
     const p = securityChunks[0].payload;
     if (Array.isArray(p.users)) partial.users = p.users as ErpState['users'];
     if (p.rolePermissions) partial.rolePermissions = p.rolePermissions as ErpState['rolePermissions'];
   }
 
-  const catalogueChunks = bySection.get('catalogue');
+  const catalogueChunks = activeChunksBySection.get('catalogue');
   if (catalogueChunks && catalogueChunks[0]) {
     const p = catalogueChunks[0].payload;
     if (Array.isArray(p.categories)) partial.categories = p.categories as ErpState['categories'];
@@ -642,14 +693,14 @@ function assembleErpStateFromDocs(
     }
   }
 
-  const customerChunks = bySection.get('customers');
+  const customerChunks = activeChunksBySection.get('customers');
   if (customerChunks) {
     partial.customers = customerChunks.flatMap((c) =>
       Array.isArray(c.payload.items) ? (c.payload.items as ErpState['customers']) : []
     );
   }
 
-  const corpChunks = bySection.get('corporate');
+  const corpChunks = activeChunksBySection.get('corporate');
   if (corpChunks) {
     if (corpChunks[0]) {
       if (Array.isArray(corpChunks[0].payload.corporateCustomers)) {
@@ -666,21 +717,21 @@ function assembleErpStateFromDocs(
     );
   }
 
-  const orderChunks = bySection.get('orders');
+  const orderChunks = activeChunksBySection.get('orders');
   if (orderChunks) {
     partial.orders = orderChunks.flatMap((c) =>
       Array.isArray(c.payload.items) ? (c.payload.items as ErpState['orders']) : []
     );
   }
 
-  const invoiceChunks = bySection.get('invoices');
+  const invoiceChunks = activeChunksBySection.get('invoices');
   if (invoiceChunks) {
     partial.invoices = invoiceChunks.flatMap((c) =>
       Array.isArray(c.payload.items) ? (c.payload.items as ErpState['invoices']) : []
     );
   }
 
-  const accountingChunks = bySection.get('accounting');
+  const accountingChunks = activeChunksBySection.get('accounting');
   if (accountingChunks) {
     if (accountingChunks[0] && Array.isArray(accountingChunks[0].payload.accounts)) {
       partial.accounts = accountingChunks[0].payload.accounts as ErpState['accounts'];
@@ -692,7 +743,7 @@ function assembleErpStateFromDocs(
     );
   }
 
-  const inventoryChunks = bySection.get('inventory');
+  const inventoryChunks = activeChunksBySection.get('inventory');
   if (inventoryChunks) {
     if (inventoryChunks[0]) {
       if (Array.isArray(inventoryChunks[0].payload.suppliers)) {
@@ -709,7 +760,7 @@ function assembleErpStateFromDocs(
     );
   }
 
-  const employeeChunks = bySection.get('employees');
+  const employeeChunks = activeChunksBySection.get('employees');
   if (employeeChunks) {
     if (employeeChunks[0]) {
       if (Array.isArray(employeeChunks[0].payload.employees)) {
@@ -729,7 +780,7 @@ function assembleErpStateFromDocs(
     );
   }
 
-  const taskChunks = bySection.get('tasks');
+  const taskChunks = activeChunksBySection.get('tasks');
   if (taskChunks) {
     if (taskChunks[0]) {
       if (Array.isArray(taskChunks[0].payload.tasks)) {
@@ -770,13 +821,14 @@ function assembleErpStateFromDocs(
     originClientId: maxRevOriginClientId,
     docIds,
     sectionHashes,
+    sectionTotalChunks,
     businessJson,
   };
 }
 
-const WORKSPACE_ACCESS_CACHE_KEY = 'rinse_workspace_access_cache_v1';
+const WORKSPACE_ACCESS_CACHE_KEY = scopeStorageKey('rinse_workspace_access_cache_v1');
 const WORKSPACE_ACCESS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
-const USER_PROFILE_SYNCED_KEY = 'rinse_user_profile_synced_v1';
+const USER_PROFILE_SYNCED_KEY = scopeStorageKey('rinse_user_profile_synced_v1');
 
 interface VerifiedProfileRecord {
   uid: string;
@@ -1310,6 +1362,7 @@ export function buildAtomicWriteOps(params: {
   sectionHashes: Record<string, string>;
   knownDocIds: string[];
   lastSyncedDocs?: Record<string, string>;
+  lastSyncedTotalChunks?: Record<string, number>;
   forceAll: boolean;
   blackBoxModified?: boolean;
 }): {
@@ -1322,6 +1375,7 @@ export function buildAtomicWriteOps(params: {
     sectionHashes,
     knownDocIds,
     lastSyncedDocs,
+    lastSyncedTotalChunks,
     forceAll,
   } = params;
   // Hard invariant: never write or delete any legacy rinse_state/blackbox* document.
@@ -1331,31 +1385,72 @@ export function buildAtomicWriteOps(params: {
   const nextDocIds = nonAuditDocs.map((d) => d.docId);
   const nextDocIdSet = new Set(nextDocIds);
 
-  const changedDocs = nonAuditDocs.filter(
-    (item) => forceAll || !lastSyncedDocs || lastSyncedDocs[item.docId] !== sectionHashes[item.docId]
-  );
-
-  // Only allow overflow chunk cleanup for a non-audit section that was actually modified in this write
-  // AND strictly shrunk in chunk count. Never delete or rewrite blackbox / blackbox__* docs!
-  const modifiedSections = new Set(changedDocs.map((d) => d.section));
-  const prevChunkCounts = new Map<string, number>();
+  // Count previous active chunks from lastSyncedDocs (NOT knownDocIds, which can include
+  // archived leftover tail chunks after shrinkage) AND compare against the server's
+  // last-known chunk-0 totalChunks when available.
+  const prevHashChunkCounts = new Map<string, number>();
+  if (lastSyncedDocs) {
+    for (const id of Object.keys(lastSyncedDocs)) {
+      if (isLegacyBlackBoxDocId(id)) continue;
+      const sec = id.split('__')[0];
+      prevHashChunkCounts.set(sec, (prevHashChunkCounts.get(sec) || 0) + 1);
+    }
+  }
+  const prevKnownChunkCounts = new Map<string, number>();
   for (const id of knownDocIds) {
     if (isLegacyBlackBoxDocId(id)) continue;
     const sec = id.split('__')[0];
-    prevChunkCounts.set(sec, (prevChunkCounts.get(sec) || 0) + 1);
+    prevKnownChunkCounts.set(sec, (prevKnownChunkCounts.get(sec) || 0) + 1);
   }
   const nextChunkCounts = new Map<string, number>();
-  for (const id of nextDocIds) {
-    const sec = id.split('__')[0];
-    nextChunkCounts.set(sec, (nextChunkCounts.get(sec) || 0) + 1);
+  for (const d of nonAuditDocs) {
+    nextChunkCounts.set(d.section, Math.max(nextChunkCounts.get(d.section) || 0, Math.trunc(d.totalChunks)));
   }
+
+  // Detect any non-audit section whose chunk count changed (up or down) since the last sync/restart.
+  const chunkCountChangedSections = new Set<string>();
+  if (lastSyncedDocs) {
+    for (const [sec, nextCount] of nextChunkCounts.entries()) {
+      const prevHashCount = prevHashChunkCounts.get(sec) || 0;
+      const prevServerTotal =
+        lastSyncedTotalChunks && typeof lastSyncedTotalChunks[sec] === 'number'
+          ? Math.trunc(lastSyncedTotalChunks[sec])
+          : undefined;
+      if (prevHashCount !== nextCount || (prevServerTotal !== undefined && prevServerTotal !== nextCount)) {
+        chunkCountChangedSections.add(sec);
+      }
+    }
+  }
+
+  const changedDocs = nonAuditDocs.filter((item) => {
+    if (forceAll || !lastSyncedDocs) return true;
+    if (lastSyncedDocs[item.docId] !== sectionHashes[item.docId]) return true;
+    // Whenever a section's chunk count changes (growth, shrink, or regrowth over leftovers),
+    // ALWAYS rewrite chunk 0 in the same transaction so chunk 0 carries the new totalChunks.
+    if (item.chunkIndex === 0 && chunkCountChangedSections.has(item.section)) return true;
+    // On regrowth over previously inactive chunks, ensure any chunk at or above the prior
+    // server totalChunks is also rewritten with the current syncRevision and payload.
+    const prevServerTotal =
+      lastSyncedTotalChunks && typeof lastSyncedTotalChunks[item.section] === 'number'
+        ? Math.trunc(lastSyncedTotalChunks[item.section])
+        : undefined;
+    if (prevServerTotal !== undefined && item.chunkIndex >= prevServerTotal) return true;
+    return false;
+  });
+
+  // Only report overflow chunk cleanup for a non-audit section that was actually modified
+  // in this write AND strictly shrunk in chunk count. Never delete or rewrite blackbox* docs!
+  const modifiedSections = new Set([
+    ...changedDocs.map((d) => d.section),
+    ...Array.from(chunkCountChangedSections),
+  ]);
 
   const staleDocIds = knownDocIds.filter((id) => {
     if (isLegacyBlackBoxDocId(id)) return false;
     if (nextDocIdSet.has(id)) return false;
     const sec = id.split('__')[0] as RinseSectionName;
     if (sec === 'blackbox') return false;
-    const prevCount = prevChunkCounts.get(sec) || 0;
+    const prevCount = prevKnownChunkCounts.get(sec) || 0;
     const nextCount = nextChunkCounts.get(sec) || 0;
     if (prevCount <= nextCount) return false;
     return modifiedSections.has(sec);
@@ -1775,6 +1870,7 @@ export async function saveStateToFirestoreBatch(params: {
   originClientId: string;
   knownDocIds?: string[];
   lastSyncedDocs?: Record<string, string>;
+  lastSyncedTotalChunks?: Record<string, number>;
   lastSyncedJson?: string;
   forceAll?: boolean;
   blackBoxModified?: boolean;
@@ -1783,6 +1879,7 @@ export async function saveStateToFirestoreBatch(params: {
 }): Promise<{
   docIds: string[];
   sectionHashes: Record<string, string>;
+  sectionTotalChunks: Record<string, number>;
   businessJson: string;
   writtenCount: number;
   auditWrittenCount: number;
@@ -1801,18 +1898,25 @@ export async function saveStateToFirestoreBatch(params: {
     originClientId,
     knownDocIds = [],
     lastSyncedDocs,
+    lastSyncedTotalChunks,
     lastSyncedJson,
     forceAll = false,
     pendingAuditEvents = [],
     reason = 'user-edit',
   } = params;
-  const { docs: serializedDocs, sectionHashes, businessJson } = serializeStateSectionHashes(state);
+  const {
+    docs: serializedDocs,
+    sectionHashes,
+    sectionTotalChunks,
+    businessJson,
+  } = serializeStateSectionHashes(state);
 
   // Kill-switch #0: if session quota circuit breaker is tripped (real resource-exhausted only), stop immediately
   if (isSessionQuotaExhausted()) {
     return {
       docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
       sectionHashes: lastSyncedDocs || sectionHashes,
+      sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
       businessJson,
       writtenCount: 0,
       auditWrittenCount: 0,
@@ -1835,6 +1939,7 @@ export async function saveStateToFirestoreBatch(params: {
       return {
         docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
         sectionHashes: lastSyncedDocs || sectionHashes,
+        sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
         businessJson,
         writtenCount: 0,
         auditWrittenCount: 0,
@@ -1855,6 +1960,7 @@ export async function saveStateToFirestoreBatch(params: {
         return {
           docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
           sectionHashes: lastSyncedDocs || sectionHashes,
+          sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
           businessJson,
           writtenCount: auditRes.writtenCount,
           auditWrittenCount: auditRes.writtenCount,
@@ -1866,6 +1972,7 @@ export async function saveStateToFirestoreBatch(params: {
       return {
         docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
         sectionHashes: lastSyncedDocs || sectionHashes,
+        sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
         businessJson,
         writtenCount: 0,
         auditWrittenCount: 0,
@@ -1889,6 +1996,7 @@ export async function saveStateToFirestoreBatch(params: {
     return {
       docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
       sectionHashes: lastSyncedDocs || sectionHashes,
+      sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
       businessJson,
       writtenCount: 0,
       auditWrittenCount: 0,
@@ -1904,6 +2012,7 @@ export async function saveStateToFirestoreBatch(params: {
     sectionHashes,
     knownDocIds,
     lastSyncedDocs,
+    lastSyncedTotalChunks,
     forceAll,
   });
 
@@ -1918,6 +2027,7 @@ export async function saveStateToFirestoreBatch(params: {
       return {
         docIds: finalDocIds,
         sectionHashes,
+        sectionTotalChunks,
         businessJson,
         writtenCount: auditRes.writtenCount,
         auditWrittenCount: auditRes.writtenCount,
@@ -1929,6 +2039,7 @@ export async function saveStateToFirestoreBatch(params: {
     return {
       docIds: finalDocIds,
       sectionHashes,
+      sectionTotalChunks,
       businessJson,
       writtenCount: 0,
       auditWrittenCount: 0,
@@ -1947,26 +2058,30 @@ export async function saveStateToFirestoreBatch(params: {
     | { kind: 'set'; docId: string; data: Record<string, unknown> }
     | { kind: 'delete'; docId: string };
 
-  const ops: BatchOp[] = docsToWrite.map((item) => ({
-    kind: 'set',
-    docId: item.docId,
-    data: {
-      section: item.section,
-      chunkIndex: Math.trunc(item.chunkIndex),
-      totalChunks: Math.trunc(item.totalChunks),
-      ownerUid: workspace.ownerUid,
-      memberUids: safeMemberUids,
-      payload: item.payload,
-      syncRevision: safeRevision,
-      originClientId: safeOriginId,
-      updatedByUid: user.uid,
-      updatedAt: serverTimestamp(),
-    },
-  }));
-
-  for (const staleId of staleDocIds) {
-    ops.push({ kind: 'delete', docId: staleId });
-  }
+  const ops: BatchOp[] = [
+    ...docsToWrite.map((item) => ({
+      kind: 'set' as const,
+      docId: item.docId,
+      data: {
+        section: item.section,
+        chunkIndex: Math.trunc(item.chunkIndex),
+        totalChunks: Math.trunc(item.totalChunks),
+        ownerUid: workspace.ownerUid,
+        memberUids: safeMemberUids,
+        payload: item.payload,
+        syncRevision: safeRevision,
+        originClientId: safeOriginId,
+        updatedByUid: user.uid,
+        updatedAt: serverTimestamp(),
+      },
+    })),
+    ...staleDocIds
+      .filter((docId) => docId !== 'meta' && !isLegacyBlackBoxDocId(docId))
+      .map((docId) => ({
+        kind: 'delete' as const,
+        docId,
+      })),
+  ];
 
   // Embed inline audit writes directly inside the same atomic transaction (bounded so tx stays well under 500 ops)
   const inlineAuditLimit = Math.max(0, Math.min(auditOps.length, 40));
@@ -2070,6 +2185,7 @@ export async function saveStateToFirestoreBatch(params: {
       return {
         docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
         sectionHashes: lastSyncedDocs || sectionHashes,
+        sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
         businessJson,
         writtenCount: 0,
         auditWrittenCount: 0,
@@ -2107,6 +2223,7 @@ export async function saveStateToFirestoreBatch(params: {
   return {
     docIds: finalDocIds,
     sectionHashes,
+    sectionTotalChunks,
     businessJson,
     writtenCount: ops.length + auditWrittenCount,
     auditWrittenCount,
@@ -2132,6 +2249,7 @@ export async function migrateLocalStorageToFirestoreIfNeeded(params: {
   state?: ErpState;
   docIds?: string[];
   sectionHashes?: Record<string, string>;
+  sectionTotalChunks?: Record<string, number>;
   businessJson?: string;
   syncRevision?: number;
 }> {
@@ -2197,6 +2315,7 @@ export async function migrateLocalStorageToFirestoreIfNeeded(params: {
     state: stateToUpload,
     docIds: batchResult.docIds,
     sectionHashes: batchResult.sectionHashes,
+    sectionTotalChunks: batchResult.sectionTotalChunks,
     businessJson: batchResult.businessJson,
     syncRevision: nextRevision,
   };
@@ -2220,7 +2339,7 @@ export async function fetchRinseStateFromCache(params: {
       id: d.id,
       data: d.data() as Record<string, unknown>,
     }));
-    const assembled = assembleErpStateFromDocs(rawDocs);
+    const assembled = await assembleErpStateFromDocs(rawDocs);
     if (!assembled) return null;
     return {
       ...assembled,
@@ -2264,7 +2383,7 @@ export async function fetchRinseStateFromServer(params: {
       id: d.id,
       data: d.data() as Record<string, unknown>,
     }));
-    const assembled = assembleErpStateFromDocs(rawDocs);
+    const assembled = await assembleErpStateFromDocs(rawDocs);
     if (!assembled) {
       return { status: 'empty' };
     }
@@ -2348,9 +2467,12 @@ export function subscribeRinseState(params: {
     unsubscribe: (() => {}) as Unsubscribe,
   };
 
+  let latestSnapshotSeq = 0;
+
   holder.unsubscribe = onSnapshot(
     q,
     (querySnapshot) => {
+      const seq = ++latestSnapshotSeq;
       const fromCache = querySnapshot.metadata.fromCache;
       const hasPendingWrites = querySnapshot.metadata.hasPendingWrites;
       // Never propagate an empty snapshot while Firestore still has uncommitted local writes
@@ -2365,19 +2487,31 @@ export function subscribeRinseState(params: {
         id: d.id,
         data: d.data() as Record<string, unknown>,
       }));
-      const assembled = assembleErpStateFromDocs(rawDocs);
-      if (!assembled) {
-        if (hasPendingWrites) {
-          return;
-        }
-        holder.onEmpty({ fromCache });
-        return;
-      }
-      holder.onSnapshotState({
-        ...assembled,
-        fromCache,
-        hasPendingWrites,
-      });
+      void assembleErpStateFromDocs(rawDocs)
+        .then((assembled) => {
+          // Drop stale async decompression results if a newer snapshot already arrived
+          if (seq !== latestSnapshotSeq || activeRinseStateListener !== holder) {
+            return;
+          }
+          if (!assembled) {
+            if (hasPendingWrites) {
+              return;
+            }
+            holder.onEmpty({ fromCache });
+            return;
+          }
+          holder.onSnapshotState({
+            ...assembled,
+            fromCache,
+            hasPendingWrites,
+          });
+        })
+        .catch((err) => {
+          if (seq !== latestSnapshotSeq || activeRinseStateListener !== holder) {
+            return;
+          }
+          holder.onError(err instanceof Error ? err : new Error(String(err)));
+        });
     },
     (error) => {
       if (isResourceExhaustedError(error)) {
@@ -2578,7 +2712,11 @@ export async function fetchLegacyBlackBoxChunk(params: {
       return { events: [], totalChunks: idx, hasMore: false, nextChunkIndex: null };
     }
     const data = snap.data() as Record<string, unknown>;
-    const payload = (data.payload as Record<string, unknown>) || {};
+    const rawPayload = data.payload;
+    const payload =
+      rawPayload && typeof rawPayload === 'object' && !Array.isArray(rawPayload)
+        ? (rawPayload as Record<string, unknown>)
+        : {};
     const items = Array.isArray(payload.items) ? (payload.items as BlackBoxEvent[]) : [];
     const totalChunks = typeof data.totalChunks === 'number' && data.totalChunks >= 1 ? Math.trunc(data.totalChunks) : idx + 1;
     const hasMore = idx + 1 < totalChunks;

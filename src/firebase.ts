@@ -230,5 +230,21 @@ export function logFirestoreWrite(reason: string, docPath: string): void {
   console.log(`[Firestore Write] ${reason} (${docPath}) [count=${sessionFirestoreWriteCount}]`);
 }
 
+export function sanitizeStorageDatabaseId(dbId: string | undefined | null): string {
+  const raw = (dbId || '(default)').trim().toLowerCase();
+  if (!raw || raw === '(default)' || raw === 'default') {
+    return 'default';
+  }
+  return raw.replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'default';
+}
+
+export const ACTIVE_FIRESTORE_DB_SCOPE = sanitizeStorageDatabaseId(
+  firebaseConfig.firestoreDatabaseId
+);
+
+export function scopeStorageKey(baseKey: string, dbId = firebaseConfig.firestoreDatabaseId): string {
+  return `${baseKey}__${sanitizeStorageDatabaseId(dbId)}`;
+}
+
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'itsdevilsaddress@gmail.com';
 export { firebaseConfig };

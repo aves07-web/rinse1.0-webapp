@@ -43,7 +43,7 @@ function buildCacheKey(
     .join(';');
   const updatedMarker =
     invoice.updatedAt || `${invoice.issuedAt}:${invoice.dueDate}:${invoice.paidAmount}:${invoice.grandTotal}`;
-  const logoSig = (invoice.logoSnapshotDataUrl ?? settings.companyLogoDataUrl ?? '').slice(0, 48);
+  const logoSig = (invoice.logoSnapshotDataUrl || settings.companyLogoDataUrl || '').slice(0, 48);
   const logoSize = invoice.logoSizeSnapshot ?? settings.companyLogoSize ?? 'Medium';
   const showBrand = invoice.showBrandNameSnapshot ?? settings.showBrandNameWithLogo ?? true;
   const brandMarker = `${invoice.companyNameSnapshot || settings.companyName}|${invoice.companyAddressSnapshot || settings.companyAddress}|${invoice.companyPhoneSnapshot || settings.companyPhone}|${settings.currencySymbol}|${settings.currencyCode}|${logoSize}|${showBrand}|${logoSig}`;

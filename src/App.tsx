@@ -54,6 +54,7 @@ import {
   recordWriteTimeoutFailure,
   resetWriteTimeoutFailures,
   saveStateToFirestoreBatch,
+  serializeStateSectionHashes,
   subscribeRinseState,
   unsubscribeActiveRinseStateListener,
   uploadPendingAuditEvents,
@@ -522,6 +523,7 @@ export default function App() {
   const firestoreDocIdsRef = useRef<string[]>([]);
   const lastSyncedJsonRef = useRef<string>('');
   const lastSyncedDocsRef = useRef<Record<string, string>>({});
+  const lastSyncedTotalChunksRef = useRef<Record<string, number>>({});
   const saveTimerRef = useRef<number | null>(null);
   const syncRetryTimerRef = useRef<number | null>(null);
   const syncBackoffAttemptRef = useRef<number>(0);
@@ -858,6 +860,9 @@ export default function App() {
           if (migrationResult.sectionHashes) {
             lastSyncedDocsRef.current = migrationResult.sectionHashes;
           }
+          if (migrationResult.sectionTotalChunks) {
+            lastSyncedTotalChunksRef.current = migrationResult.sectionTotalChunks;
+          }
           setSyncDiagnostics(recordSuccessfulSyncWrite());
           setSyncErrorDismissed(false);
           if (!hadEditsDuringMigration && !hasIndexedDbOutboxRef.current && !hasQueuedOutboxInMemory()) {
@@ -900,6 +905,7 @@ export default function App() {
             originClientId: string;
             docIds: string[];
             sectionHashes: Record<string, string>;
+            sectionTotalChunks?: Record<string, number>;
             businessJson: string;
             fromCache?: boolean;
             hasPendingWrites?: boolean;
@@ -924,7 +930,8 @@ export default function App() {
               hasLocalDirtyChangesRef.current ||
               dirtyForFirestoreRef.current ||
               hasLocalPendingChangesRef.current ||
-              pendingFollowupFlushRef.current;
+              pendingFollowupFlushRef.current ||
+              restoreForceAllRef.current;
 
             const localBusinessJson = computeBusinessStateHash(latestStateRef.current);
             const decision = reconcileIncomingSnapshot({
@@ -995,6 +1002,7 @@ export default function App() {
               firestoreDocIdsRef.current = remote.docIds;
               lastSyncedJsonRef.current = remote.businessJson;
               lastSyncedDocsRef.current = remote.sectionHashes;
+              lastSyncedTotalChunksRef.current = remote.sectionTotalChunks || {};
               remoteSyncRevisionRef.current = Math.max(
                 remoteSyncRevisionRef.current,
                 remote.syncRevision
@@ -1105,6 +1113,7 @@ export default function App() {
             firestoreDocIdsRef.current = remote.docIds;
             lastSyncedJsonRef.current = remote.businessJson;
             lastSyncedDocsRef.current = remote.sectionHashes;
+            lastSyncedTotalChunksRef.current = remote.sectionTotalChunks || {};
             remoteSyncRevisionRef.current = Math.max(
               remoteSyncRevisionRef.current,
               remote.syncRevision
@@ -1146,7 +1155,8 @@ export default function App() {
               isDebouncePendingRef.current ||
               hasLocalDirtyChangesRef.current ||
               dirtyForFirestoreRef.current ||
-              hasLocalPendingChangesRef.current;
+              hasLocalPendingChangesRef.current ||
+              restoreForceAllRef.current;
 
             if (hasAnyPendingLocal) {
               pendingFollowupFlushRef.current = true;
@@ -1164,6 +1174,7 @@ export default function App() {
             syncedRevisionRef.current = 0;
             lastSyncedJsonRef.current = emptySeedHash;
             lastSyncedDocsRef.current = computeSectionHashes(INITIAL_ERP_STATE);
+            lastSyncedTotalChunksRef.current = serializeStateSectionHashes(INITIAL_ERP_STATE).sectionTotalChunks;
 
             serverConfirmedOnceRef.current = true;
             setServerConfirmed(true);
@@ -1252,6 +1263,7 @@ export default function App() {
             syncRevision: number;
             docIds: string[];
             sectionHashes: Record<string, string>;
+            sectionTotalChunks?: Record<string, number>;
             businessJson: string;
           } | null = null;
           let serverConfirmedEmpty = false;
@@ -1352,6 +1364,7 @@ export default function App() {
               firestoreDocIdsRef.current = serverSnapshot.docIds;
               lastSyncedJsonRef.current = serverSnapshot.businessJson;
               lastSyncedDocsRef.current = serverSnapshot.sectionHashes;
+              lastSyncedTotalChunksRef.current = serverSnapshot.sectionTotalChunks || {};
               remoteSyncRevisionRef.current = Math.max(
                 remoteSyncRevisionRef.current,
                 serverSnapshot.syncRevision
@@ -1363,6 +1376,7 @@ export default function App() {
               const emptyHash = computeBusinessStateHash(INITIAL_ERP_STATE);
               lastSyncedJsonRef.current = emptyHash;
               lastSyncedDocsRef.current = computeSectionHashes(INITIAL_ERP_STATE);
+              lastSyncedTotalChunksRef.current = serializeStateSectionHashes(INITIAL_ERP_STATE).sectionTotalChunks;
               remoteSyncRevisionRef.current = 0;
               syncedRevisionRef.current = 0;
               localEditBaseRevisionRef.current = 0;
@@ -1370,6 +1384,7 @@ export default function App() {
               firestoreDocIdsRef.current = cached.docIds;
               lastSyncedJsonRef.current = cached.businessJson;
               lastSyncedDocsRef.current = cached.sectionHashes;
+              lastSyncedTotalChunksRef.current = cached.sectionTotalChunks || {};
               remoteSyncRevisionRef.current = Math.max(
                 remoteSyncRevisionRef.current,
                 cached.syncRevision
@@ -1390,6 +1405,15 @@ export default function App() {
               }
               if (firstWithBase && Object.keys(firstWithBase.baselineSectionHashes || {}).length > 0) {
                 lastSyncedDocsRef.current = firstWithBase.baselineSectionHashes;
+                const derivedCounts: Record<string, number> = {};
+                for (const docId of Object.keys(firstWithBase.baselineSectionHashes)) {
+                  const sep = docId.indexOf('__');
+                  const sec = sep >= 0 ? docId.slice(0, sep) : docId;
+                  const idx = sep >= 0 ? Number(docId.slice(sep + 2)) : 0;
+                  const count = Number.isFinite(idx) && idx >= 0 ? idx + 1 : 1;
+                  derivedCounts[sec] = Math.max(derivedCounts[sec] || 0, count);
+                }
+                lastSyncedTotalChunksRef.current = derivedCounts;
               }
               syncedRevisionRef.current = Math.max(syncedRevisionRef.current, maxBaselineRev);
               localEditBaseRevisionRef.current = Math.max(
@@ -1570,6 +1594,7 @@ export default function App() {
             firestoreDocIdsRef.current = cached.docIds;
             lastSyncedJsonRef.current = cached.businessJson;
             lastSyncedDocsRef.current = cached.sectionHashes;
+            lastSyncedTotalChunksRef.current = cached.sectionTotalChunks || {};
             remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, cached.syncRevision);
             syncedRevisionRef.current = Math.max(syncedRevisionRef.current, cached.syncRevision);
             if (
@@ -1875,7 +1900,7 @@ export default function App() {
       }
 
       const manual = Boolean(opts?.manual);
-      const forceAll = Boolean(opts?.forceAll);
+      const forceAll = Boolean(opts?.forceAll || restoreForceAllRef.current);
 
       // If daily quota is exhausted for this session, skip automatic writes completely (no retry storm)
       if (!manual && (sessionQuotaExhaustedRef.current || isSessionQuotaExhausted())) {
@@ -2194,6 +2219,10 @@ export default function App() {
               Object.keys(lastSyncedDocsRef.current).length > 0
                 ? lastSyncedDocsRef.current
                 : undefined,
+            lastSyncedTotalChunks:
+              Object.keys(lastSyncedTotalChunksRef.current).length > 0
+                ? lastSyncedTotalChunksRef.current
+                : undefined,
             lastSyncedJson: lastSyncedJsonRef.current,
             forceAll,
             blackBoxModified: false,
@@ -2234,6 +2263,7 @@ export default function App() {
             confirmedRev: number;
             docIds: string[];
             sectionHashes: Record<string, string>;
+            sectionTotalChunks?: Record<string, number>;
             businessJson: string;
             writtenCount: number;
             mergedState: ErpState;
@@ -2298,6 +2328,7 @@ export default function App() {
 
             firestoreDocIdsRef.current = latestRemote.docIds;
             lastSyncedDocsRef.current = latestRemote.sectionHashes;
+            lastSyncedTotalChunksRef.current = latestRemote.sectionTotalChunks || {};
             lastSyncedJsonRef.current = latestRemote.businessJson;
             remoteSyncRevisionRef.current = Math.max(
               remoteSyncRevisionRef.current,
@@ -2324,6 +2355,7 @@ export default function App() {
                 confirmedRev: latestRemote.syncRevision,
                 docIds: latestRemote.docIds,
                 sectionHashes: latestRemote.sectionHashes,
+                sectionTotalChunks: latestRemote.sectionTotalChunks,
                 businessJson: latestRemote.businessJson,
                 writtenCount: 0,
                 mergedState,
@@ -2350,6 +2382,7 @@ export default function App() {
                 originClientId: clientIdRef.current,
                 knownDocIds: latestRemote.docIds,
                 lastSyncedDocs: latestRemote.sectionHashes,
+                lastSyncedTotalChunks: latestRemote.sectionTotalChunks,
                 lastSyncedJson: latestRemote.businessJson,
                 forceAll: false,
                 blackBoxModified: false,
@@ -2396,6 +2429,7 @@ export default function App() {
               confirmedRev: mergedRev,
               docIds: retryResult.docIds,
               sectionHashes: retryResult.sectionHashes,
+              sectionTotalChunks: retryResult.sectionTotalChunks,
               businessJson: retryResult.businessJson,
               writtenCount: retryResult.writtenCount,
               mergedState: stampedMerged,
@@ -2435,6 +2469,8 @@ export default function App() {
             ...result,
             docIds: confirmedFromMerge.docIds,
             sectionHashes: confirmedFromMerge.sectionHashes,
+            sectionTotalChunks:
+              confirmedFromMerge.sectionTotalChunks || result.sectionTotalChunks,
             businessJson: confirmedFromMerge.businessJson,
             writtenCount: confirmedFromMerge.writtenCount,
             isServerConfirmedWrite: true,
@@ -2477,6 +2513,9 @@ export default function App() {
 
         firestoreDocIdsRef.current = effectiveResult.docIds;
         lastSyncedDocsRef.current = effectiveResult.sectionHashes;
+        if (effectiveResult.sectionTotalChunks) {
+          lastSyncedTotalChunksRef.current = effectiveResult.sectionTotalChunks;
+        }
         lastSyncedJsonRef.current = effectiveResult.businessJson;
         lastSnapshotFromCacheRef.current = false;
         syncedRevisionRef.current = effectiveConfirmedRev;
@@ -2548,6 +2587,9 @@ export default function App() {
 
         pendingRecoveredOutboxKeysRef.current = [];
         hasIndexedDbOutboxRef.current = false;
+        restoreForceAllRef.current = false;
+        restoreUploadFailedRef.current = false;
+        restoreRetryAttemptRef.current = 0;
         hasLocalDirtyChangesRef.current = false;
         dirtyForFirestoreRef.current = false;
         isDebouncePendingRef.current = false;
@@ -3855,7 +3897,6 @@ export default function App() {
         termsAndConditions: prev.settings.invoiceTerms,
         reprintCount: 0,
         updatedAt: new Date().toISOString(),
-        logoSnapshotDataUrl: prev.settings.companyLogoDataUrl,
         logoSizeSnapshot: prev.settings.companyLogoSize || 'Medium',
         showBrandNameSnapshot: prev.settings.showBrandNameWithLogo ?? true,
         companyNameSnapshot: prev.settings.companyName,
@@ -4568,7 +4609,6 @@ export default function App() {
         }`,
         reprintCount: 0,
         updatedAt: new Date().toISOString(),
-        logoSnapshotDataUrl: prev.settings.companyLogoDataUrl,
         logoSizeSnapshot: prev.settings.companyLogoSize || 'Medium',
         showBrandNameSnapshot: prev.settings.showBrandNameWithLogo ?? true,
         companyNameSnapshot: prev.settings.companyName,
@@ -7842,7 +7882,6 @@ export default function App() {
         termsAndConditions: params.termsAndConditions || prev.settings.invoiceTerms,
         reprintCount: 0,
         updatedAt: new Date().toISOString(),
-        logoSnapshotDataUrl: prev.settings.companyLogoDataUrl,
         logoSizeSnapshot: prev.settings.companyLogoSize || 'Medium',
         showBrandNameSnapshot: prev.settings.showBrandNameWithLogo ?? true,
         companyNameSnapshot: prev.settings.companyName,
@@ -9232,6 +9271,7 @@ export default function App() {
             firestoreDocIdsRef.current = remote.docIds;
             lastSyncedJsonRef.current = remote.businessJson;
             lastSyncedDocsRef.current = remote.sectionHashes;
+            lastSyncedTotalChunksRef.current = remote.sectionTotalChunks || {};
             remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, remote.syncRevision);
             syncedRevisionRef.current = Math.max(syncedRevisionRef.current, remote.syncRevision);
             if (computeBusinessStateHash(latestStateRef.current) !== remote.businessJson) {
@@ -10261,6 +10301,7 @@ export default function App() {
                 };
                 latestStateRef.current = restoredBusinessState;
                 lastWriteReasonRef.current = 'user-backup-restore';
+                restoreForceAllRef.current = true;
                 hasLocalDirtyChangesRef.current = true;
                 dirtyForFirestoreRef.current = true;
                 setLocalPending(true);

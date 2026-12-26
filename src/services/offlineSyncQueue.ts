@@ -2,26 +2,30 @@ import type { BlackBoxEvent, ErpState, IdFormatKey, IdFormatRule } from '../type
 import { recalculateAccountBalancesFromJournals } from '../utils/accounting';
 import { migrateErpState } from '../utils/migration';
 import { DEFAULT_ID_FORMATS, formatSmartId, parseSmartId } from '../utils/smartId';
-import { isResourceExhaustedError } from '../firebase';
+import {
+  ACTIVE_FIRESTORE_DB_SCOPE,
+  isResourceExhaustedError,
+  scopeStorageKey,
+} from '../firebase';
 import {
   computeBusinessStateHash,
   computeSectionHashes,
   STATIC_STATE_KEY,
 } from './firestoreSync';
 
-export const OFFLINE_WORKING_STATE_KEY = 'rinse_offline_working_state_v1';
-export const PENDING_SYNC_QUEUE_KEY = 'rinse_pending_sync_queue_v1';
-export const SYNC_DIAGNOSTICS_KEY = 'rinse_sync_diagnostics_v1';
+export const OFFLINE_WORKING_STATE_KEY = scopeStorageKey('rinse_offline_working_state_v1');
+export const PENDING_SYNC_QUEUE_KEY = scopeStorageKey('rinse_pending_sync_queue_v1');
+export const SYNC_DIAGNOSTICS_KEY = scopeStorageKey('rinse_sync_diagnostics_v1');
 const MAX_QUEUE_LENGTH = 50;
 
-const OUTBOX_DB_NAME = 'rinse_offline_outbox_db';
+export const OUTBOX_DB_NAME = `rinse_offline_outbox_db__${ACTIVE_FIRESTORE_DB_SCOPE}`;
 const OUTBOX_DB_VERSION = 1;
 const OUTBOX_STORE_NAME = 'pending_changes';
 export const LEGACY_OUTBOX_RECORD_KEY = 'latest_pending_state';
 const OUTBOX_TAB_KEY_PREFIX = 'outbox_tab__';
-const TAB_ID_SESSION_KEY = 'rinse_outbox_tab_id_v1';
-const ACTIVE_TABS_LOCAL_KEY = 'rinse_active_outbox_tabs_v1';
-const TAB_LOCK_PREFIX = 'rinse-outbox-tab-';
+const TAB_ID_SESSION_KEY = scopeStorageKey('rinse_outbox_tab_id_v1');
+const ACTIVE_TABS_LOCAL_KEY = scopeStorageKey('rinse_active_outbox_tabs_v1');
+const TAB_LOCK_PREFIX = `rinse-outbox-tab-${ACTIVE_FIRESTORE_DB_SCOPE}-`;
 const ORPHAN_TAB_STALE_MS = 2 * 60 * 1000;
 
 export function isQuotaExhaustedError(error: unknown): boolean {
@@ -147,9 +151,8 @@ function safeLocalRemove(key: string): void {
 }
 
 /**
- * Removes legacy bloated full-state keys from localStorage so existing browsers
- * immediately reclaim the 5 MB storage quota. Offline caching is handled by
- * Firestore's native IndexedDB multi-tab persistence.
+ * Cleans up only DB-scoped legacy full-state keys in localStorage so data saved
+ * for any previous Firestore database ID remains stored and untouched.
  */
 export function cleanupLegacyLocalStorageState(): void {
   if (typeof window === 'undefined') return;

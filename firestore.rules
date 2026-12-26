@@ -437,6 +437,8 @@ service cloud.firestore {
         );
       allow delete: if isEmailVerified()
         && isValidId(docId)
+        && docId != 'meta'
+        && !docId.matches('^blackbox.*$')
         && (
           isBootstrappedAdmin()
           || request.auth.uid in existing().memberUids

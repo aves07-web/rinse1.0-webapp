@@ -22,7 +22,7 @@ export interface A4InvoiceDocumentProps {
 export const A4InvoiceDocument = forwardRef<HTMLDivElement, A4InvoiceDocumentProps>(
   function A4InvoiceDocument({ invoice, settings }, ref) {
     const sym = settings.currencySymbol;
-    const logoUrl = invoice.logoSnapshotDataUrl ?? settings.companyLogoDataUrl;
+    const logoUrl = invoice.logoSnapshotDataUrl || settings.companyLogoDataUrl;
     const logoSize = invoice.logoSizeSnapshot ?? settings.companyLogoSize ?? 'Medium';
     const showBrandName = invoice.showBrandNameSnapshot ?? settings.showBrandNameWithLogo ?? true;
     const brandName = invoice.companyNameSnapshot || settings.companyName;
