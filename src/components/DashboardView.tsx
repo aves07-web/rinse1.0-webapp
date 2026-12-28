@@ -17,10 +17,10 @@ import {
 import { ErpState } from '../types/erp';
 import {
   computeFinancialStatements,
-  computeInvoiceMetrics,
-  computeOrderMetrics,
+  computePeriodProfitAndLoss,
   formatMoney,
   getMoneySourceAccounts,
+  isCancelledOrder,
 } from '../utils/accounting';
 import { getCorporateBrandColor } from '../utils/migration';
 import { getOrderStageBadgeStyle } from '../utils/theme';
@@ -64,55 +64,40 @@ export function DashboardView({
   const statements = useMemo(() => computeFinancialStatements(state.accounts), [state.accounts]);
 
   const pendingOrders = useMemo(
-    () => state.orders.filter((o) => o.stage !== 'Delivered'),
+    () => state.orders.filter((o) => o.stage !== 'Delivered' && !isCancelledOrder(o)),
     [state.orders]
   );
   const readyOrders = useMemo(
-    () => state.orders.filter((o) => o.stage === 'Ready to deliver'),
+    () => state.orders.filter((o) => o.stage === 'Ready to deliver' && !isCancelledOrder(o)),
     [state.orders]
   );
   const notReceivedOrders = useMemo(
-    () => state.orders.filter((o) => !o.physicallyReceived),
+    () => state.orders.filter((o) => !o.physicallyReceived && !isCancelledOrder(o)),
     [state.orders]
   );
 
-  const operationalOrders = useMemo(
-    () => state.orders.filter((o) => !o.isOpening),
-    [state.orders]
-  );
-  const standaloneOperationalInvoices = useMemo(
-    () => state.invoices.filter((inv) => !inv.isOpening && !inv.orderId),
-    [state.invoices]
-  );
-
-  const totalNetSales = useMemo(
+  const allTimePnl = useMemo(
     () =>
-      operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).netSales, 0) +
-      standaloneOperationalInvoices.reduce((s, inv) => s + computeInvoiceMetrics(inv).netSales, 0),
-    [operationalOrders, standaloneOperationalInvoices]
+      computePeriodProfitAndLoss({
+        accounts: state.accounts,
+        journalEntries: state.journalEntries,
+        orders: state.orders,
+        invoices: state.invoices,
+        includeAllDates: true,
+      }),
+    [state.accounts, state.journalEntries, state.orders, state.invoices]
   );
 
-  const totalDiscountsTracked = useMemo(
-    () =>
-      operationalOrders.reduce((s, o) => s + computeOrderMetrics(o).totalDiscount, 0) +
-      standaloneOperationalInvoices.reduce(
-        (s, inv) => s + computeInvoiceMetrics(inv).totalDiscount,
-        0
-      ),
-    [operationalOrders, standaloneOperationalInvoices]
-  );
-
-  const totalCollections = useMemo(
-    () => operationalOrders.reduce((s, o) => s + o.paidAmount, 0),
-    [operationalOrders]
-  );
-  const totalExpenses = useMemo(
-    () => state.expenses.filter((e) => !e.isOpening).reduce((s, e) => s + e.amount, 0),
-    [state.expenses]
-  );
+  const totalNetSales = allTimePnl.totalRevenue;
+  const totalDiscountsTracked = allTimePnl.totalDiscountsAllowed;
+  const totalCollections = allTimePnl.totalCollections;
+  const totalExpenses = allTimePnl.totalExpense;
 
   const moneyAccounts = useMemo(() => getMoneySourceAccounts(state.accounts), [state.accounts]);
-  const cashAndBank = moneyAccounts.reduce((s, a) => s + a.balance, 0);
+  const cashAndBank = useMemo(
+    () => moneyAccounts.reduce((s, a) => s + a.balance, 0),
+    [moneyAccounts]
+  );
 
   const retailAR = state.accounts.find((a) => a.code === '1100')?.balance || 0;
   const corpAR = state.accounts.find((a) => a.code === '1110')?.balance || 0;
@@ -344,7 +329,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('orders')}
-          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-[transform,background-color,border-color,color,box-shadow] group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
@@ -366,7 +351,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('accounting')}
-          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#0D9B72]/60 dark:hover:border-emerald-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#0D9B72]/60 dark:hover:border-emerald-400/50 hover:-translate-y-0.5 transition-[transform,background-color,border-color,color,box-shadow] group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
@@ -388,7 +373,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={() => onNavigate('reports')}
-          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-[transform,background-color,border-color,color,box-shadow] group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">
@@ -401,23 +386,23 @@ export function DashboardView({
           </div>
           <p
             className={`text-xl sm:text-2xl font-semibold mt-2 tabular-nums font-mono truncate ${
-              statements.netProfit >= 0
+              allTimePnl.netProfit >= 0
                 ? 'text-[#0D9B72] dark:text-emerald-400'
                 : 'text-[#E5484D] dark:text-rose-400'
             }`}
           >
-            {formatMoney(statements.netProfit, sym)}
+            {formatMoney(allTimePnl.netProfit, sym)}
           </p>
           <p className="text-[11.5px] text-[#718096] dark:text-slate-400 mt-1 tabular-nums truncate">
-            Rev {formatMoney(statements.totalRevenue, sym)} · Exp{' '}
-            {formatMoney(statements.totalExpense, sym)}
+            Rev {formatMoney(allTimePnl.totalRevenue, sym)} · Exp{' '}
+            {formatMoney(allTimePnl.totalExpense, sym)}
           </p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('analytics')}
-          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-all group min-w-0"
+          className="text-left rounded-2xl p-3.5 sm:p-4 liquid-glass hover:border-[#1677E8]/60 dark:hover:border-sky-400/50 hover:-translate-y-0.5 transition-[transform,background-color,border-color,color,box-shadow] group min-w-0"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#718096] dark:text-slate-400 truncate">

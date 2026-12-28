@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import { AppSettings, Invoice } from '../types/erp';
 import {
   captureA4InvoiceCanvas,
@@ -50,10 +49,11 @@ function sliceCanvasIntoA4Pages(sourceCanvas: HTMLCanvasElement): HTMLCanvasElem
   return pages;
 }
 
-function buildPdfFromCanvases(
+async function buildPdfFromCanvases(
   pageCanvases: HTMLCanvasElement[],
   jpegQuality: number
-): { doc: jsPDF; bytes: number } {
+): Promise<{ doc: import('jspdf').jsPDF; bytes: number }> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -87,10 +87,10 @@ export async function exportInvoiceToA4Pdf(
   });
   const pageCanvases = sliceCanvasIntoA4Pages(sourceCanvas);
 
-  let finalResult = buildPdfFromCanvases(pageCanvases, 0.94);
+  let finalResult = await buildPdfFromCanvases(pageCanvases, 0.94);
   for (const q of [0.9, 0.85, 0.78, 0.7]) {
     if (finalResult.bytes <= MAX_EXPORT_BYTES) break;
-    finalResult = buildPdfFromCanvases(pageCanvases, q);
+    finalResult = await buildPdfFromCanvases(pageCanvases, q);
   }
 
   finalResult.doc.save(fileName);

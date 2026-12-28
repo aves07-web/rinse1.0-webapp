@@ -121,7 +121,7 @@ export function ExpandableHistoryCard({
     isExpanded && typeof document !== 'undefined'
       ? createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6 bg-slate-900/50 dark:bg-black/65 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6 bg-slate-900/50 dark:bg-black/65 md:backdrop-blur-xs"
             onClick={() => setExpanded(false)}
           >
             <div
@@ -212,7 +212,7 @@ export function ExpandableHistoryCard({
 
   return (
     <>
-      <section className={`liquid-glass rounded-[28px] overflow-hidden flex flex-col ${className}`}>
+      <section className={`liquid-glass rounded-[28px] overflow-hidden flex flex-col min-w-0 max-w-full ${className}`}>
         {/* Sticky Card Header inside card */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/70 dark:border-white/12 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="min-w-0 flex items-center gap-2">

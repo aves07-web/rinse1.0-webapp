@@ -29,6 +29,7 @@ import { SqueezeExpandDrawer } from './SqueezeExpandDrawer';
 import { ZeroPriceAffectedLine, ZeroPriceWarningModal } from './ZeroPriceWarningModal';
 import { MobileSheetDragBar } from './MobileSheetDragBar';
 import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 export interface QuickOrderCreatePayload {
   customOrderId?: string;
@@ -99,6 +100,7 @@ export function QuickOrderFloatingWindow({
   const defaultMoneyAccountCode = moneyAccounts[0]?.code || '1010';
 
   const [customerSearch, setCustomerSearch] = useState('');
+  const debouncedCustomerSearch = useDebouncedValue(customerSearch, 150);
   const [customerId, setCustomerId] = useState(() => state.customers[0]?.id || '');
   const [deliveryOptionId, setDeliveryOptionId] = useState(
     () => state.deliveryOptions[0]?.id || 'del-reg'
@@ -106,6 +108,7 @@ export function QuickOrderFloatingWindow({
   const [physicallyReceived, setPhysicallyReceived] = useState(true);
   const [selectedServiceId, setSelectedServiceId] = useState(() => activeServices[0]?.id || '');
   const [catalogueQuery, setCatalogueQuery] = useState('');
+  const debouncedCatalogueQuery = useDebouncedValue(catalogueQuery, 150);
   const [autoApplyQtyRules, setAutoApplyQtyRules] = useState(true);
 
   const [draftLines, setDraftLines] = useState<DraftLineItem[]>([]);
@@ -234,7 +237,7 @@ export function QuickOrderFloatingWindow({
   }, [open, minimized, zeroWarningOpen, onMinimize]);
 
   const filteredCustomers = useMemo(() => {
-    const q = customerSearch.trim().toLowerCase();
+    const q = debouncedCustomerSearch.trim().toLowerCase();
     if (!q) return state.customers.slice(0, 12);
     return state.customers
       .filter(
@@ -244,15 +247,15 @@ export function QuickOrderFloatingWindow({
           c.id.toLowerCase().includes(q)
       )
       .slice(0, 14);
-  }, [state.customers, customerSearch]);
+  }, [state.customers, debouncedCustomerSearch]);
 
   const filteredProducts = useMemo(() => {
-    const q = catalogueQuery.trim().toLowerCase();
+    const q = debouncedCatalogueQuery.trim().toLowerCase();
     if (!q) return activeProducts;
     return activeProducts.filter(
       (p) => p.name.toLowerCase().includes(q) || (p.type || '').toLowerCase().includes(q)
     );
-  }, [activeProducts, catalogueQuery]);
+  }, [activeProducts, debouncedCatalogueQuery]);
 
   const handleQuickTapProduct = (prodId: string) => {
     const srvId = selectedServiceId || activeServices[0]?.id || '';
@@ -497,7 +500,7 @@ export function QuickOrderFloatingWindow({
       {/* Dimmed click-outside backdrop smoothly minimizes order window */}
       {!minimized && (
         <div
-          className="fixed inset-0 bg-slate-950/30 dark:bg-black/55 backdrop-blur-[2px]"
+          className="fixed inset-0 bg-slate-950/30 dark:bg-black/55 md:backdrop-blur-[2px]"
           onClick={onMinimize}
         />
       )}
@@ -537,7 +540,7 @@ export function QuickOrderFloatingWindow({
             <button
               type="button"
               onClick={onMinimize}
-              className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center active:scale-[0.95] transition-all"
+              className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center active:scale-[0.95] transition-[transform,background-color,border-color,color]"
               aria-label="Minimize order draft"
               title="Minimize draft to dock (Esc)"
             >
@@ -549,7 +552,7 @@ export function QuickOrderFloatingWindow({
                 resetDraft();
                 onClose();
               }}
-              className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center active:scale-[0.95] transition-all"
+              className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center active:scale-[0.95] transition-[transform,background-color,border-color,color]"
               aria-label="Discard and close order window"
               title="Discard & Close"
             >
@@ -599,7 +602,7 @@ export function QuickOrderFloatingWindow({
                     key={c.id}
                     type="button"
                     onClick={() => handleContextChange(c.id, deliveryOptionId)}
-                    className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl text-left text-xs border transition-all active:scale-[0.97] ${
+                    className={`shrink-0 min-h-[44px] px-3 py-1.5 rounded-xl text-left text-xs border transition-[transform,background-color,border-color,color,box-shadow] active:scale-[0.97] ${
                       active
                         ? 'bg-[#0071E3] text-white border-[#0071E3] shadow-sm'
                         : 'liquid-glass-subtle text-slate-800 dark:text-slate-200 hover:border-[#0071E3]/50'
@@ -633,7 +636,7 @@ export function QuickOrderFloatingWindow({
                       key={del.id}
                       type="button"
                       onClick={() => handleContextChange(customerId, del.id)}
-                      className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all active:scale-[0.97] ${
+                      className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold border transition-[transform,background-color,border-color,color,box-shadow] active:scale-[0.97] ${
                         active
                           ? 'bg-slate-900 dark:bg-sky-500 text-white border-slate-900 dark:border-sky-400'
                           : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
@@ -653,7 +656,7 @@ export function QuickOrderFloatingWindow({
               <button
                 type="button"
                 onClick={() => setPhysicallyReceived((v) => !v)}
-                className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all active:scale-[0.98] ${
+                className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between transition-[transform,background-color,border-color,color,box-shadow] active:scale-[0.98] ${
                   physicallyReceived
                     ? 'bg-emerald-500/12 border-emerald-500/35 text-emerald-800 dark:text-emerald-300'
                     : 'liquid-glass-subtle text-slate-700 dark:text-slate-300'
@@ -693,7 +696,7 @@ export function QuickOrderFloatingWindow({
                     key={srv.id}
                     type="button"
                     onClick={() => setSelectedServiceId(srv.id)}
-                    className={`shrink-0 min-h-[38px] px-3 py-1 rounded-full text-[11px] font-semibold border transition-all active:scale-[0.97] ${
+                    className={`shrink-0 min-h-[38px] px-3 py-1 rounded-full text-[11px] font-semibold border transition-[transform,background-color,border-color,color,box-shadow] active:scale-[0.97] ${
                       active
                         ? 'bg-[#1677E8] text-white border-[#1677E8]'
                         : 'liquid-glass-subtle text-slate-700 dark:text-slate-200'
@@ -727,7 +730,7 @@ export function QuickOrderFloatingWindow({
                     key={prod.id}
                     type="button"
                     onClick={() => handleQuickTapProduct(prod.id)}
-                    className={`min-h-[48px] px-3 py-2 rounded-xl text-left border transition-all active:scale-[0.96] flex items-center justify-between gap-2 ${
+                    className={`min-h-[48px] px-3 py-2 rounded-xl text-left border transition-[transform,background-color,border-color,color,box-shadow] active:scale-[0.96] flex items-center justify-between gap-2 ${
                       qtyInDraft > 0
                         ? 'bg-[#1677E8]/12 dark:bg-sky-500/18 border-[#1677E8]/50 text-slate-900 dark:text-white'
                         : 'liquid-glass-subtle text-slate-800 dark:text-slate-200 hover:border-[#1677E8]/50'

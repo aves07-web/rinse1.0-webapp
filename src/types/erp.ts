@@ -6,7 +6,8 @@ export type OrderStage =
   | 'Received'
   | 'Processing'
   | 'Ready to deliver'
-  | 'Delivered';
+  | 'Delivered'
+  | 'Cancelled';
 
 export type BillingBasis = 'Received-wise' | 'Delivered-wise';
 export type BillingCycle = 'Daily' | 'Weekly' | 'Monthly' | 'Fixed-date' | 'Custom';
@@ -136,6 +137,12 @@ export interface Order {
   notes: string;
   invoiceId?: string;
   isOpening?: boolean;
+  advanceAppliedAmount?: number;
+  cancelledAt?: string;
+  cancelReason?: string;
+  cancelledRefundMode?: 'refund' | 'advance' | 'none';
+  cancelledRefundAmount?: number;
+  cancelledAdvanceReturned?: number;
 }
 
 export interface CorporateCustomer {
@@ -388,6 +395,10 @@ export interface Invoice {
   companyNameSnapshot?: string;
   companyAddressSnapshot?: string;
   companyPhoneSnapshot?: string;
+  status?: 'Active' | 'Voided';
+  voidedAt?: string;
+  voidReason?: string;
+  advanceAppliedAmount?: number;
 }
 
 export interface ScheduledTask {

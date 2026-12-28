@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Pencil, Plus, Search, SlidersHorizontal, Trash2, UserPlus, Users, Wallet, X } from 'lucide-react';
 import { Customer, CustomerCategory, ErpState, PaymentSplit } from '../types/erp';
-import { formatMoney, getMoneySourceAccounts, toDateInputValue } from '../utils/accounting';
+import {
+  DueAllocationInput,
+  formatMoney,
+  getMoneySourceAccounts,
+  isCancelledOrder,
+  isVoidedInvoice,
+  toDateInputValue,
+} from '../utils/accounting';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   DEFAULT_ID_FORMATS,
@@ -51,6 +58,7 @@ interface CustomersViewProps {
     mode: 'Due Collection' | 'Customer Advance';
     paymentAccountCode: string;
     paymentSplits?: PaymentSplit[];
+    allocations?: DueAllocationInput[];
   }) => void;
   onAddMoneyAccount?: (params: QuickAddMoneyAccountParams) => string | null;
   onRequestDelete?: (req: DeleteConfirmationRequest) => void;
@@ -126,6 +134,11 @@ export function CustomersView({
   const [paySplits, setPaySplits] = useState<PaymentSplit[]>(() => [
     { accountCode: defaultMoneyAccountCode, accountName: moneyAccounts[0]?.name, amount: 0 },
   ]);
+  const [allocAmounts, setAllocAmounts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setAllocAmounts({});
+  }, [selectedCustomerId, payMode]);
 
   // New Category inline
   const [newCatName, setNewCatName] = useState('');
@@ -365,7 +378,7 @@ export function CustomersView({
         <div className="flex flex-wrap items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
           <button
             onClick={() => setSelectedCategoryFilter('ALL')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
               selectedCategoryFilter === 'ALL'
                 ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -377,7 +390,7 @@ export function CustomersView({
             <button
               key={cat.id}
               onClick={() => setSelectedCategoryFilter(cat.id)}
-              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all ${
+              className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors ${
                 selectedCategoryFilter === cat.id
                   ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -746,62 +759,206 @@ export function CustomersView({
                 </div>
 
                 {/* Due Collection / Advance Deposit */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const valid = paySplits.filter((s) => Number(s.amount) > 0);
-                    const totalAmt = Number(
-                      valid.reduce((s, sp) => s + Number(sp.amount || 0), 0).toFixed(2)
-                    );
-                    if (totalAmt <= 0) return;
-                    onCollectDueOrAdvance({
-                      customerId: activeCustomer.id,
-                      amount: totalAmt,
-                      mode: payMode,
-                      paymentAccountCode: valid[0].accountCode,
-                      paymentSplits: valid,
-                    });
-                    setPaySplits([
-                      {
-                        accountCode: defaultMoneyAccountCode,
-                        accountName: moneyAccounts[0]?.name,
-                        amount: 0,
-                      },
-                    ]);
-                  }}
-                  className="mt-4 flex flex-wrap items-end gap-3"
-                >
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Transaction Type</label>
-                    <LiquidGlassSelect
-                      value={payMode}
-                      onChange={(e) =>
-                        setPayMode(e.target.value as 'Due Collection' | 'Customer Advance')
-                      }
-                      className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
+                {(() => {
+                  const unpaidCustomerOrders = state.orders
+                    .filter(
+                      (o) =>
+                        !o.isOpening &&
+                        !isCancelledOrder(o) &&
+                        o.customerId === activeCustomer.id &&
+                        o.totalAmount - o.paidAmount > 0.009
+                    )
+                    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                  const unpaidStandaloneInvoices = state.invoices
+                    .filter(
+                      (inv) =>
+                        !inv.isOpening &&
+                        !inv.isCorporate &&
+                        !inv.orderId &&
+                        !isVoidedInvoice(inv) &&
+                        inv.customerId === activeCustomer.id &&
+                        inv.dueAmount > 0.009
+                    )
+                    .sort((a, b) => new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime());
+                  const hasUnpaidDocs =
+                    unpaidCustomerOrders.length > 0 || unpaidStandaloneInvoices.length > 0;
+                  const paymentTotal = Number(
+                    paySplits.reduce((s, sp) => s + Number(sp.amount || 0), 0).toFixed(2)
+                  );
+                  return (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const valid = paySplits.filter((s) => Number(s.amount) > 0);
+                        const totalAmt = Number(
+                          valid.reduce((s, sp) => s + Number(sp.amount || 0), 0).toFixed(2)
+                        );
+                        if (totalAmt <= 0) return;
+                        const explicitAllocations: DueAllocationInput[] = [];
+                        if (payMode === 'Due Collection') {
+                          for (const o of unpaidCustomerOrders) {
+                            const amt = Number(allocAmounts[`ord:${o.id}`] || 0);
+                            if (amt > 0) explicitAllocations.push({ orderId: o.id, amount: amt });
+                          }
+                          for (const inv of unpaidStandaloneInvoices) {
+                            const amt = Number(allocAmounts[`inv:${inv.id}`] || 0);
+                            if (amt > 0) explicitAllocations.push({ invoiceId: inv.id, amount: amt });
+                          }
+                        }
+                        onCollectDueOrAdvance({
+                          customerId: activeCustomer.id,
+                          amount: totalAmt,
+                          mode: payMode,
+                          paymentAccountCode: valid[0].accountCode,
+                          paymentSplits: valid,
+                          allocations:
+                            explicitAllocations.length > 0 ? explicitAllocations : undefined,
+                        });
+                        setPaySplits([
+                          {
+                            accountCode: defaultMoneyAccountCode,
+                            accountName: moneyAccounts[0]?.name,
+                            amount: 0,
+                          },
+                        ]);
+                        setAllocAmounts({});
+                      }}
+                      className="mt-4 space-y-3"
                     >
-                      <option value="Due Collection">Collect Outstanding Due</option>
-                      <option value="Customer Advance">Receive Advance Deposit</option>
-                    </LiquidGlassSelect>
-                  </div>
-                  <div className="flex-1 min-w-[260px]">
-                    <SplitPaymentInput
-                      accounts={state.accounts}
-                      currencySymbol={sym}
-                      splits={paySplits}
-                      onChange={setPaySplits}
-                      label="Payment Method(s) & Amount"
-                      onAddMoneyAccount={onAddMoneyAccount}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl whitespace-nowrap active:scale-[0.97]"
-                  >
-                    <Wallet className="w-3.5 h-3.5" />
-                    Post to Ledger
-                  </button>
-                </form>
+                      <div className="flex flex-wrap items-end gap-3">
+                        <div>
+                          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+                            Transaction Type
+                          </label>
+                          <LiquidGlassSelect
+                            value={payMode}
+                            onChange={(e) =>
+                              setPayMode(e.target.value as 'Due Collection' | 'Customer Advance')
+                            }
+                            className="px-3 py-2 min-h-[38px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
+                          >
+                            <option value="Due Collection">Collect Outstanding Due</option>
+                            <option value="Customer Advance">Receive Advance Deposit</option>
+                          </LiquidGlassSelect>
+                        </div>
+                        <div className="flex-1 min-w-[260px]">
+                          <SplitPaymentInput
+                            accounts={state.accounts}
+                            currencySymbol={sym}
+                            splits={paySplits}
+                            onChange={setPaySplits}
+                            label="Payment Method(s) & Amount"
+                            onAddMoneyAccount={onAddMoneyAccount}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[40px] text-xs font-semibold rounded-xl whitespace-nowrap active:scale-[0.97]"
+                        >
+                          <Wallet className="w-3.5 h-3.5" />
+                          Post to Ledger
+                        </button>
+                      </div>
+
+                      {payMode === 'Due Collection' && hasUnpaidDocs && (
+                        <div className="p-3 rounded-xl liquid-glass-subtle space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                              Apply to specific unpaid orders / invoices (optional — leave blank for FIFO oldest-first)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                let rem = paymentTotal;
+                                const next: Record<string, string> = {};
+                                for (const o of unpaidCustomerOrders) {
+                                  if (rem <= 0) break;
+                                  const due = Math.max(0, Number((o.totalAmount - o.paidAmount).toFixed(2)));
+                                  const apply = Math.min(rem, due);
+                                  if (apply > 0) next[`ord:${o.id}`] = apply.toFixed(2);
+                                  rem = Number((rem - apply).toFixed(2));
+                                }
+                                for (const inv of unpaidStandaloneInvoices) {
+                                  if (rem <= 0) break;
+                                  const due = Math.max(0, Number(inv.dueAmount.toFixed(2)));
+                                  const apply = Math.min(rem, due);
+                                  if (apply > 0) next[`inv:${inv.id}`] = apply.toFixed(2);
+                                  rem = Number((rem - apply).toFixed(2));
+                                }
+                                setAllocAmounts(next);
+                              }}
+                              className="px-2.5 py-1 text-[11px] font-medium rounded-lg btn-secondary whitespace-nowrap"
+                            >
+                              Auto-fill FIFO
+                            </button>
+                          </div>
+                          <div className="max-h-40 overflow-y-auto divide-y divide-slate-200/60 dark:divide-white/10">
+                            {unpaidCustomerOrders.map((o) => {
+                              const due = Math.max(0, Number((o.totalAmount - o.paidAmount).toFixed(2)));
+                              return (
+                                <div key={`ord:${o.id}`} className="py-1.5 flex items-center justify-between gap-2">
+                                  <div className="min-w-0 truncate">
+                                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                                      {o.id}
+                                    </span>
+                                    <span className="text-slate-500 dark:text-slate-400 ml-2">
+                                      {new Date(o.createdAt).toLocaleDateString()} · Due {formatMoney(due, sym)}
+                                    </span>
+                                  </div>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={due}
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    value={allocAmounts[`ord:${o.id}`] ?? ''}
+                                    onChange={(e) =>
+                                      setAllocAmounts((prev) => ({
+                                        ...prev,
+                                        [`ord:${o.id}`]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-24 px-2 py-1 text-right font-mono text-xs rounded-lg border text-slate-900 dark:text-slate-100"
+                                  />
+                                </div>
+                              );
+                            })}
+                            {unpaidStandaloneInvoices.map((inv) => {
+                              const due = Math.max(0, Number(inv.dueAmount.toFixed(2)));
+                              return (
+                                <div key={`inv:${inv.id}`} className="py-1.5 flex items-center justify-between gap-2">
+                                  <div className="min-w-0 truncate">
+                                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                                      {inv.id}
+                                    </span>
+                                    <span className="text-slate-500 dark:text-slate-400 ml-2">
+                                      Invoice {new Date(inv.issuedAt).toLocaleDateString()} · Due {formatMoney(due, sym)}
+                                    </span>
+                                  </div>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={due}
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    value={allocAmounts[`inv:${inv.id}`] ?? ''}
+                                    onChange={(e) =>
+                                      setAllocAmounts((prev) => ({
+                                        ...prev,
+                                        [`inv:${inv.id}`]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-24 px-2 py-1 text-right font-mono text-xs rounded-lg border text-slate-900 dark:text-slate-100"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </form>
+                  );
+                })()}
               </div>
 
               {/* Customer-Specific Retail Prices */}
@@ -1036,7 +1193,7 @@ export function CustomersView({
       {/* Owner Customize Customer & Balance Modal */}
       {isOwner && custModalOpen && activeCustomer && onOwnerUpdateCustomer && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setCustModalOpen(false)}
         >
           <form
@@ -1138,7 +1295,7 @@ export function CustomersView({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-400/35 dark:border-amber-400/30 backdrop-blur-md space-y-3">
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/90 md:bg-amber-500/10 md:dark:bg-amber-500/15 border border-amber-400/35 dark:border-amber-400/30 md:backdrop-blur-md space-y-3">
               <p className="font-semibold text-amber-900 dark:text-amber-200">
                 Adjust Balances (Posts balanced ledger adjustment automatically)
               </p>

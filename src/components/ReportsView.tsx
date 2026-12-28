@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, BarChart3, BookOpen, Building2, ClipboardList, Download, Filter, FlaskConical, Scale, ShieldCheck, Users, Wallet, X } from 'lucide-react';
 import { ErpState, NavSection } from '../types/erp';
 import {
+  auditAccountingMismatches,
   computeInvoiceMetrics,
   computeOrderMetrics,
   computePeriodProfitAndLoss,
   formatMoney,
   getMoneySourceAccounts,
+  isCancelledOrder,
   isDateKeyInRange,
+  isVoidedInvoice,
   toDateInputValue,
 } from '../utils/accounting';
 import { useScrollMetrics } from '../hooks/useScrollMetrics';
@@ -15,9 +18,11 @@ import { useBottomSheetPull } from '../hooks/useBottomSheetPull';
 import { SlidingTabs } from './SlidingTabs';
 import { MobileSheetDragBar } from './MobileSheetDragBar';
 import { ExpandableHistoryCard, WindowPaginationFooter } from './ExpandableHistoryCard';
+import { AccountingMismatchReport } from './AccountingMismatchReport';
 
 interface ReportsViewProps {
   state: ErpState;
+  isOwner?: boolean;
   canAccessBlackBox?: boolean;
   canExportReports?: boolean;
   onNavigate?: (
@@ -34,10 +39,12 @@ type ReportGroup =
   | 'Inventory'
   | 'Operations'
   | 'Staff'
-  | 'Audit';
+  | 'Audit'
+  | 'Mismatches';
 
 export function ReportsView({
   state,
+  isOwner = false,
   canAccessBlackBox = false,
   canExportReports = true,
   onNavigate,
@@ -180,13 +187,14 @@ export function ReportsView({
   const customerReportRows = useMemo(() => {
     return state.customers.map((c) => {
       const periodOrders = state.orders.filter(
-        (o) => !o.isOpening && o.customerId === c.id && inRange(o.createdAt)
+        (o) => !o.isOpening && !isCancelledOrder(o) && o.customerId === c.id && inRange(o.createdAt)
       );
       const periodCustomInvs = state.invoices.filter(
         (inv) =>
           !inv.isOpening &&
           !inv.isCorporate &&
           !inv.orderId &&
+          !isVoidedInvoice(inv) &&
           inv.customerId === c.id &&
           inRange(inv.issuedAt)
       );
@@ -233,6 +241,7 @@ export function ReportsView({
       const periodCorpInvoices = state.invoices.filter(
         (inv) =>
           !inv.isOpening &&
+          !isVoidedInvoice(inv) &&
           inv.isCorporate &&
           (inv.corporateId === corp.id || inv.customerId === corp.id) &&
           inRange(inv.issuedAt)
@@ -316,7 +325,7 @@ export function ReportsView({
 
   // --- 5. OPERATIONS TAB (Strictly Date-Scoped) ---
   const filteredOrders = useMemo(
-    () => state.orders.filter((o) => !o.isOpening && inRange(o.createdAt)),
+    () => state.orders.filter((o) => !o.isOpening && !isCancelledOrder(o) && inRange(o.createdAt)),
     [state.orders, rangePreset, fromDate, toDate]
   );
 
@@ -348,9 +357,16 @@ export function ReportsView({
     [canAccessBlackBox, state.blackBox, rangePreset, fromDate, toDate]
   );
 
-  const groups: ReportGroup[] = canAccessBlackBox
-    ? ['Financial', 'Customer', 'Corporate', 'Inventory', 'Operations', 'Staff', 'Audit']
-    : ['Financial', 'Customer', 'Corporate', 'Inventory', 'Operations', 'Staff'];
+  const groups: ReportGroup[] = [
+    'Financial',
+    'Customer',
+    'Corporate',
+    'Inventory',
+    'Operations',
+    'Staff',
+    ...(canAccessBlackBox ? (['Audit'] as ReportGroup[]) : []),
+    ...(isOwner ? (['Mismatches'] as ReportGroup[]) : []),
+  ];
 
   const rangeLabel =
     rangePreset === 'All' ? 'All Time' : `${fromDate} to ${toDate}`;
@@ -503,6 +519,21 @@ export function ReportsView({
                     r.employee.salaryDue,
                   ])
                 );
+              } else if (group === 'Mismatches' && isOwner) {
+                const report = auditAccountingMismatches(state);
+                exportCsv(
+                  `accounting-mismatches-${suffix}.csv`,
+                  ['Severity', 'Category', 'Record ID', 'Details', 'Expected', 'Actual', 'Difference'],
+                  report.items.map((m) => [
+                    m.severity,
+                    m.category,
+                    m.recordId || '',
+                    m.summary,
+                    m.expected ?? '',
+                    m.actual ?? '',
+                    m.difference ?? '',
+                  ])
+                );
               } else if (group === 'Audit') {
                 exportCsv(
                   `audit-log-${suffix}.csv`,
@@ -538,7 +569,7 @@ export function ReportsView({
               }
               onShowToast?.(`Exported ${group} CSV report`, 'success');
             }}
-            className="btn-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl transition-all self-start sm:self-auto"
+            className="btn-secondary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 text-xs font-medium rounded-xl transition-colors self-start sm:self-auto"
           >
             <Download className="w-3.5 h-3.5" />
             Export {group} CSV
@@ -576,7 +607,7 @@ export function ReportsView({
               <button
                 key={p}
                 onClick={() => applyPreset(p)}
-                className={`min-h-[38px] px-2.5 py-1.5 rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-2.5 py-1.5 rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                   rangePreset === p
                     ? 'btn-primary'
                     : 'btn-secondary'
@@ -632,7 +663,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/35 dark:border-sky-400/35 text-[#0071E3] dark:text-[#38BDF8] hover:bg-[#1677E8]/20 dark:hover:bg-sky-500/28 transition-all"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/35 dark:border-sky-400/35 text-[#0071E3] dark:text-[#38BDF8] hover:bg-[#1677E8]/20 dark:hover:bg-sky-500/28 transition-[background-color,border-color,color,box-shadow]"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -1561,10 +1592,14 @@ export function ReportsView({
         </ExpandableHistoryCard>
       )}
 
+      {group === 'Mismatches' && isOwner && (
+        <AccountingMismatchReport state={state} />
+      )}
+
       {/* Mobile-Only (< 768px) Report Date Filters Pull-to-Dismiss Crystal Bottom Sheet */}
       {mobileFiltersOpen && (
         <div
-          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 backdrop-blur-[3px]"
+          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-[3px]"
           role="dialog"
           aria-modal="true"
           aria-label="Report Date Range Filters"

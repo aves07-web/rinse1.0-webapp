@@ -186,7 +186,7 @@ export function LoginView({
                       setSelectedRole(role);
                       setError('');
                     }}
-                    className={`min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl transition-all whitespace-nowrap active:scale-[0.97] ${
+                    className={`min-h-[42px] px-3 py-2 text-xs font-medium rounded-xl transition-[transform,background-color,border-color,color] whitespace-nowrap active:scale-[0.97] ${
                       selectedRole === role
                         ? 'bg-white/65 dark:bg-white/14 text-slate-950 dark:text-white shadow-xs border border-white/70 dark:border-white/25'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'

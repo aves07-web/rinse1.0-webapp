@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import jsQR from 'jsqr';
 import {
   AlertTriangle,
   ArrowRight,
@@ -219,6 +218,8 @@ export function QrScannerModal({
               if (ctx) {
                 ctx.drawImage(video, 0, 0, w, h);
                 const imgData = ctx.getImageData(0, 0, w, h);
+                const jsQRMod = await import('jsqr');
+                const jsQR = jsQRMod.default || jsQRMod;
                 const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
                 if (decoded?.data?.trim()) {
                   handleDetectedCode(decoded.data);
@@ -308,7 +309,7 @@ export function QrScannerModal({
       {/* Click-outside backdrop smoothly minimizes floating scanner */}
       {!minimized && (
         <div
-          className="fixed inset-0 bg-slate-950/30 dark:bg-black/55 backdrop-blur-[2px]"
+          className="fixed inset-0 bg-slate-950/30 dark:bg-black/55 md:backdrop-blur-[2px]"
           onClick={() => {
             if (onMinimize) onMinimize();
             else {
@@ -351,7 +352,7 @@ export function QrScannerModal({
               <button
                 type="button"
                 onClick={onMinimize}
-                className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-all active:scale-[0.95]"
+                className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition-[transform,background-color,border-color,color] active:scale-[0.95]"
                 aria-label="Minimize scanner to dock"
                 title="Minimize to dock (Esc)"
               >
@@ -364,7 +365,7 @@ export function QrScannerModal({
                 stopCamera();
                 onClose();
               }}
-              className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition-all active:scale-[0.95]"
+              className="w-10 h-10 rounded-xl liquid-glass-subtle text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center justify-center transition-[transform,background-color,border-color,color] active:scale-[0.95]"
               aria-label="Close scanner"
               title="Close scanner"
             >
@@ -477,7 +478,7 @@ export function QrScannerModal({
                   </div>
                   <button
                     type="submit"
-                    className="min-h-[44px] px-4 py-2 rounded-xl btn-primary text-xs font-semibold active:scale-[0.98] transition-all"
+                    className="min-h-[44px] px-4 py-2 rounded-xl btn-primary text-xs font-semibold active:scale-[0.98] transition-[transform,background-color,border-color,color]"
                   >
                     Lookup
                   </button>

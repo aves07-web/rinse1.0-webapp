@@ -8,7 +8,7 @@ import {
 } from 'firebase/firestore';
 import {
   auth,
-  BOOTSTRAPPED_ADMIN_EMAIL,
+  BOOTSTRAPPED_ADMIN_EMAILS,
   db,
   extractFirestoreErrorCode,
   handleFirestoreError,
@@ -372,7 +372,7 @@ export async function setupDeveloperCredential(params: {
   const user = auth.currentUser;
   if (!user || !user.emailVerified) {
     throw new Error(
-      `Sign in with the verified Admin Google account (${BOOTSTRAPPED_ADMIN_EMAIL}) first.`
+      `Sign in with a verified Admin Google account (${BOOTSTRAPPED_ADMIN_EMAILS.join(' or ')}) first.`
     );
   }
   const cleanId = params.developerId.trim();

@@ -62,7 +62,7 @@ export function QuickTaskModal({ open, state, onClose, onAddTask }: QuickTaskMod
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#172033]/40 dark:bg-black/65 backdrop-blur-[2px]"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#172033]/40 dark:bg-black/65 md:backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

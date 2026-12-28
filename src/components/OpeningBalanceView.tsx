@@ -563,7 +563,7 @@ export function OpeningBalanceView({
         {/* Owner Customize Opening / Adjustment Journal Modal */}
         {isOwner && editJeTarget && onOwnerCustomizeJournal && (
           <div
-            className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+            className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
             onClick={() => setEditJeTarget(null)}
           >
             <form
@@ -834,7 +834,7 @@ export function OpeningBalanceView({
         </div>
         <div className="h-2 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
           <div
-            className="h-full bg-[#0071E3] dark:bg-[#38BDF8] transition-all duration-200"
+            className="h-full bg-[#0071E3] dark:bg-[#38BDF8] transition-[width] duration-200"
             style={{ width: `${(step / STEPS.length) * 100}%` }}
           />
         </div>

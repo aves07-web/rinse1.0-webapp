@@ -17,11 +17,11 @@
 
 7. **System Control Isolation (`/system_control/{docId}`)**:
    - `/system_control/maintenance` allows single-document `get` (for live maintenance countdown overlays across all browsers, with `allow list: if false` and zero PII) and strictly requires `isAdmin()` + `isValidMaintenanceDoc` (`isActive`, `endTime`, `message`, `updatedAt == request.time`) for `create`/`update`.
-   - `/system_control/dev_auth` restricts `get`, `create`, and `update` exclusively to verified `isAdmin()` accounts (`itsdevilsaddress@gmail.com` or `/admins/{uid}`), stores only salted PBKDF2-SHA256 hashes (never plaintext passwords), and forbids `list` and `delete`.
+   - `/system_control/dev_auth` restricts `get`, `create`, and `update` exclusively to verified `isAdmin()` accounts (`itsdevilsaddress@gmail.com`, `easywashjsr01@gmail.com`, or `/admins/{uid}`), stores only salted PBKDF2-SHA256 hashes (never plaintext passwords), and forbids `list` and `delete`.
 
 ## 2. Dirty Dozen Adversarial Payloads
 1. **Unauthenticated Read/Write (`rinse_state/orders`)**: `request.auth == null` -> `PERMISSION_DENIED`.
-2. **Unverified Email Spoof (`admins/attacker`)**: `email == 'itsdevilsaddress@gmail.com'` with `email_verified: false` -> `PERMISSION_DENIED`.
+2. **Unverified Email Spoof (`admins/attacker`)**: `email == 'itsdevilsaddress@gmail.com'` or `email == 'easywashjsr01@gmail.com'` with `email_verified: false` -> `PERMISSION_DENIED`.
 3. **Cross-User PII Probe (`users/victimUid`)**: Authenticated non-admin user reads `/users/victimUid` -> `PERMISSION_DENIED`.
 4. **Shadow Field Injection (`rinse_state/orders`)**: Payload includes extra ghost key `isSuperAdmin: true` -> `PERMISSION_DENIED` (`keys().hasOnly(...)`).
 5. **Self-Admin Escalation After Bootstrap (`admins/attackerUid`)**: Non-admin attempts `create` on `/admins/attackerUid` when `workspace_config/primary` already exists -> `PERMISSION_DENIED`.

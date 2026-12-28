@@ -53,6 +53,8 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
         return 'bg-cyan-50 text-cyan-800 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-400/30';
       case 'Delivered':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30';
+      case 'Cancelled':
+        return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/30';
     }
   }
   if (theme === 'calm') {
@@ -69,6 +71,8 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
         return 'bg-teal-50/70 text-teal-800 border-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-400/30';
       case 'Delivered':
         return 'bg-emerald-50/70 text-emerald-800 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30';
+      case 'Cancelled':
+        return 'bg-rose-50/70 text-rose-800 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/30';
     }
   }
   // 'colorful' default
@@ -85,6 +89,8 @@ export function getOrderStageBadgeClass(stage: OrderStage, theme: AppearanceThem
       return 'bg-teal-50 text-teal-800 border-teal-300 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-400/30';
     case 'Delivered':
       return 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/30';
+    case 'Cancelled':
+      return 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-400/30';
   }
 }
 

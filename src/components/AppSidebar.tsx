@@ -287,7 +287,7 @@ export function AppSidebar({
                         title={isCollapsedView ? item.label : undefined}
                         aria-label={isCollapsedView ? item.label : undefined}
                         aria-current={active ? 'page' : undefined}
-                        className={`w-full flex items-center rounded-xl text-[13px] font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1677E8] ${
+                        className={`w-full flex items-center rounded-xl text-[13px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1677E8] ${
                           isCollapsedView
                             ? 'justify-center h-9 px-0'
                             : 'gap-2.5 h-9 px-2.5 text-left'
@@ -389,7 +389,7 @@ export function AppSidebar({
           aria-label="Workspace Navigation Drawer"
         >
           <div
-            className="fixed inset-0 bg-slate-950/30 dark:bg-black/60 backdrop-blur-[3px]"
+            className="fixed inset-0 bg-slate-950/30 dark:bg-black/60 md:backdrop-blur-[3px]"
             onClick={onCloseMobileDrawer}
           />
           <aside className="relative z-10 w-[268px] max-w-[85vw] h-full liquid-glass-popover border-y-0 border-l-0 shadow-2xl">

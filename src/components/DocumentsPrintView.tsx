@@ -265,7 +265,7 @@ export function DocumentsPrintView({
           <div className="flex flex-wrap items-center gap-1 p-1 liquid-glass-subtle rounded-xl">
             <button
               onClick={() => setDocTab('invoice')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                 docTab === 'invoice'
                   ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -276,7 +276,7 @@ export function DocumentsPrintView({
             </button>
             <button
               onClick={() => setDocTab('token')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                 docTab === 'token'
                   ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -649,7 +649,7 @@ export function DocumentsPrintView({
                   <button
                     type="button"
                     onClick={() => setTokenWidthMm(58)}
-                    className={`px-2.5 py-2 min-h-[38px] text-xs font-medium rounded-xl transition-all ${
+                    className={`px-2.5 py-2 min-h-[38px] text-xs font-medium rounded-xl transition-colors ${
                       tokenWidthMm === 58
                         ? 'btn-primary'
                         : 'btn-secondary'
@@ -660,7 +660,7 @@ export function DocumentsPrintView({
                   <button
                     type="button"
                     onClick={() => setTokenWidthMm(80)}
-                    className={`px-2.5 py-2 min-h-[38px] text-xs font-medium rounded-xl transition-all ${
+                    className={`px-2.5 py-2 min-h-[38px] text-xs font-medium rounded-xl transition-colors ${
                       tokenWidthMm === 80
                         ? 'btn-primary'
                         : 'btn-secondary'
@@ -919,7 +919,7 @@ export function DocumentsPrintView({
       {/* Full A4 Preview Modal (Pull-to-dismiss bottom sheet on mobile, centered frame on desktop) */}
       {previewModalOpen && invoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-end md:items-start justify-center p-0 md:p-8 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-end md:items-start justify-center p-0 md:p-8 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setPreviewModalOpen(false)}
         >
           <div
@@ -1003,7 +1003,7 @@ export function DocumentsPrintView({
       {/* Owner Customize Invoice Modal */}
       {isOwner && custModalOpen && invoice && onOwnerCustomizeInvoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setCustModalOpen(false)}
         >
           <form
@@ -1350,7 +1350,7 @@ export function DocumentsPrintView({
       {/* Owner New Custom Invoice Modal */}
       {isOwner && newInvModalOpen && onOwnerCreateCustomInvoice && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setNewInvModalOpen(false)}
         >
           <form

@@ -34,7 +34,7 @@ export function NotificationCenter({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/30 dark:bg-black/55 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/30 dark:bg-black/55 md:backdrop-blur-xs"
       onClick={onClose}
     >
       <div
@@ -207,7 +207,7 @@ export function NotificationCenter({
                   </div>
                   <button
                     onClick={() => onToggleRule(rule.id)}
-                    className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                    className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       rule.enabled
                         ? 'btn-primary'
                         : 'btn-secondary'

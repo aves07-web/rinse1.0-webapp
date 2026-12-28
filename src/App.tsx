@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   BarChart3,
@@ -106,40 +106,94 @@ import {
   warmOutboxDb,
   withWriteTimeout,
 } from './services/offlineSyncQueue';
-import { AccountingView } from './components/AccountingView';
-import { AnalyticsView } from './components/AnalyticsView';
 import {
   AppSidebar,
   InventoryTabKey,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
   SIDEBAR_ITEMS,
 } from './components/AppSidebar';
-import { BlackBoxView } from './components/BlackBoxView';
-import { CatalogueView } from './components/CatalogueView';
 import { ConfirmDeleteModal, DeleteConfirmationRequest } from './components/ConfirmDeleteModal';
-import { CorporateView } from './components/CorporateView';
-import { CustomersView } from './components/CustomersView';
-import { DashboardView } from './components/DashboardView';
 import { DeveloperMaintenanceModal } from './components/DeveloperMaintenanceModal';
-import { DocumentsPrintView } from './components/DocumentsPrintView';
-import { EmployeesExpensesView } from './components/EmployeesExpensesView';
 import { DockTabKey, FloatingBottomDock } from './components/FloatingBottomDock';
-import { InventoryView } from './components/InventoryView';
 import { LoginView } from './components/LoginView';
 import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MenuBottomSheet, NavMenuItem } from './components/MenuBottomSheet';
 import { NotificationCenter } from './components/NotificationCenter';
-import { OpeningBalanceView } from './components/OpeningBalanceView';
-import { OrdersView } from './components/OrdersView';
 import { PrivilegedAccessModal } from './components/PrivilegedAccessModal';
-import { QrScannerModal } from './components/QrScannerModal';
 import { QuickOrderFloatingWindow } from './components/QuickOrderFloatingWindow';
 import { QuickPaymentModal } from './components/QuickPaymentModal';
 import { QuickTaskModal } from './components/QuickTaskModal';
-import { ReportsView } from './components/ReportsView';
-import { SettingsView } from './components/SettingsView';
 import { QuickAddMoneyAccountParams } from './components/SplitPaymentInput';
-import { TasksCalendarView } from './components/TasksCalendarView';
+import { ScreenErrorBoundary } from './components/ScreenErrorBoundary';
+
+const SCREEN_LOADERS = {
+  accounting: () =>
+    import('./components/AccountingView').then((m) => ({ default: memo(m.AccountingView) })),
+  analytics: () =>
+    import('./components/AnalyticsView').then((m) => ({ default: memo(m.AnalyticsView) })),
+  blackbox: () =>
+    import('./components/BlackBoxView').then((m) => ({ default: memo(m.BlackBoxView) })),
+  catalogue: () =>
+    import('./components/CatalogueView').then((m) => ({ default: memo(m.CatalogueView) })),
+  corporate: () =>
+    import('./components/CorporateView').then((m) => ({ default: memo(m.CorporateView) })),
+  customers: () =>
+    import('./components/CustomersView').then((m) => ({ default: memo(m.CustomersView) })),
+  dashboard: () =>
+    import('./components/DashboardView').then((m) => ({ default: memo(m.DashboardView) })),
+  documents: () =>
+    import('./components/DocumentsPrintView').then((m) => ({
+      default: memo(m.DocumentsPrintView),
+    })),
+  employees: () =>
+    import('./components/EmployeesExpensesView').then((m) => ({
+      default: memo(m.EmployeesExpensesView),
+    })),
+  inventory: () =>
+    import('./components/InventoryView').then((m) => ({ default: memo(m.InventoryView) })),
+  'opening-balance': () =>
+    import('./components/OpeningBalanceView').then((m) => ({
+      default: memo(m.OpeningBalanceView),
+    })),
+  orders: () =>
+    import('./components/OrdersView').then((m) => ({ default: memo(m.OrdersView) })),
+  'qr-scanner': () =>
+    import('./components/QrScannerModal').then((m) => ({ default: memo(m.QrScannerModal) })),
+  reports: () =>
+    import('./components/ReportsView').then((m) => ({ default: memo(m.ReportsView) })),
+  settings: () =>
+    import('./components/SettingsView').then((m) => ({ default: memo(m.SettingsView) })),
+  tasks: () =>
+    import('./components/TasksCalendarView').then((m) => ({ default: memo(m.TasksCalendarView) })),
+};
+
+type PreloadableScreenKey = keyof typeof SCREEN_LOADERS;
+type LazyScreenMap = {
+  [K in PreloadableScreenKey]: ReturnType<typeof createLazyScreen<K>>;
+};
+
+function createLazyScreen<K extends PreloadableScreenKey>(key: K) {
+  return lazy(SCREEN_LOADERS[key] as () => Promise<{ default: Awaited<ReturnType<(typeof SCREEN_LOADERS)[K]>>['default'] }>);
+}
+
+const DEFAULT_LAZY_SCREENS: LazyScreenMap = {
+  accounting: createLazyScreen('accounting'),
+  analytics: createLazyScreen('analytics'),
+  blackbox: createLazyScreen('blackbox'),
+  catalogue: createLazyScreen('catalogue'),
+  corporate: createLazyScreen('corporate'),
+  customers: createLazyScreen('customers'),
+  dashboard: createLazyScreen('dashboard'),
+  documents: createLazyScreen('documents'),
+  employees: createLazyScreen('employees'),
+  inventory: createLazyScreen('inventory'),
+  'opening-balance': createLazyScreen('opening-balance'),
+  orders: createLazyScreen('orders'),
+  'qr-scanner': createLazyScreen('qr-scanner'),
+  reports: createLazyScreen('reports'),
+  settings: createLazyScreen('settings'),
+  tasks: createLazyScreen('tasks'),
+};
 import {
   applyColorScheme,
   ColorScheme,
@@ -201,19 +255,26 @@ import {
 } from './types/erp';
 import {
   allocateCorporatePaymentToInvoices,
+  allocateCustomerDueCollection,
   applyJournalToAccounts,
   buildJournalEntry,
+  buildOrderCancellationPlan,
+  buildPayrollPosting,
   computeLineNetAmount,
   createBlackBoxEvent,
   dateInputToIso,
   derivePaymentModeLabel,
+  findLinkedOrderOrInvoiceForJournal,
   generateNextMoneyAccountCode,
   inferMoneyChannel,
+  isBilledCorporateMovement,
+  isCancelledOrder,
   isDebitNormal,
   isMoneySourceAccount,
   normalizePaymentSplits,
   recalculateAccountBalancesFromJournals,
 } from './utils/accounting';
+import type { DueAllocationInput } from './utils/accounting';
 import { getCorporateBrandColor, migrateErpState } from './utils/migration';
 import {
   DEFAULT_ID_FORMATS,
@@ -300,6 +361,79 @@ function isFirestoreQuotaError(err: unknown): boolean {
 }
 
 export default function App() {
+  const [retriedScreens, setRetriedScreens] = useState<Partial<LazyScreenMap>>({});
+
+  const handleRetryScreen = useCallback((key: PreloadableScreenKey) => {
+    setRetriedScreens((prev) => ({
+      ...prev,
+      [key]: createLazyScreen(key),
+    }));
+  }, []);
+
+  // Preload all screens sequentially during browser idle time after startup.
+  useEffect(() => {
+    let cancelled = false;
+    let idleId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const keys = Object.keys(SCREEN_LOADERS) as PreloadableScreenKey[];
+    let idx = 0;
+
+    const scheduleNext = () => {
+      if (cancelled || idx >= keys.length) return;
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(preloadNext, { timeout: 2500 });
+      } else {
+        timerId = setTimeout(preloadNext, 250);
+      }
+    };
+
+    const preloadNext = () => {
+      if (cancelled || idx >= keys.length) return;
+      const key = keys[idx++];
+      void SCREEN_LOADERS[key]()
+        .catch(() => {
+          // Swallow background preload failures; ScreenErrorBoundary offers Retry if opened
+        })
+        .finally(() => {
+          scheduleNext();
+        });
+    };
+
+    timerId = setTimeout(scheduleNext, 1200);
+
+    return () => {
+      cancelled = true;
+      const win = window as Window & {
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
+    };
+  }, []);
+
+  const AccountingView = retriedScreens.accounting || DEFAULT_LAZY_SCREENS.accounting;
+  const AnalyticsView = retriedScreens.analytics || DEFAULT_LAZY_SCREENS.analytics;
+  const BlackBoxView = retriedScreens.blackbox || DEFAULT_LAZY_SCREENS.blackbox;
+  const CatalogueView = retriedScreens.catalogue || DEFAULT_LAZY_SCREENS.catalogue;
+  const CorporateView = retriedScreens.corporate || DEFAULT_LAZY_SCREENS.corporate;
+  const CustomersView = retriedScreens.customers || DEFAULT_LAZY_SCREENS.customers;
+  const DashboardView = retriedScreens.dashboard || DEFAULT_LAZY_SCREENS.dashboard;
+  const DocumentsPrintView = retriedScreens.documents || DEFAULT_LAZY_SCREENS.documents;
+  const EmployeesExpensesView = retriedScreens.employees || DEFAULT_LAZY_SCREENS.employees;
+  const InventoryView = retriedScreens.inventory || DEFAULT_LAZY_SCREENS.inventory;
+  const OpeningBalanceView = retriedScreens['opening-balance'] || DEFAULT_LAZY_SCREENS['opening-balance'];
+  const OrdersView = retriedScreens.orders || DEFAULT_LAZY_SCREENS.orders;
+  const QrScannerModal = retriedScreens['qr-scanner'] || DEFAULT_LAZY_SCREENS['qr-scanner'];
+  const ReportsView = retriedScreens.reports || DEFAULT_LAZY_SCREENS.reports;
+  const SettingsView = retriedScreens.settings || DEFAULT_LAZY_SCREENS.settings;
+  const TasksCalendarView = retriedScreens.tasks || DEFAULT_LAZY_SCREENS.tasks;
   const [state, setState] = useState<ErpState>(() => INITIAL_ERP_STATE);
   const [pendingQueue, setPendingQueue] = useState<PendingSyncOperation[]>([]);
   const [loadedFromServer, setLoadedFromServer] = useState(true);
@@ -1169,12 +1303,12 @@ export default function App() {
             }
 
             lastSnapshotFromCacheRef.current = false;
-            const emptySeedHash = computeBusinessStateHash(INITIAL_ERP_STATE);
+            const emptySeedSerialized = serializeStateSectionHashes(INITIAL_ERP_STATE);
             remoteSyncRevisionRef.current = 0;
             syncedRevisionRef.current = 0;
-            lastSyncedJsonRef.current = emptySeedHash;
-            lastSyncedDocsRef.current = computeSectionHashes(INITIAL_ERP_STATE);
-            lastSyncedTotalChunksRef.current = serializeStateSectionHashes(INITIAL_ERP_STATE).sectionTotalChunks;
+            lastSyncedJsonRef.current = emptySeedSerialized.businessJson;
+            lastSyncedDocsRef.current = emptySeedSerialized.sectionHashes;
+            lastSyncedTotalChunksRef.current = emptySeedSerialized.sectionTotalChunks;
 
             serverConfirmedOnceRef.current = true;
             setServerConfirmed(true);
@@ -1373,10 +1507,10 @@ export default function App() {
               localEditBaseRevisionRef.current = serverSnapshot.syncRevision;
             } else if (serverConfirmedEmpty) {
               lastSnapshotFromCacheRef.current = false;
-              const emptyHash = computeBusinessStateHash(INITIAL_ERP_STATE);
-              lastSyncedJsonRef.current = emptyHash;
-              lastSyncedDocsRef.current = computeSectionHashes(INITIAL_ERP_STATE);
-              lastSyncedTotalChunksRef.current = serializeStateSectionHashes(INITIAL_ERP_STATE).sectionTotalChunks;
+              const emptySerialized = serializeStateSectionHashes(INITIAL_ERP_STATE);
+              lastSyncedJsonRef.current = emptySerialized.businessJson;
+              lastSyncedDocsRef.current = emptySerialized.sectionHashes;
+              lastSyncedTotalChunksRef.current = emptySerialized.sectionTotalChunks;
               remoteSyncRevisionRef.current = 0;
               syncedRevisionRef.current = 0;
               localEditBaseRevisionRef.current = 0;
@@ -3621,11 +3755,17 @@ export default function App() {
     mode: 'Due Collection' | 'Customer Advance';
     paymentAccountCode: string;
     paymentSplits?: Array<{ accountCode: string; amount: number }>;
+    allocations?: DueAllocationInput[];
   }) => {
     if (!requireAction(activePerms.actions.canCollectPayments, 'collect customer payments')) return;
+    let successMsg = '';
+    let blockedMsg = '';
     commitState((prev) => {
       const cust = prev.customers.find((c) => c.id === params.customerId);
-      if (!cust) return prev;
+      if (!cust) {
+        blockedMsg = 'Customer not found.';
+        return prev;
+      }
       const splits = normalizePaymentSplits({
         accounts: prev.accounts,
         paymentSplits: params.paymentSplits,
@@ -3633,28 +3773,73 @@ export default function App() {
         fallbackAmount: params.amount,
       });
       const totalCollected = Number(splits.reduce((s, x) => s + x.amount, 0).toFixed(2));
-      if (totalCollected <= 0) return prev;
+      if (totalCollected <= 0) {
+        blockedMsg = 'Enter a payment amount greater than zero.';
+        return prev;
+      }
 
       const creditCode = params.mode === 'Due Collection' ? '1100' : '2100';
       const creditAcc = prev.accounts.find((a) => a.code === creditCode);
-      if (!creditAcc) return prev;
+      if (!creditAcc) {
+        blockedMsg = `Required account (${creditCode}) is missing from Chart of Accounts.`;
+        return prev;
+      }
 
-      const splitNote = splits.map((s) => `${s.accountName}: ${s.amount}`).join(', ');
+      let nextOrders = prev.orders;
+      let nextInvoices = prev.invoices;
+      let postedAmount = totalCollected;
+      let postedSplits = splits;
+      let allocNote = '';
+
+      if (params.mode === 'Due Collection') {
+        const allocResult = allocateCustomerDueCollection({
+          customerId: cust.id,
+          customerOutstandingBalance: cust.outstandingBalance,
+          amount: totalCollected,
+          orders: prev.orders,
+          invoices: prev.invoices,
+          splits,
+          allocations: params.allocations,
+        });
+        if (allocResult.appliedTotal <= 0) {
+          blockedMsg =
+            params.allocations && params.allocations.length > 0
+              ? 'No unpaid non-cancelled orders or invoices matched the selected allocation.'
+              : `${cust.name} has no unpaid non-cancelled orders or due balance to collect against.`;
+          return prev;
+        }
+        postedAmount = allocResult.appliedTotal;
+        postedSplits = normalizePaymentSplits({
+          accounts: prev.accounts,
+          paymentSplits: params.paymentSplits,
+          fallbackAccountCode: params.paymentAccountCode,
+          fallbackAmount: postedAmount,
+          capTotal: postedAmount,
+        });
+        nextOrders = allocResult.orders;
+        nextInvoices = allocResult.invoices;
+        allocNote = allocResult.summaryText ? ` · Applied to ${allocResult.summaryText}` : '';
+        if (allocResult.unallocatedAmount > 0.01) {
+          blockedMsg = '';
+        }
+      }
+
+      const splitNote = postedSplits.map((s) => `${s.accountName}: ${s.amount}`).join(', ');
       const je = buildJournalEntry({
         id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
         date: new Date().toISOString(),
         reference: cust.id,
-        description: `${params.mode} from ${cust.name} (${splitNote})`,
+        description: `${params.mode} from ${cust.name} (${splitNote})${allocNote}`,
         category: params.mode === 'Due Collection' ? 'Collection' : 'Advance',
         createdBy: activeUserName,
         lines: [
-          ...splits.map((s) => ({
+          ...postedSplits.map((s) => ({
             accountCode: s.accountCode,
             accountName: s.accountName || s.accountCode,
             debit: s.amount,
             credit: 0,
           })),
-          { accountCode: creditAcc.code, accountName: creditAcc.name, debit: 0, credit: totalCollected },
+          { accountCode: creditAcc.code, accountName: creditAcc.name, debit: 0, credit: postedAmount },
         ],
       });
 
@@ -3665,11 +3850,11 @@ export default function App() {
               ...c,
               outstandingBalance:
                 params.mode === 'Due Collection'
-                  ? Math.max(0, Number((c.outstandingBalance - totalCollected).toFixed(2)))
+                  ? Math.max(0, Number((c.outstandingBalance - postedAmount).toFixed(2)))
                   : c.outstandingBalance,
               advanceBalance:
                 params.mode === 'Customer Advance'
-                  ? Number((c.advanceBalance + totalCollected).toFixed(2))
+                  ? Number((c.advanceBalance + postedAmount).toFixed(2))
                   : c.advanceBalance,
             }
           : c
@@ -3681,18 +3866,27 @@ export default function App() {
         action: params.mode === 'Due Collection' ? 'DUE_COLLECTED' : 'ADVANCE_RECEIVED',
         module: 'Customers',
         recordId: cust.id,
-        summary: `${params.mode} ${prev.settings.currencySymbol} ${totalCollected} for ${cust.name} (${splitNote})`,
+        summary: `${params.mode} ${prev.settings.currencySymbol} ${postedAmount} for ${cust.name} (${splitNote})${allocNote}`,
         afterValue: je,
       });
+
+      successMsg =
+        params.mode === 'Due Collection'
+          ? `Collected ${prev.settings.currencySymbol} ${postedAmount} from ${cust.name}${allocNote}`
+          : `Recorded advance ${prev.settings.currencySymbol} ${postedAmount} for ${cust.name}`;
 
       return {
         ...prev,
         accounts: nextAccounts,
         customers: nextCustomers,
+        orders: nextOrders,
+        invoices: nextInvoices,
         journalEntries: [je, ...prev.journalEntries],
         blackBox: [bb, ...prev.blackBox],
       };
     });
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (successMsg) showToast(successMsg, 'success');
   };
 
   const handleCreateOrder = (params: {
@@ -3722,6 +3916,7 @@ export default function App() {
     initialPaidAmount: number;
     paymentAccountCode: string;
     paymentSplits?: Array<{ accountCode: string; amount: number }>;
+    advanceAmountToUse?: number;
   }) => {
     if (!requireAction(activePerms.actions.canCreateOrders, 'create retail orders')) return;
     commitState((prev) => {
@@ -3818,16 +4013,26 @@ export default function App() {
         Math.min(subtotal + extra, Math.max(0, Number(params.orderDiscount) || 0)).toFixed(2)
       );
       const totalAmount = Math.max(0, Number((subtotal - clampedOrderDiscount + extra).toFixed(2)));
+      const advanceAvailable = Math.max(0, Number((cust.advanceBalance || 0).toFixed(2)));
+      const advanceApplied = Number(
+        Math.min(
+          advanceAvailable,
+          totalAmount,
+          Math.max(0, Number(params.advanceAmountToUse || 0))
+        ).toFixed(2)
+      );
+      const remainingAfterAdvance = Math.max(0, Number((totalAmount - advanceApplied).toFixed(2)));
       const normalizedSplits = normalizePaymentSplits({
         accounts: prev.accounts,
         paymentSplits: params.paymentSplits,
         fallbackAccountCode: params.paymentAccountCode,
         fallbackAmount: params.initialPaidAmount,
-        capTotal: totalAmount,
+        capTotal: remainingAfterAdvance,
       });
-      const paidAmount = Number(
+      const cashPaidAmount = Number(
         normalizedSplits.reduce((s, sp) => s + sp.amount, 0).toFixed(2)
       );
+      const paidAmount = Number((cashPaidAmount + advanceApplied).toFixed(2));
       const dueAmount = Number((totalAmount - paidAmount).toFixed(2));
 
       const stage: OrderStage = params.physicallyReceived ? 'Received' : 'Not yet received';
@@ -3860,6 +4065,7 @@ export default function App() {
         addAdditionalToOrder: params.addAdditionalToOrder,
         totalAmount,
         paidAmount,
+        advanceAppliedAmount: advanceApplied > 0 ? advanceApplied : undefined,
         paymentSplits: normalizedSplits.length > 0 ? normalizedSplits : undefined,
         notes: params.notes,
         invoiceId,
@@ -3892,6 +4098,8 @@ export default function App() {
         grandTotal: totalAmount,
         paidAmount,
         dueAmount,
+        advanceAppliedAmount: advanceApplied > 0 ? advanceApplied : undefined,
+        status: 'Active',
         paymentTerms: 'Due on Delivery',
         paymentMode: derivePaymentModeLabel(paidAmount, totalAmount, normalizedSplits),
         termsAndConditions: prev.settings.invoiceTerms,
@@ -3904,8 +4112,9 @@ export default function App() {
         companyPhoneSnapshot: prev.settings.companyPhone,
       };
 
-      // Double-entry Journal Posting (supports multi-method split payments)
+      // Double-entry Journal Posting (supports customer advance use + multi-method split payments)
       const arAcc = prev.accounts.find((a) => a.code === '1100');
+      const advAcc = prev.accounts.find((a) => a.code === '2100');
       const revAcc = prev.accounts.find((a) => a.code === '4010');
       const jeLines = [];
       for (const sp of normalizedSplits) {
@@ -3918,6 +4127,14 @@ export default function App() {
           });
         }
       }
+      if (advanceApplied > 0 && advAcc) {
+        jeLines.push({
+          accountCode: advAcc.code,
+          accountName: advAcc.name,
+          debit: advanceApplied,
+          credit: 0,
+        });
+      }
       if (dueAmount > 0 && arAcc) {
         jeLines.push({ accountCode: arAcc.code, accountName: arAcc.name, debit: dueAmount, credit: 0 });
       }
@@ -3928,10 +4145,14 @@ export default function App() {
       let nextAccounts = prev.accounts;
       let nextJournals = prev.journalEntries;
       if (jeLines.length >= 2) {
-        const splitDesc =
-          normalizedSplits.length > 0
-            ? ` · Paid via ${normalizedSplits.map((s) => `${s.accountName} ${s.amount}`).join(' + ')}`
-            : '';
+        const payParts: string[] = [];
+        if (normalizedSplits.length > 0) {
+          payParts.push(normalizedSplits.map((s) => `${s.accountName} ${s.amount}`).join(' + '));
+        }
+        if (advanceApplied > 0) {
+          payParts.push(`Advance Used ${advanceApplied}`);
+        }
+        const splitDesc = payParts.length > 0 ? ` · Paid via ${payParts.join(' + ')}` : '';
         const je = buildJournalEntry({
           id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
           date: invoiceIssuedAt,
@@ -3947,7 +4168,11 @@ export default function App() {
 
       const nextCustomers = prev.customers.map((c) =>
         c.id === cust.id
-          ? { ...c, outstandingBalance: Number((c.outstandingBalance + dueAmount).toFixed(2)) }
+          ? {
+              ...c,
+              outstandingBalance: Number((c.outstandingBalance + dueAmount).toFixed(2)),
+              advanceBalance: Math.max(0, Number((c.advanceBalance - advanceApplied).toFixed(2))),
+            }
           : c
       );
 
@@ -4161,10 +4386,16 @@ export default function App() {
     paymentSplits?: Array<{ accountCode: string; amount: number }>
   ) => {
     if (!requireAction(activePerms.actions.canCollectPayments, 'collect order payments')) return;
+    let blockedMsg = '';
+    let successMsg = '';
     commitState((prev) => {
       const ord = prev.orders.find((o) => o.id === orderId);
       const arAcc = prev.accounts.find((a) => a.code === '1100');
       if (!ord || !arAcc) return prev;
+      if (isCancelledOrder(ord)) {
+        blockedMsg = `Cannot collect payment on cancelled order ${orderId}.`;
+        return prev;
+      }
 
       const remainingDue = Math.max(0, Number((ord.totalAmount - ord.paidAmount).toFixed(2)));
       const splits = normalizePaymentSplits({
@@ -4238,6 +4469,7 @@ export default function App() {
         afterValue: je,
       });
 
+      successMsg = `Collected ${prev.settings.currencySymbol} ${applied} for ${orderId}`;
       return {
         ...prev,
         accounts: nextAccounts,
@@ -4248,6 +4480,113 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (successMsg) showToast(successMsg, 'success');
+  };
+
+  const handleCancelOrder = (params: {
+    orderId: string;
+    cancelDate: string;
+    reason: string;
+    refundMode: 'refund' | 'advance';
+    refundAccountCode?: string;
+    refundSplits?: Array<{ accountCode: string; amount: number }>;
+  }) => {
+    if (!requireAction(activePerms.actions.canCreateOrders, 'cancel orders')) return;
+    let blockedMsg = '';
+    let successMsg = '';
+    commitState((prev) => {
+      const ord = prev.orders.find((o) => o.id === params.orderId);
+      if (!ord) {
+        blockedMsg = `Order ${params.orderId} not found.`;
+        return prev;
+      }
+      const linkedInv = prev.invoices.find(
+        (inv) => inv.id === ord.invoiceId || inv.orderId === ord.id
+      );
+      const cust = prev.customers.find((c) => c.id === ord.customerId);
+      const plan = buildOrderCancellationPlan({
+        order: ord,
+        invoice: linkedInv,
+        customer: cust,
+        accounts: prev.accounts,
+        journalEntries: prev.journalEntries,
+        journalId: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
+        cancelDateIso: dateInputToIso(params.cancelDate),
+        reason: params.reason,
+        refundMode: params.refundMode,
+        refundAccountCode: params.refundAccountCode,
+        refundSplits: params.refundSplits,
+        userName: activeUserName,
+      });
+
+      if (!plan.ok || !plan.updatedOrder) {
+        blockedMsg = plan.error || `Could not cancel order ${params.orderId}.`;
+        return prev;
+      }
+
+      const nextJournals = plan.reversingJournal
+        ? [plan.reversingJournal, ...prev.journalEntries]
+        : prev.journalEntries;
+      const nextAccounts = plan.reversingJournal
+        ? applyJournalToAccounts(prev.accounts, plan.reversingJournal)
+        : prev.accounts;
+
+      const nextOrders = prev.orders.map((o) =>
+        o.id === params.orderId ? plan.updatedOrder! : o
+      );
+      const nextInvoices = plan.updatedInvoice
+        ? prev.invoices.map((inv) =>
+            inv.id === plan.updatedInvoice!.id ? plan.updatedInvoice! : inv
+          )
+        : prev.invoices;
+      const nextCustomers = plan.updatedCustomer
+        ? prev.customers.map((c) =>
+            c.id === plan.updatedCustomer!.id ? plan.updatedCustomer! : c
+          )
+        : prev.customers;
+      const nextTasks = prev.tasks.map((t) =>
+        t.autoGenerated && t.linkedRecordId === params.orderId
+          ? { ...t, status: 'Completed' as const, title: `[Cancelled] ${t.title}` }
+          : t
+      );
+
+      const modeSummary =
+        plan.cashPaid > 0
+          ? params.refundMode === 'refund'
+            ? `refunded ${prev.settings.currencySymbol} ${plan.refundAmount}`
+            : `kept ${prev.settings.currencySymbol} ${plan.cashPaid} as customer advance`
+          : plan.alreadyFullyReversed
+            ? 'already reversed in ledger — no extra reversal or refund posted'
+            : !plan.reversingJournal
+              ? 'no posted ledger balance left to reverse'
+              : 'unpaid order voided';
+
+      const bb = createBlackBoxEvent(prev.blackBox, {
+        user: activeUserName,
+        role: currentUserRole,
+        action: 'ORDER_CANCELLED',
+        module: 'Orders',
+        recordId: params.orderId,
+        summary: `Cancelled order ${params.orderId} (${ord.customerName}) · ${modeSummary} · ${params.reason || 'No reason specified'}`,
+        beforeValue: ord,
+        afterValue: plan.updatedOrder,
+      });
+
+      successMsg = `Order ${params.orderId} cancelled (${modeSummary})`;
+      return {
+        ...prev,
+        orders: nextOrders,
+        invoices: nextInvoices,
+        customers: nextCustomers,
+        journalEntries: nextJournals,
+        accounts: nextAccounts,
+        tasks: nextTasks,
+        blackBox: [bb, ...prev.blackBox],
+      };
+    });
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (successMsg) showToast(successMsg, 'success');
   };
 
   // --- CORPORATE HANDLERS ---
@@ -5142,9 +5481,31 @@ export default function App() {
 
   const handleReverseJournal = (entryId: string) => {
     if (!requireAction(activePerms.actions.canPostAccounting, 'reverse journal entries')) return;
+    let blockedMsg = '';
+    let successMsg = '';
     commitState((prev) => {
       const orig = prev.journalEntries.find((j) => j.id === entryId);
-      if (!orig || orig.reversedByEntryId) return prev;
+      if (!orig) {
+        blockedMsg = `Journal entry ${entryId} not found.`;
+        return prev;
+      }
+      if (orig.reversedByEntryId) {
+        blockedMsg = `Journal entry ${entryId} is already reversed by ${orig.reversedByEntryId}.`;
+        return prev;
+      }
+      const linked = findLinkedOrderOrInvoiceForJournal(
+        orig,
+        prev.orders,
+        prev.invoices,
+        prev.journalEntries
+      );
+      if (linked) {
+        blockedMsg =
+          linked.type === 'order'
+            ? `Blocked: ${entryId} is linked to Order ${linked.id}. Use Cancel Order or Edit Order instead.`
+            : `Blocked: ${entryId} is linked to Invoice ${linked.id}. Edit or void the invoice instead.`;
+        return prev;
+      }
 
       const revId = formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length);
       const reversal = buildJournalEntry({
@@ -5179,6 +5540,7 @@ export default function App() {
         afterValue: reversal,
       });
 
+      successMsg = `Reversed journal ${orig.id} via ${revId}`;
       return {
         ...prev,
         accounts: applyJournalToAccounts(prev.accounts, reversal),
@@ -5186,6 +5548,8 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (successMsg) showToast(successMsg, 'success');
   };
 
   const handleAddAccount = (
@@ -5266,13 +5630,21 @@ export default function App() {
 
   const handleDeleteAccount = (accountCode: string) => {
     if (!requireAction(activePerms.actions.canPostAccounting, 'delete ledger accounts')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.accounts.find((a) => a.code === accountCode);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = `Account ${accountCode} not found.`;
+        return prev;
+      }
       const hasJournals = prev.journalEntries.some((j) =>
         j.lines.some((l) => l.accountCode === accountCode)
       );
-      if (hasJournals || Math.abs(target.balance) > 0.009) return prev;
+      if (hasJournals || Math.abs(target.balance) > 0.009) {
+        blockedMsg = `Cannot delete account ${accountCode} because it has journal history or a non-zero balance.`;
+        return prev;
+      }
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -5282,6 +5654,7 @@ export default function App() {
         summary: `Deleted unused ledger account ${accountCode} · ${target.name}`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         accounts: prev.accounts.filter((a) => a.code !== accountCode),
@@ -5294,7 +5667,8 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Account removed.');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Account removed.');
   };
 
   const handleDeactivateAccount = (accountCode: string) => {
@@ -5480,48 +5854,78 @@ export default function App() {
     date?: string;
   }) => {
     if (!requireAction(activePerms.actions.canManagePayrollExpenses, 'process payroll')) return;
+    let blockedMsg = '';
+    let successMsg = '';
     commitState((prev) => {
       const emp = prev.employees.find((e) => e.id === params.employeeId);
-      const payAcc = prev.accounts.find((a) => a.code === params.paymentAccountCode);
-      const salaryExpAcc = prev.accounts.find((a) => a.code === '5020');
-      if (!emp || !payAcc || !salaryExpAcc) return prev;
+      if (!emp) {
+        blockedMsg = 'Employee not found.';
+        return prev;
+      }
 
-      const netPaid = Math.max(0, Number((params.grossAmount - params.deductionAmount).toFixed(2)));
       const recDate = params.date ? dateInputToIso(params.date) : new Date().toISOString();
+      const recId = formatSequentialDeviceId('PAY', 201 + prev.payrollRecords.length);
+      const posting = buildPayrollPosting({
+        accounts: prev.accounts,
+        employee: emp,
+        type: params.type,
+        grossAmount: params.grossAmount,
+        deductionAmount: params.deductionAmount,
+        paymentAccountCode: params.paymentAccountCode,
+        journalId: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
+        dateIso: recDate,
+        reference: recId,
+        createdBy: activeUserName,
+        note: params.note,
+      });
+
+      if (!posting.ok) {
+        blockedMsg = posting.error || 'Could not post payroll entry.';
+        return prev;
+      }
+
       const rec: PayrollRecord = {
-        id: formatSequentialDeviceId('PAY', 201 + prev.payrollRecords.length),
+        id: recId,
         employeeId: emp.id,
         employeeName: emp.name,
         date: recDate,
         type: params.type,
         grossAmount: params.grossAmount,
         deductionAmount: params.deductionAmount,
-        netPaid,
+        netPaid: posting.netPaid,
         paymentAccountCode: params.paymentAccountCode,
         note: params.note,
       };
 
-      const je = buildJournalEntry({
-        id: formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
-        date: rec.date,
-        reference: rec.id,
-        description: `Payroll (${params.type}): ${emp.name}`,
-        category: 'Payroll',
-        createdBy: activeUserName,
-        lines: [
-          { accountCode: salaryExpAcc.code, accountName: salaryExpAcc.name, debit: netPaid, credit: 0 },
-          { accountCode: payAcc.code, accountName: payAcc.name, debit: 0, credit: netPaid },
-        ],
-      });
+      const nextAccounts = posting.journalEntry
+        ? applyJournalToAccounts(
+            prev.accounts.some((a) => a.code === '1400')
+              ? prev.accounts
+              : [
+                  ...prev.accounts,
+                  {
+                    code: '1400',
+                    name: 'Staff Advances Receivable',
+                    type: 'Asset' as AccountType,
+                    balance: 0,
+                    isSystem: true,
+                  },
+                ],
+            posting.journalEntry
+          )
+        : prev.accounts;
+      const nextJournals = posting.journalEntry
+        ? [posting.journalEntry, ...prev.journalEntries]
+        : prev.journalEntries;
 
       const nextEmployees = prev.employees.map((e) =>
         e.id === emp.id
           ? {
               ...e,
-              advanceBalance:
-                params.type === 'Advance'
-                  ? e.advanceBalance + netPaid
-                  : Math.max(0, e.advanceBalance - params.deductionAmount),
+              advanceBalance: Math.max(
+                0,
+                Number((e.advanceBalance + posting.advanceDelta).toFixed(2))
+              ),
             }
           : e
       );
@@ -5532,19 +5936,31 @@ export default function App() {
         action: 'PAYROLL_POSTED',
         module: 'Employees',
         recordId: rec.id,
-        summary: `Posted ${params.type} ${prev.settings.currencySymbol} ${netPaid} for ${emp.name}`,
+        summary:
+          params.type === 'Advance'
+            ? `Posted Staff Advance (Receivable 1400) ${prev.settings.currencySymbol} ${posting.netPaid} for ${emp.name}`
+            : `Posted ${params.type} ${prev.settings.currencySymbol} ${posting.netPaid} for ${emp.name}${
+                posting.advanceRecovered > 0 ? ` (Adv recovered ${posting.advanceRecovered})` : ''
+              }`,
         afterValue: rec,
       });
+
+      successMsg =
+        params.type === 'Advance'
+          ? `Recorded staff advance receivable ${prev.settings.currencySymbol} ${posting.netPaid} for ${emp.name}`
+          : `Posted ${params.type} for ${emp.name}`;
 
       return {
         ...prev,
         employees: nextEmployees,
         payrollRecords: [rec, ...prev.payrollRecords],
-        accounts: applyJournalToAccounts(prev.accounts, je),
-        journalEntries: [je, ...prev.journalEntries],
+        accounts: nextAccounts,
+        journalEntries: nextJournals,
         blackBox: [bb, ...prev.blackBox],
       };
     });
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (successMsg) showToast(successMsg, 'success');
   };
 
   const handlePostExpense = (params: {
@@ -5814,15 +6230,23 @@ export default function App() {
     ) {
       return;
     }
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.customers.find((c) => c.id === customerId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = 'Customer not found.';
+        return prev;
+      }
       const hasLinked =
         prev.orders.some((o) => o.customerId === customerId) ||
         prev.invoices.some((i) => i.customerId === customerId) ||
         target.outstandingBalance > 0 ||
         target.advanceBalance > 0;
-      if (hasLinked) return prev;
+      if (hasLinked) {
+        blockedMsg = `Cannot delete ${target.name} because they have linked orders, invoices, or balances.`;
+        return prev;
+      }
 
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
@@ -5833,6 +6257,7 @@ export default function App() {
         summary: `Deleted retail customer ${target.name} (${customerId})`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         customers: prev.customers.filter((c) => c.id !== customerId),
@@ -5840,7 +6265,8 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Customer deleted');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Customer deleted');
   };
 
   const handleDeactivateCustomer = (customerId: string) => {
@@ -5925,9 +6351,18 @@ export default function App() {
 
   const handleDeleteOrder = (orderId: string) => {
     if (!requireAction(activePerms.actions.canCreateOrders, 'delete retail orders')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const ord = prev.orders.find((o) => o.id === orderId);
-      if (!ord || ord.paidAmount > 0 || Boolean(ord.invoiceId) || ord.isOpening) return prev;
+      if (!ord) {
+        blockedMsg = `Order ${orderId} not found.`;
+        return prev;
+      }
+      if (ord.paidAmount > 0 || Boolean(ord.invoiceId) || ord.isOpening || isCancelledOrder(ord)) {
+        blockedMsg = `Order ${orderId} is posted or invoiced and cannot be deleted. Use Cancel Order instead.`;
+        return prev;
+      }
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -5937,6 +6372,7 @@ export default function App() {
         summary: `Deleted unposted retail order ${orderId} (${ord.customerName})`,
         beforeValue: ord,
       });
+      didDelete = true;
       return {
         ...prev,
         orders: prev.orders.filter((o) => o.id !== orderId),
@@ -5944,20 +6380,29 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast(`Order ${orderId} deleted`);
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast(`Order ${orderId} deleted`);
   };
 
   const handleDeleteCorporate = (corpId: string) => {
     if (!requireAction(activePerms.actions.canManageCorporate, 'delete corporate accounts')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.corporateCustomers.find((c) => c.id === corpId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = 'Corporate account not found.';
+        return prev;
+      }
       const hasLinked =
         prev.corporateMovements.some((m) => m.corporateId === corpId) ||
         prev.invoices.some((i) => i.corporateId === corpId) ||
         target.outstandingBalance > 0 ||
         target.advanceBalance > 0;
-      if (hasLinked) return prev;
+      if (hasLinked) {
+        blockedMsg = `Cannot delete ${target.name} because it has linked movements, invoices, or balances.`;
+        return prev;
+      }
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -5967,13 +6412,15 @@ export default function App() {
         summary: `Deleted corporate account ${target.name} (${corpId})`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         corporateCustomers: prev.corporateCustomers.filter((c) => c.id !== corpId),
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Corporate account deleted');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Corporate account deleted');
   };
 
   const handleDeactivateCorporate = (corpId: string) => {
@@ -6116,11 +6563,19 @@ export default function App() {
 
   const handleDeleteChemical = (chemId: string) => {
     if (!requireAction(activePerms.actions.canAdjustInventory, 'delete chemical items')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.chemicals.find((c) => c.id === chemId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = 'Chemical item not found.';
+        return prev;
+      }
       const hasMovements = prev.stockMovements.some((m) => m.itemId === chemId);
-      if (hasMovements) return prev;
+      if (hasMovements) {
+        blockedMsg = `Cannot delete ${target.name} because it has stock movement history.`;
+        return prev;
+      }
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -6130,13 +6585,15 @@ export default function App() {
         summary: `Deleted chemical item ${target.name}`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         chemicals: prev.chemicals.filter((c) => c.id !== chemId),
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Chemical item deleted');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Chemical item deleted');
   };
 
   const handleDeactivateChemical = (chemId: string) => {
@@ -6164,9 +6621,18 @@ export default function App() {
 
   const handleDeleteSupplier = (supplierId: string) => {
     if (!requireAction(activePerms.actions.canAdjustInventory, 'delete suppliers')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.suppliers.find((s) => s.id === supplierId);
-      if (!target || target.dueBalance > 0) return prev;
+      if (!target) {
+        blockedMsg = 'Supplier not found.';
+        return prev;
+      }
+      if (target.dueBalance > 0) {
+        blockedMsg = `Cannot delete ${target.name} while due balance is greater than zero.`;
+        return prev;
+      }
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -6176,13 +6642,15 @@ export default function App() {
         summary: `Deleted supplier ${target.name}`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         suppliers: prev.suppliers.filter((s) => s.id !== supplierId),
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Supplier deleted');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Supplier deleted');
   };
 
   const handleDeactivateSupplier = (supplierId: string) => {
@@ -6210,11 +6678,19 @@ export default function App() {
 
   const handleDeleteEmployee = (empId: string) => {
     if (!requireAction(activePerms.actions.canManagePayrollExpenses, 'delete staff records')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.employees.find((e) => e.id === empId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = 'Employee record not found.';
+        return prev;
+      }
       const hasPayroll = prev.payrollRecords.some((r) => r.employeeId === empId);
-      if (hasPayroll || target.advanceBalance > 0 || target.salaryDue > 0) return prev;
+      if (hasPayroll || target.advanceBalance > 0 || target.salaryDue > 0) {
+        blockedMsg = `Cannot delete ${target.name} because they have payroll history or open balances.`;
+        return prev;
+      }
       const bb = createBlackBoxEvent(prev.blackBox, {
         user: activeUserName,
         role: currentUserRole,
@@ -6224,13 +6700,15 @@ export default function App() {
         summary: `Deleted employee record ${target.name}`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         employees: prev.employees.filter((e) => e.id !== empId),
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Staff record deleted');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Staff record deleted');
   };
 
   const handleDeactivateEmployee = (empId: string) => {
@@ -7771,9 +8249,20 @@ export default function App() {
 
   const handleOwnerDeleteCorporateMovement = (movId: string) => {
     if (!requireAction(currentUser?.role === 'Owner', 'delete corporate movements')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.corporateMovements.find((m) => m.id === movId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = `Corporate movement ${movId} not found.`;
+        return prev;
+      }
+      if (isBilledCorporateMovement(target)) {
+        blockedMsg = `Blocked: movement ${movId} is already billed${
+          target.invoiceId ? ` on invoice ${target.invoiceId}` : ''
+        } and cannot be deleted.`;
+        return prev;
+      }
       const nextMovements = recomputeCorporateMovementsPending(
         prev.corporateMovements.filter((m) => m.id !== movId)
       );
@@ -7786,13 +8275,15 @@ export default function App() {
         summary: `Owner deleted corporate movement ${movId} (${target.event} ${Math.abs(target.qtyDelta)} ${target.productName})`,
         beforeValue: target,
       });
+      didDelete = true;
       return {
         ...prev,
         corporateMovements: nextMovements,
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast('Corporate movement deleted');
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast('Corporate movement deleted');
   };
 
   const handleOwnerCreateCustomInvoice = (params: {
@@ -8248,12 +8739,30 @@ export default function App() {
     const totalDebit = Number(updated.lines.reduce((s, l) => s + Number(l.debit || 0), 0).toFixed(2));
     const totalCredit = Number(updated.lines.reduce((s, l) => s + Number(l.credit || 0), 0).toFixed(2));
     if (updated.lines.length < 2 || Math.abs(totalDebit - totalCredit) > 0.01) {
-      showToast(`Journal must balance (Debit ${totalDebit} != Credit ${totalCredit})`);
+      showToast(`Journal must balance (Debit ${totalDebit} != Credit ${totalCredit})`, 'warning');
       return;
     }
+    let didUpdate = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.journalEntries.find((j) => j.id === entryId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = `Journal entry ${entryId} not found.`;
+        return prev;
+      }
+      const linked = findLinkedOrderOrInvoiceForJournal(
+        target,
+        prev.orders,
+        prev.invoices,
+        prev.journalEntries
+      );
+      if (linked) {
+        blockedMsg =
+          linked.type === 'order'
+            ? `Blocked: ${entryId} is linked to Order ${linked.id}. Edit or cancel the order instead.`
+            : `Blocked: ${entryId} is linked to Invoice ${linked.id}. Edit or void the invoice instead.`;
+        return prev;
+      }
       const cleanLines = updated.lines.map((l) => {
         const acc = prev.accounts.find((a) => a.code === l.accountCode);
         return {
@@ -8285,6 +8794,7 @@ export default function App() {
         afterValue: edited,
       });
 
+      didUpdate = true;
       return {
         ...prev,
         journalEntries: nextJournals,
@@ -8292,14 +8802,33 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast(`Journal entry ${entryId} updated`);
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didUpdate) showToast(`Journal entry ${entryId} updated`);
   };
 
   const handleOwnerDeleteJournal = (entryId: string) => {
     if (!requireAction(currentUser?.role === 'Owner', 'delete journal entries (Owner only)')) return;
+    let didDelete = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const target = prev.journalEntries.find((j) => j.id === entryId);
-      if (!target) return prev;
+      if (!target) {
+        blockedMsg = `Journal entry ${entryId} not found.`;
+        return prev;
+      }
+      const linked = findLinkedOrderOrInvoiceForJournal(
+        target,
+        prev.orders,
+        prev.invoices,
+        prev.journalEntries
+      );
+      if (linked) {
+        blockedMsg =
+          linked.type === 'order'
+            ? `Blocked: ${entryId} is linked to Order ${linked.id}. Cancel or edit the order instead.`
+            : `Blocked: ${entryId} is linked to Invoice ${linked.id}. Edit or void the invoice instead.`;
+        return prev;
+      }
       const nextJournals = prev.journalEntries
         .filter((j) => j.id !== entryId)
         .map((j) => (j.reversedByEntryId === entryId ? { ...j, reversedByEntryId: undefined } : j));
@@ -8315,6 +8844,7 @@ export default function App() {
         beforeValue: target,
       });
 
+      didDelete = true;
       return {
         ...prev,
         journalEntries: nextJournals,
@@ -8322,7 +8852,8 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast(`Journal ${entryId} deleted`);
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didDelete) showToast(`Journal ${entryId} deleted`);
   };
 
   const handleOwnerAdjustAccountBalance = (params: {
@@ -8605,17 +9136,49 @@ export default function App() {
     }
   ) => {
     if (!requireAction(currentUser?.role === 'Owner', 'customize payroll entries (Owner only)')) return;
+    let didUpdate = false;
+    let blockedMsg = '';
     commitState((prev) => {
       const oldRec = prev.payrollRecords.find((r) => r.id === recId);
-      if (!oldRec) return prev;
-      const payAcc = prev.accounts.find((a) => a.code === updated.paymentAccountCode);
-      const salaryExpAcc = prev.accounts.find((a) => a.code === '5020');
-      if (!payAcc || !salaryExpAcc) return prev;
+      if (!oldRec) {
+        blockedMsg = `Payroll record ${recId} not found.`;
+        return prev;
+      }
+      const emp = prev.employees.find((e) => e.id === oldRec.employeeId);
+      if (!emp) {
+        blockedMsg = 'Employee not found for this payroll record.';
+        return prev;
+      }
 
       const gross = Math.max(0, Number(updated.grossAmount) || 0);
       const ded = Math.max(0, Number(updated.deductionAmount) || 0);
-      const netPaid = Math.max(0, Number((gross - ded).toFixed(2)));
       const dateIso = dateInputToIso(updated.date);
+
+      // Temporarily back out old record's advance effect before computing new posting
+      const baseAdv =
+        oldRec.type === 'Advance'
+          ? Math.max(0, emp.advanceBalance - oldRec.netPaid)
+          : Math.max(0, emp.advanceBalance + oldRec.deductionAmount);
+
+      const existingJe = prev.journalEntries.find((j) => j.reference === recId);
+      const posting = buildPayrollPosting({
+        accounts: prev.accounts,
+        employee: { ...emp, advanceBalance: baseAdv },
+        type: updated.type,
+        grossAmount: gross,
+        deductionAmount: ded,
+        paymentAccountCode: updated.paymentAccountCode,
+        journalId: existingJe?.id || formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
+        dateIso,
+        reference: recId,
+        createdBy: activeUserName,
+        note: updated.note,
+      });
+
+      if (!posting.ok) {
+        blockedMsg = posting.error || `Could not update payroll ${recId}.`;
+        return prev;
+      }
 
       const nextRec: PayrollRecord = {
         ...oldRec,
@@ -8623,35 +9186,20 @@ export default function App() {
         type: updated.type,
         grossAmount: gross,
         deductionAmount: ded,
-        netPaid,
+        netPaid: posting.netPaid,
         paymentAccountCode: updated.paymentAccountCode,
         note: updated.note,
       };
 
-      const nextEmployees = prev.employees.map((e) => {
-        if (e.id !== oldRec.employeeId) return e;
-        let adv = e.advanceBalance;
-        adv = oldRec.type === 'Advance' ? adv - oldRec.netPaid : adv + oldRec.deductionAmount;
-        adv = updated.type === 'Advance' ? adv + netPaid : adv - ded;
-        return { ...e, advanceBalance: Math.max(0, Number(adv.toFixed(2))) };
-      });
+      const nextEmployees = prev.employees.map((e) =>
+        e.id === emp.id
+          ? { ...e, advanceBalance: Math.max(0, Number((baseAdv + posting.advanceDelta).toFixed(2))) }
+          : e
+      );
 
-      const existingJe = prev.journalEntries.find((j) => j.reference === recId);
       let nextJournals = prev.journalEntries.filter((j) => j.reference !== recId);
-      if (netPaid > 0) {
-        const rebuiltJe = buildJournalEntry({
-          id: existingJe?.id || formatSequentialDeviceId('JE', 1001 + prev.journalEntries.length),
-          date: dateIso,
-          reference: recId,
-          description: `Payroll (${updated.type}): ${oldRec.employeeName}`,
-          category: 'Payroll',
-          createdBy: activeUserName,
-          lines: [
-            { accountCode: salaryExpAcc.code, accountName: salaryExpAcc.name, debit: netPaid, credit: 0 },
-            { accountCode: payAcc.code, accountName: payAcc.name, debit: 0, credit: netPaid },
-          ],
-        });
-        nextJournals = [rebuiltJe, ...nextJournals];
+      if (posting.journalEntry) {
+        nextJournals = [posting.journalEntry, ...nextJournals];
       }
       const nextAccounts = recalculateAccountBalancesFromJournals(prev.accounts, nextJournals);
 
@@ -8661,11 +9209,12 @@ export default function App() {
         action: 'PAYROLL_CUSTOMIZED_BY_OWNER',
         module: 'Employees',
         recordId: recId,
-        summary: `Owner customized payroll ${recId} (${oldRec.employeeName}: ${prev.settings.currencySymbol} ${netPaid})`,
+        summary: `Owner customized payroll ${recId} (${oldRec.employeeName}: ${prev.settings.currencySymbol} ${posting.netPaid})`,
         beforeValue: oldRec,
         afterValue: nextRec,
       });
 
+      didUpdate = true;
       return {
         ...prev,
         payrollRecords: prev.payrollRecords.map((r) => (r.id === recId ? nextRec : r)),
@@ -8675,7 +9224,8 @@ export default function App() {
         blackBox: [bb, ...prev.blackBox],
       };
     });
-    showToast(`Payroll ${recId} updated`);
+    if (blockedMsg) showToast(blockedMsg, 'warning');
+    else if (didUpdate) showToast(`Payroll ${recId} updated`);
   };
 
   const handleOwnerDeletePayroll = (recId: string) => {
@@ -9411,7 +9961,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setDevControlModalOpen(true)}
-              className={`no-print fixed bottom-4 left-4 z-[65] inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border backdrop-blur-md transition-colors ${
+              className={`no-print fixed bottom-4 left-4 z-[65] inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border md:backdrop-blur-md transition-colors ${
                 maintenanceLocked
                   ? 'bg-rose-600/95 text-white border-rose-400/50 hover:bg-rose-700'
                   : 'bg-slate-900/90 text-white border-white/15 hover:bg-slate-800'
@@ -9495,7 +10045,7 @@ export default function App() {
       <div className="flex-1 min-w-0 flex flex-col overflow-x-clip">
         {/* Global Top Bar — Pure Optical Glass with Mobile Scroll-Collapse */}
         <header
-          className={`no-print sticky top-0 z-30 h-14 liquid-glass-elevated border-x-0 border-t-0 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4 transition-[transform,opacity,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`no-print sticky top-0 z-30 h-14 w-full max-w-full min-w-0 liquid-glass-elevated border-x-0 border-t-0 px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3 lg:gap-4 transition-[transform,opacity,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isScrolled ? 'shadow-md border-b border-white/40 dark:border-white/20' : ''
           } ${
             mobileNavCollapsed && !mobileQuickSheetOpen
@@ -9522,16 +10072,16 @@ export default function App() {
                     setActiveSection('dashboard');
                   }
                 }}
-                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[92px] sm:max-w-[180px]"
+                className="font-semibold text-slate-900 dark:text-slate-100 hover:text-[#1677E8] dark:hover:text-sky-300 transition-colors truncate max-w-[68px] min-[400px]:max-w-[92px] sm:max-w-[140px] lg:max-w-[120px] xl:max-w-[180px]"
               >
                 {state.settings.companyName || 'Rinse'}
               </button>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 hidden sm:inline" />
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide shrink-0 hidden md:inline">
+              <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 hidden xl:inline" />
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide shrink-0 hidden xl:inline">
                 {activeSidebarMeta.group}
               </span>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 hidden md:inline" />
-              <span className="font-medium text-[#1677E8] dark:text-sky-300 truncate hidden sm:inline">
+              <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 hidden sm:inline" />
+              <span className="font-medium text-[#1677E8] dark:text-sky-300 truncate hidden sm:inline max-w-[110px] lg:max-w-[100px] xl:max-w-[180px]">
                 {activeSidebarMeta.label}
               </span>
             </nav>
@@ -9541,7 +10091,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setQuickSearchOpen(true)}
-            className={`md:hidden crystal-capsule flex-1 min-w-0 max-w-[164px] flex items-center gap-1.5 px-3 h-9 rounded-full liquid-glass-subtle text-xs text-slate-800 dark:text-slate-100 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`md:hidden crystal-capsule flex-1 min-w-[36px] max-w-[164px] flex items-center justify-center min-[400px]:justify-start gap-1.5 px-2 min-[400px]:px-3 h-9 rounded-full liquid-glass-subtle text-xs text-slate-800 dark:text-slate-100 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               mobileNavCollapsed && !mobileQuickSheetOpen
                 ? '-translate-x-8 translate-y-10 scale-x-[0.65] scale-y-[0.85] opacity-0 pointer-events-none'
                 : 'translate-x-0 translate-y-0 scale-100 opacity-100'
@@ -9549,26 +10099,26 @@ export default function App() {
             aria-label="Search orders, clients, tasks"
           >
             <Search className="w-3.5 h-3.5 text-[#0A84FF] dark:text-sky-300 shrink-0" />
-            <span className="truncate font-medium">Search...</span>
+            <span className="hidden min-[400px]:inline truncate font-medium">Search...</span>
           </button>
 
           {/* Center: Global Search (Tablet & Desktop >= 768px) */}
           <button
             type="button"
             onClick={() => setQuickSearchOpen(true)}
-            className="hidden md:flex items-center justify-between gap-2 px-3 h-9 rounded-xl liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300 hover:border-[#1677E8]/60 transition-colors w-52 lg:w-64 xl:w-72 shrink-0"
+            className="hidden md:flex flex-1 min-w-[120px] max-w-[288px] items-center justify-between gap-2 px-3 h-9 rounded-xl liquid-glass-subtle text-xs text-slate-600 dark:text-slate-300 hover:border-[#1677E8]/60 transition-colors"
           >
-            <span className="inline-flex items-center gap-2 truncate">
+            <span className="inline-flex items-center gap-2 min-w-0 truncate">
               <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
               <span className="truncate">Search orders, clients, tasks...</span>
             </span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded-md liquid-glass-subtle text-slate-600 dark:text-slate-300 shrink-0">
+            <kbd className="hidden lg:inline font-mono text-[10px] px-1.5 py-0.5 rounded-md liquid-glass-subtle text-slate-600 dark:text-slate-300 shrink-0">
               Ctrl K
             </kbd>
           </button>
 
           {/* Right: Quick Actions + Sync + Alerts + Theme + Switch Account */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Compact Desktop & Tablet Quick Actions (visible on lg+ where mobile dock is hidden) */}
             <div className="hidden lg:flex items-center gap-1.5 pr-1.5 mr-0.5 border-r border-white/25 dark:border-white/12">
               {canCreateOrders && (
@@ -9639,7 +10189,7 @@ export default function App() {
                     ? `${pendingQueue.length} change(s) saved locally in browser`
                     : 'Connect Google Cloud Sync'
               }
-              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center justify-center gap-1.5 h-9 px-2 sm:px-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 cloudSyncUiState === 'synced'
                   ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-700 dark:text-emerald-300'
                   : cloudSyncUiState === 'saving'
@@ -9668,7 +10218,7 @@ export default function App() {
               ) : (
                 <CloudOff className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               )}
-              <span className="hidden lg:inline">
+              <span className="hidden xl:inline">
                 {cloudSyncUiState === 'synced'
                   ? 'Synced'
                   : cloudSyncUiState === 'saving'
@@ -9701,11 +10251,11 @@ export default function App() {
                   type="button"
                   disabled={isSyncWriting}
                   onClick={() => void handleForceFirestoreSync()}
-                  className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl btn-primary text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60"
+                  className="inline-flex items-center gap-1 h-9 px-2 sm:px-2.5 rounded-xl btn-primary text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-60"
                   title="Sync pending local changes with Firestore now"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncWriting ? 'animate-spin' : ''}`} />
-                  <span className="hidden sm:inline">
+                  <span className="hidden md:inline">
                     {cloudSyncUiState === 'failed' ? 'Retry' : 'Sync Now'}
                   </span>
                 </button>
@@ -9716,7 +10266,7 @@ export default function App() {
               onClick={() => setNotificationsOpen(true)}
               aria-label="Notifications and Alerts"
               title="Notifications and Alerts"
-              className="relative inline-flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-[#1677E8]/60 transition-colors whitespace-nowrap shrink-0"
+              className="relative inline-flex items-center justify-center gap-1.5 h-9 min-w-[36px] px-2 sm:px-2.5 rounded-xl liquid-glass-subtle text-xs font-medium text-slate-800 dark:text-slate-200 hover:border-[#1677E8]/60 transition-colors whitespace-nowrap shrink-0"
             >
               <Bell className="w-4 h-4 text-[#1677E8] dark:text-sky-400" />
               <span className="hidden 2xl:inline">Alerts</span>
@@ -9825,7 +10375,19 @@ export default function App() {
         )}
 
         {/* Main Content Viewport */}
-        <main className="relative z-[1] flex-1 px-3 sm:px-6 pt-4 sm:pt-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
+        <main className="relative z-[1] flex-1 px-3 sm:px-6 pt-4 sm:pt-5 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-w-0">
+          <ScreenErrorBoundary
+            resetKey={activeSection}
+            screenLabel={activeSidebarMeta.label}
+            onRetry={() => handleRetryScreen(activeSection as PreloadableScreenKey)}
+          >
+          <Suspense
+            fallback={
+              <div className="py-16 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+                Loading screen...
+              </div>
+            }
+          >
           {activeSection === 'dashboard' && allowedSections.includes('dashboard') && (
             <DashboardView
               state={state}
@@ -9929,9 +10491,8 @@ export default function App() {
                 handleCreateOrder(params);
               }}
               onRenameOrderId={(oldId, newId) => handleRenameIssuedId('order', oldId, newId)}
-              onDeleteOrder={
-                currentUser.role === 'Owner' ? handleOwnerDeleteOrder : handleDeleteOrder
-              }
+              onDeleteOrder={handleDeleteOrder}
+              onCancelOrder={handleCancelOrder}
               onOwnerCustomizeOrder={handleOwnerCustomizeOrder}
               onGoToAccounting={() => {
                 setAccountingInitialTab('statements');
@@ -10215,6 +10776,7 @@ export default function App() {
           {activeSection === 'reports' && allowedSections.includes('reports') && (
             <ReportsView
               state={state}
+              isOwner={currentUser.role === 'Owner'}
               canAccessBlackBox={currentUser.role === 'Owner'}
               canExportReports={
                 currentUser.role === 'Owner' || activePerms.actions.canExportReports
@@ -10350,6 +10912,8 @@ export default function App() {
               onForceFirestoreSync={handleForceFirestoreSync}
             />
           )}
+          </Suspense>
+          </ScreenErrorBoundary>
       </main>
 
       {/* Notification Center Slide-Over */}
@@ -10403,7 +10967,7 @@ export default function App() {
       {/* Quick Global Search Modal (Ctrl+K — Pull-to-dismiss bottom sheet on mobile, centered modal on desktop) */}
       {quickSearchOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-end md:items-start justify-center pt-0 md:pt-20 px-0 md:px-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
+          className="no-print fixed inset-0 z-50 flex items-end md:items-start justify-center pt-0 md:pt-20 px-0 md:px-4 bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setQuickSearchOpen(false)}
         >
           <div
@@ -10474,7 +11038,7 @@ export default function App() {
         state.orders.length === 0 &&
         state.journalEntries.length === 0 &&
         activeSection !== 'opening-balance' && (
-          <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs">
+          <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-xs">
             <div className="w-full max-w-md liquid-glass-elevated rounded-2xl p-4 sm:p-6 space-y-3.5">
               <div className="flex items-center gap-2.5">
                 <Scale className="w-5 h-5 text-[#0071E3] dark:text-sky-400" />
@@ -10540,33 +11104,43 @@ export default function App() {
       )}
 
       {/* Live Camera QR Scanner & Order Status Floating Window */}
-      <QrScannerModal
-        open={qrScannerOpen}
-        minimized={qrMinimized}
-        initialCode={qrScannerInitialCode}
-        state={state}
-        canUpdateStage={
-          currentUser?.role === 'Owner' || activePerms.actions.canCreateOrders
-        }
-        onMinimize={() => setQrMinimized(true)}
-        onClose={() => {
-          setQrScannerOpen(false);
-          setQrMinimized(false);
-          setQrScannerInitialCode('');
-          setQrHasLiveMatch(false);
-        }}
-        onLookupMatchChange={setQrHasLiveMatch}
-        onAdvanceStage={handleAdvanceOrderStage}
-        onOpenDocument={(mode, id) => {
-          if (!allowedSections.includes('documents')) {
-            requireAction(false, 'view documents');
-            return;
-          }
-          setQrMinimized(true);
-          setDocViewTarget({ mode, id });
-          setActiveSection('documents');
-        }}
-      />
+      {qrScannerOpen && (
+        <ScreenErrorBoundary
+          resetKey="qr-scanner"
+          screenLabel="QR Scanner"
+          onRetry={() => handleRetryScreen('qr-scanner')}
+        >
+          <Suspense fallback={null}>
+            <QrScannerModal
+              open={qrScannerOpen}
+              minimized={qrMinimized}
+              initialCode={qrScannerInitialCode}
+              state={state}
+              canUpdateStage={
+                currentUser?.role === 'Owner' || activePerms.actions.canCreateOrders
+              }
+              onMinimize={() => setQrMinimized(true)}
+              onClose={() => {
+                setQrScannerOpen(false);
+                setQrMinimized(false);
+                setQrScannerInitialCode('');
+                setQrHasLiveMatch(false);
+              }}
+              onLookupMatchChange={setQrHasLiveMatch}
+              onAdvanceStage={handleAdvanceOrderStage}
+              onOpenDocument={(mode, id) => {
+                if (!allowedSections.includes('documents')) {
+                  requireAction(false, 'view documents');
+                  return;
+                }
+                setQrMinimized(true);
+                setDocViewTarget({ mode, id });
+                setActiveSection('documents');
+              }}
+            />
+          </Suspense>
+        </ScreenErrorBoundary>
+      )}
 
       {/* Slide-Up Liquid Glass Workspace Menu & Reports Bottom Sheet */}
       <MenuBottomSheet
@@ -10682,7 +11256,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setDevControlModalOpen(true)}
-            className={`no-print fixed max-md:right-4 max-md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] md:bottom-20 lg:bottom-4 md:left-4 z-40 inline-flex items-center gap-2 min-h-[38px] px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border backdrop-blur-md transition-colors whitespace-nowrap ${
+            className={`no-print fixed max-md:right-4 max-md:bottom-[calc(86px+env(safe-area-inset-bottom,0px))] md:bottom-20 lg:bottom-4 md:left-4 z-40 inline-flex items-center gap-2 min-h-[38px] px-3 py-2 rounded-xl text-xs font-semibold shadow-lg border md:backdrop-blur-md transition-colors whitespace-nowrap ${
               maintenanceLocked
                 ? 'bg-rose-600/95 text-white border-rose-400/50 hover:bg-rose-700'
                 : 'bg-slate-900/90 text-white border-white/15 hover:bg-slate-800'

@@ -197,7 +197,7 @@ export function DeveloperMaintenanceModal({
 
   return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-slate-950/55 dark:bg-black/75 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-slate-950/55 dark:bg-black/75 md:backdrop-blur-sm overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

@@ -246,5 +246,20 @@ export function scopeStorageKey(baseKey: string, dbId = firebaseConfig.firestore
   return `${baseKey}__${sanitizeStorageDatabaseId(dbId)}`;
 }
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'itsdevilsaddress@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAILS = [
+  'itsdevilsaddress@gmail.com',
+  'easywashjsr01@gmail.com',
+] as const;
+
+export function isBootstrappedAdminEmail(
+  email: string | null | undefined,
+  emailVerified?: boolean | null
+): boolean {
+  if (emailVerified !== true) return false;
+  const normalized = (email || '').trim().toLowerCase();
+  if (!normalized) return false;
+  return (BOOTSTRAPPED_ADMIN_EMAILS as readonly string[]).includes(normalized);
+}
+
+export const BOOTSTRAPPED_ADMIN_EMAIL = BOOTSTRAPPED_ADMIN_EMAILS[0];
 export { firebaseConfig };

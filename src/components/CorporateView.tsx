@@ -31,6 +31,7 @@ import {
   dateInputToIso,
   formatMoney,
   getMoneySourceAccounts,
+  isBilledCorporateMovement,
   toDateInputValue,
 } from '../utils/accounting';
 import { getCorporateBrandColor } from '../utils/migration';
@@ -1436,6 +1437,17 @@ export function CorporateView({
                                         <button
                                           type="button"
                                           onClick={() => {
+                                            if (isBilledCorporateMovement(m)) {
+                                              onRequestDelete({
+                                                itemType: 'Billed Corporate Movement',
+                                                itemNameOrId: `${m.orderId || m.id} (${m.event} · ${m.productName})`,
+                                                bodyText: `This movement is already billed (${m.billedQty} pcs on invoice ${m.invoiceId || 'linked invoice'}) and cannot be deleted.`,
+                                                linkedInfo:
+                                                  'Billed movements protect corporate invoice and ledger integrity. Post an Adjustment movement instead.',
+                                                accountingProtected: true,
+                                              });
+                                              return;
+                                            }
                                             if (isOwner && onOwnerDeleteCorporateMovement) {
                                               onRequestDelete({
                                                 itemType: 'Corporate Movement (Owner Override)',
@@ -2940,7 +2952,7 @@ export function CorporateView({
       {/* Generate Corporate Invoice Modal with Custom Invoice ID */}
       {invoiceDialogOpen && activeCorp && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setInvoiceDialogOpen(false)}
         >
           <div
@@ -3180,7 +3192,7 @@ export function CorporateView({
       {/* Owner Customize Corporate Account & Balance Modal */}
       {isOwner && custCorpOpen && activeCorp && onOwnerUpdateCorporateProfile && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setCustCorpOpen(false)}
         >
           <form
@@ -3320,7 +3332,7 @@ export function CorporateView({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-400/35 dark:border-amber-400/30 backdrop-blur-md space-y-3 text-xs">
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/90 md:bg-amber-500/10 md:dark:bg-amber-500/15 border border-amber-400/35 dark:border-amber-400/30 md:backdrop-blur-md space-y-3 text-xs">
               <p className="font-semibold text-amber-900 dark:text-amber-200">
                 Adjust Outstanding Balance (Posts balanced ledger adjustment)
               </p>
@@ -3398,7 +3410,7 @@ export function CorporateView({
       {/* Owner Customize Corporate Movement Modal */}
       {isOwner && editMovTarget && activeCorp && onOwnerCustomizeCorporateMovement && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditMovTarget(null)}
         >
           <form
@@ -3562,7 +3574,7 @@ export function CorporateView({
       {/* Owner Customize Corporate Invoice Modal */}
       {isOwner && editInvTarget && activeCorp && onOwnerCustomizeInvoice && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:p-6 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditInvTarget(null)}
         >
           <form
@@ -3870,7 +3882,7 @@ export function CorporateView({
       {/* Edit Corporate Rewash Modal */}
       {editRewashTarget && onUpdateCorporateRewash && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditRewashTarget(null)}
         >
           <form

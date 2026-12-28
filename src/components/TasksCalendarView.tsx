@@ -249,7 +249,7 @@ export function TasksCalendarView({
         <div className="flex flex-wrap items-center gap-1 p-1 liquid-glass-subtle rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setSubTab('calendar')}
-            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'calendar'
                 ? 'bg-white/60 dark:bg-white/15 border border-white/60 dark:border-white/25 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -259,7 +259,7 @@ export function TasksCalendarView({
           </button>
           <button
             onClick={() => setSubTab('tasks')}
-            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'tasks'
                 ? 'bg-white/60 dark:bg-white/15 border border-white/60 dark:border-white/25 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -269,7 +269,7 @@ export function TasksCalendarView({
           </button>
           <button
             onClick={() => setSubTab('sync')}
-            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3.5 py-2 min-h-[38px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'sync'
                 ? 'bg-white/60 dark:bg-white/15 border border-white/60 dark:border-white/25 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -342,7 +342,7 @@ export function TasksCalendarView({
                         <button
                           key={cell.dateStr}
                           onClick={() => setSelectedDateStr(cell.dateStr)}
-                          className={`h-20 sm:h-24 p-1.5 sm:p-2 rounded-xl text-left flex flex-col justify-between transition-all border ${
+                          className={`h-20 sm:h-24 p-1.5 sm:p-2 rounded-xl text-left flex flex-col justify-between transition-[background-color,border-color,color,box-shadow] border ${
                             isSelected
                               ? 'bg-[#1677E8]/15 dark:bg-sky-500/20 border-[#0071E3] dark:border-[#38BDF8] shadow-sm'
                               : 'liquid-glass-subtle hover:bg-white/35 dark:hover:bg-white/10'
@@ -946,7 +946,7 @@ export function TasksCalendarView({
                       </div>
                       <button
                         onClick={() => onToggleRule(rule.id)}
-                        className={`px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-lg transition-all ${
+                        className={`px-3.5 py-1.5 min-h-[38px] text-xs font-medium rounded-lg transition-colors ${
                           rule.enabled
                             ? 'btn-primary'
                             : 'btn-secondary'

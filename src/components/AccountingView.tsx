@@ -26,6 +26,7 @@ import {
   computeFinancialStatements,
   computePeriodProfitAndLoss,
   dateInputToIso,
+  findLinkedOrderOrInvoiceForJournal,
   formatMoney,
   generateNextMoneyAccountCode,
   getMoneySourceAccounts,
@@ -433,7 +434,7 @@ export function AccountingView({
         <div className="flex flex-wrap items-center gap-1 p-1 liquid-glass-subtle rounded-xl self-start sm:self-auto">
           <button
             onClick={() => setSubTab('statements')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'statements'
                 ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -443,7 +444,7 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('journals')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'journals'
                 ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -453,7 +454,7 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('drawCashIn')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'drawCashIn'
                 ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -463,7 +464,7 @@ export function AccountingView({
           </button>
           <button
             onClick={() => setSubTab('coa')}
-            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'coa'
                 ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -939,7 +940,14 @@ export function AccountingView({
                     No journal entries match your filter.
                   </p>
                 ) : (
-                  filteredJournals.map((je) => (
+                  filteredJournals.map((je) => {
+                    const linkedTarget = findLinkedOrderOrInvoiceForJournal(
+                      je,
+                      state.orders,
+                      state.invoices,
+                      state.journalEntries
+                    );
+                    return (
                     <div key={je.id} className="p-3 sm:p-3.5 rounded-xl liquid-glass-subtle">
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
                         <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
@@ -954,6 +962,103 @@ export function AccountingView({
                           <span className="text-slate-600 dark:text-slate-300">Ref: {je.reference}</span>
                         </div>
                         <div className="flex items-center gap-2">
+                          {linkedTarget ? (
+                            <span
+                              className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-500/10 border border-slate-300/60 dark:border-white/15 text-slate-600 dark:text-slate-300"
+                              title={`Edit or cancel via ${linkedTarget.type} ${linkedTarget.id}`}
+                            >
+                              Linked to {linkedTarget.id} — edit/cancel via Order/Invoice
+                            </span>
+                          ) : (
+                            <>
+                              {!je.reversedByEntryId && je.category !== 'Reversal' ? (
+                                <button
+                                  onClick={() => onReverseJournal(je.id)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg btn-secondary hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  Reverse Entry
+                                </button>
+                              ) : (
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                  {je.reversedByEntryId
+                                    ? `Reversed by ${je.reversedByEntryId}`
+                                    : `Reversal of ${je.reversesEntryId}`}
+                                </span>
+                              )}
+                              {isOwner && onOwnerCustomizeJournal && (
+                                <button
+                                  type="button"
+                                  onClick={() => openCustomizeJournal(je)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
+                                  title="Customize journal entry (Owner)"
+                                >
+                                  <SlidersHorizontal className="w-3 h-3" />
+                                  Customize
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs font-medium text-slate-800 dark:text-slate-200 mt-2">{je.description}</p>
+                      <div className="mt-2 space-y-1 text-xs font-mono tabular-nums">
+                        {je.lines.map((l, i) => (
+                          <div key={i} className="flex justify-between text-slate-600 dark:text-slate-300">
+                            <span className={l.credit > 0 ? 'pl-4' : ''}>
+                              {l.accountCode} · {l.accountName}
+                            </span>
+                            <span>
+                              {l.debit > 0
+                                ? `Dr ${formatMoney(l.debit, sym)}`
+                                : `Cr ${formatMoney(l.credit, sym)}`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          >
+            {visibleJournals.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
+                No journal entries match your filter.
+              </p>
+            ) : (
+              visibleJournals.map((je) => {
+                const linkedTarget = findLinkedOrderOrInvoiceForJournal(
+                  je,
+                  state.orders,
+                  state.invoices,
+                  state.journalEntries
+                );
+                return (
+                <div key={je.id} className="p-3 sm:p-3.5 rounded-xl liquid-glass-subtle">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{je.id}</span>
+                      <span>·</span>
+                      <span className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">{je.category}</span>
+                      <span>·</span>
+                      <span className="font-mono text-slate-500 dark:text-slate-400">
+                        {new Date(je.date).toLocaleDateString()}
+                      </span>
+                      <span>·</span>
+                      <span className="text-slate-600 dark:text-slate-300">Ref: {je.reference}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {linkedTarget ? (
+                        <span
+                          className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-500/10 border border-slate-300/60 dark:border-white/15 text-slate-600 dark:text-slate-300"
+                          title={`Edit or cancel via ${linkedTarget.type} ${linkedTarget.id}`}
+                        >
+                          Linked to {linkedTarget.id} — edit/cancel via Order/Invoice
+                        </span>
+                      ) : (
+                        <>
                           {!je.reversedByEntryId && je.category !== 'Reversal' ? (
                             <button
                               onClick={() => onReverseJournal(je.id)}
@@ -980,113 +1085,46 @@ export function AccountingView({
                               Customize
                             </button>
                           )}
-                        </div>
-                      </div>
-                      <p className="text-xs font-medium text-slate-800 dark:text-slate-200 mt-2">{je.description}</p>
-                      <div className="mt-2 space-y-1 text-xs font-mono tabular-nums">
-                        {je.lines.map((l, i) => (
-                          <div key={i} className="flex justify-between text-slate-600 dark:text-slate-300">
-                            <span className={l.credit > 0 ? 'pl-4' : ''}>
-                              {l.accountCode} · {l.accountName}
-                            </span>
-                            <span>
-                              {l.debit > 0
-                                ? `Dr ${formatMoney(l.debit, sym)}`
-                                : `Cr ${formatMoney(l.credit, sym)}`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          >
-            {visibleJournals.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-400 dark:text-slate-400">
-                No journal entries match your filter.
-              </p>
-            ) : (
-              visibleJournals.map((je) => (
-                <div key={je.id} className="p-3 sm:p-3.5 rounded-xl liquid-glass-subtle">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-white/12 text-xs">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{je.id}</span>
-                      <span>·</span>
-                      <span className="font-semibold text-[#0071E3] dark:text-[#38BDF8]">{je.category}</span>
-                      <span>·</span>
-                      <span className="font-mono text-slate-500 dark:text-slate-400">
-                        {new Date(je.date).toLocaleDateString()}
-                      </span>
-                      <span>·</span>
-                      <span className="text-slate-600 dark:text-slate-300">Ref: {je.reference}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {!je.reversedByEntryId && je.category !== 'Reversal' ? (
-                        <button
-                          onClick={() => onReverseJournal(je.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg btn-secondary hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-300 dark:hover:border-amber-400/40"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          Reverse Entry
-                        </button>
-                      ) : (
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {je.reversedByEntryId
-                            ? `Reversed by ${je.reversedByEntryId}`
-                            : `Reversal of ${je.reversesEntryId}`}
-                        </span>
-                      )}
-                      {isOwner && onOwnerCustomizeJournal && (
-                        <button
-                          type="button"
-                          onClick={() => openCustomizeJournal(je)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25"
-                          title="Customize journal entry (Owner)"
-                        >
-                          <SlidersHorizontal className="w-3 h-3" />
-                          Customize
-                        </button>
-                      )}
-                      {onRequestDelete && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            isOwner && onOwnerDeleteJournal
-                              ? onRequestDelete({
-                                  itemType: 'Posted Journal Entry',
-                                  itemNameOrId: `${je.id} (${je.category})`,
-                                  bodyText: `Permanently delete journal entry ${je.id} (${je.description}) and recalculate all account balances?`,
-                                  accountingProtected: false,
-                                  onConfirmDelete: () => onOwnerDeleteJournal(je.id),
-                                })
-                              : onRequestDelete({
-                                  itemType: 'Posted Journal Entry',
-                                  itemNameOrId: `${je.id} (${je.category})`,
-                                  bodyText: `Journal entry ${je.id} (${je.description}) is posted to the double-entry General Ledger.`,
-                                  linkedInfo:
-                                    'Double-entry audit rules forbid plain deletion of posted journals. Post a balanced reversal entry instead.',
-                                  accountingProtected: true,
-                                  alternativeLabel:
-                                    !je.reversedByEntryId && je.category !== 'Reversal'
-                                      ? 'Reverse Entry Instead'
-                                      : undefined,
-                                  onAlternative:
-                                    !je.reversedByEntryId && je.category !== 'Reversal'
-                                      ? () => onReverseJournal(je.id)
-                                      : undefined,
-                                })
-                          }
-                          className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                          title={
-                            isOwner && onOwnerDeleteJournal
-                              ? `Delete journal ${je.id} (Owner)`
-                              : 'Journal entries are audit-protected'
-                          }
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          {onRequestDelete && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isOwner && onOwnerDeleteJournal
+                                  ? onRequestDelete({
+                                      itemType: 'Posted Journal Entry',
+                                      itemNameOrId: `${je.id} (${je.category})`,
+                                      bodyText: `Permanently delete journal entry ${je.id} (${je.description}) and recalculate all account balances?`,
+                                      accountingProtected: false,
+                                      onConfirmDelete: () => onOwnerDeleteJournal(je.id),
+                                    })
+                                  : onRequestDelete({
+                                      itemType: 'Posted Journal Entry',
+                                      itemNameOrId: `${je.id} (${je.category})`,
+                                      bodyText: `Journal entry ${je.id} (${je.description}) is posted to the double-entry General Ledger.`,
+                                      linkedInfo:
+                                        'Double-entry audit rules forbid plain deletion of posted journals. Post a balanced reversal entry instead.',
+                                      accountingProtected: true,
+                                      alternativeLabel:
+                                        !je.reversedByEntryId && je.category !== 'Reversal'
+                                          ? 'Reverse Entry Instead'
+                                          : undefined,
+                                      onAlternative:
+                                        !je.reversedByEntryId && je.category !== 'Reversal'
+                                          ? () => onReverseJournal(je.id)
+                                          : undefined,
+                                    })
+                              }
+                              className="p-1 text-slate-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                              title={
+                                isOwner && onOwnerDeleteJournal
+                                  ? `Delete journal ${je.id} (Owner)`
+                                  : 'Journal entries are audit-protected'
+                              }
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -1106,7 +1144,8 @@ export function AccountingView({
                     ))}
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </ExpandableHistoryCard>
         </div>
@@ -1992,7 +2031,7 @@ export function AccountingView({
       {/* Owner Customize Journal Entry Modal */}
       {isOwner && editJeTarget && onOwnerCustomizeJournal && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditJeTarget(null)}
         >
           <form
@@ -2256,7 +2295,7 @@ export function AccountingView({
       {/* Owner Customize Account & Adjust Balance Modal */}
       {isOwner && editAccTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-5 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setEditAccTarget(null)}
         >
           <div

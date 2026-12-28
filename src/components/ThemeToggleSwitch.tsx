@@ -52,7 +52,7 @@ export function ThemeToggleSwitch({ scheme, onToggle }: ThemeToggleSwitchProps) 
       aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
       title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
       onClick={onToggle}
-      className="relative inline-flex items-center justify-between h-11 min-w-[44px] sm:w-[70px] px-1.5 rounded-full liquid-glass-subtle border border-slate-200/80 dark:border-white/15 active:scale-[0.97] transition-all duration-200 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]"
+      className="relative inline-flex items-center justify-between h-11 min-w-[44px] sm:w-[70px] px-1.5 rounded-full liquid-glass-subtle border border-slate-200/80 dark:border-white/15 active:scale-[0.97] transition-[transform,background-color,border-color,color,box-shadow] duration-200 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]"
     >
       {/* Mobile single icon, Desktop dual Sun/Moon track */}
       <span className="sm:hidden flex items-center justify-center w-8 h-8 rounded-full text-amber-500 dark:text-sky-300">

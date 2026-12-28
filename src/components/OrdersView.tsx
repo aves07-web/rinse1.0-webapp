@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Ban,
   CheckCircle2,
   ChevronDown,
   Download,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AppearanceTheme,
   ErpState,
   Order,
   OrderException,
@@ -27,9 +29,11 @@ import {
 } from '../types/erp';
 import {
   computeLineNetAmount,
+  computeOrderLedgerPosition,
   dateInputToIso,
   formatMoney,
   getMoneySourceAccounts,
+  isCancelledOrder,
   toDateInputValue,
 } from '../utils/accounting';
 import {
@@ -84,11 +88,20 @@ interface OrdersViewProps {
     orderDate?: string;
     invoiceDate?: string;
     initialPaidAmount: number;
+    advanceAmountToUse?: number;
     paymentAccountCode: string;
     paymentSplits?: PaymentSplit[];
   }) => void;
   onRenameOrderId?: (oldId: string, newId: string) => boolean;
   onDeleteOrder?: (orderId: string) => void;
+  onCancelOrder?: (params: {
+    orderId: string;
+    cancelDate: string;
+    reason: string;
+    refundMode: 'refund' | 'advance';
+    refundAccountCode?: string;
+    refundSplits?: PaymentSplit[];
+  }) => void;
   onOwnerCustomizeOrder?: (
     orderId: string,
     updated: {
@@ -130,6 +143,59 @@ interface OrdersViewProps {
   onOpenQrScanner?: () => void;
 }
 
+const OrderTableRow = memo(function OrderTableRow({
+  order,
+  sym,
+  theme,
+  onSelect,
+  onOpenToken,
+}: {
+  order: Order;
+  sym: string;
+  theme: AppearanceTheme;
+  onSelect: (id: string) => void;
+  onOpenToken: (id: string) => void;
+}) {
+  const due = Math.max(0, order.totalAmount - order.paidAmount);
+  return (
+    <tr onClick={() => onSelect(order.id)} className="cursor-pointer">
+      <td className="py-2.5 px-3 font-mono font-semibold whitespace-nowrap">{order.id}</td>
+      <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        {new Date(order.createdAt).toLocaleDateString()}
+      </td>
+      <td className="py-2.5 px-3 font-medium">{order.customerName}</td>
+      <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
+        {order.deliveryOptionName}
+      </td>
+      <td className="py-2.5 px-3">
+        <span className={getOrderStageBadgeStyle(order.stage, theme)}>{order.stage}</span>
+      </td>
+      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
+        {formatMoney(order.totalAmount, sym)}
+      </td>
+      <td
+        className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
+          due > 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+        }`}
+      >
+        {due > 0.01 ? formatMoney(due, sym) : 'Paid'}
+      </td>
+      <td
+        className="py-2.5 px-3 text-right whitespace-nowrap"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={() => onOpenToken(order.id)}
+          className="btn-secondary px-2 py-1 text-[11px] font-medium"
+        >
+          Token
+        </button>
+      </td>
+    </tr>
+  );
+});
+
 export function OrdersView({
   state,
   isOwner = false,
@@ -140,6 +206,7 @@ export function OrdersView({
   onCreateOrder,
   onRenameOrderId,
   onDeleteOrder,
+  onCancelOrder,
   onOwnerCustomizeOrder,
   onGoToAccounting,
   onRequestDelete,
@@ -241,9 +308,17 @@ export function OrdersView({
   const [initialSplits, setInitialSplits] = useState<PaymentSplit[]>(() => [
     { accountCode: defaultMoneyAccountCode, accountName: moneyAccounts[0]?.name, amount: 0 },
   ]);
+  const [advanceToUse, setAdvanceToUse] = useState(0);
   const [autoApplyQtyRules, setAutoApplyQtyRules] = useState(true);
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [rulesDraft, setRulesDraft] = useState<QuantityDiscountRule[]>([]);
+
+  // Cancel Order Modal State
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<Order | null>(null);
+  const [cancelDate, setCancelDate] = useState(() => toDateInputValue());
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelRefundMode, setCancelRefundMode] = useState<'refund' | 'advance'>('refund');
+  const [cancelRefundSplits, setCancelRefundSplits] = useState<PaymentSplit[]>([]);
 
   // Owner Customize Order Modal State
   const [customizeOrderOpen, setCustomizeOrderOpen] = useState(false);
@@ -416,6 +491,21 @@ export function OrdersView({
     return Math.max(0, Number((lineSum - orderDiscount + extra).toFixed(2)));
   }, [draftLines, orderDiscount, additionalCharge, addAdditionalToOrder]);
 
+  const selectedDraftCustomer = useMemo(
+    () => state.customers.find((c) => c.id === customerId) || null,
+    [state.customers, customerId]
+  );
+  const availableCustomerAdvance = Math.max(0, Number(selectedDraftCustomer?.advanceBalance || 0));
+  const effectiveAdvanceToUse = Math.min(
+    availableCustomerAdvance,
+    draftTotal,
+    Math.max(0, Number(advanceToUse) || 0)
+  );
+  const remainingAfterAdvance = Math.max(
+    0,
+    Number((draftTotal - effectiveAdvanceToUse).toFixed(2))
+  );
+
   const filteredOrders = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     return state.orders.filter((o) => {
@@ -506,6 +596,7 @@ export function OrdersView({
       orderDate,
       invoiceDate,
       initialPaidAmount: totalInitialPaid,
+      advanceAmountToUse: effectiveAdvanceToUse > 0 ? Number(effectiveAdvanceToUse.toFixed(2)) : undefined,
       paymentAccountCode: primaryAcc,
       paymentSplits: validSplits.length > 0 ? validSplits : undefined,
     });
@@ -514,6 +605,7 @@ export function OrdersView({
     setNotes('');
     setOrderDiscount(0);
     setAdditionalCharge(0);
+    setAdvanceToUse(0);
     setInitialSplits([{ accountCode: defaultMoneyAccountCode, accountName: moneyAccounts[0]?.name, amount: 0 }]);
     setIdFormError('');
     setHighlightedLineKeys(new Set());
@@ -581,22 +673,48 @@ export function OrdersView({
     'Processing',
     'Ready to deliver',
     'Delivered',
+    'Cancelled',
   ];
 
+  const customerPhoneById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of state.customers) {
+      map.set(c.id, c.phone?.replace(/\D/g, '') || '');
+    }
+    return map;
+  }, [state.customers]);
+
+  const handleOpenTokenDoc = useCallback(
+    (orderId: string) => onOpenDocument('token', orderId),
+    [onOpenDocument]
+  );
+
   const activeQueueCount = useMemo(
-    () => state.orders.filter((o) => !o.isOpening && o.stage !== 'Delivered').length,
+    () =>
+      state.orders.filter(
+        (o) => !o.isOpening && o.stage !== 'Delivered' && !isCancelledOrder(o)
+      ).length,
     [state.orders]
   );
   const readyQueueCount = useMemo(
-    () => state.orders.filter((o) => !o.isOpening && o.stage === 'Ready to deliver').length,
+    () =>
+      state.orders.filter(
+        (o) => !o.isOpening && o.stage === 'Ready to deliver' && !isCancelledOrder(o)
+      ).length,
     [state.orders]
   );
   const filteredTotalNet = useMemo(
-    () => filteredOrders.reduce((s, o) => s + o.totalAmount, 0),
+    () =>
+      filteredOrders
+        .filter((o) => !isCancelledOrder(o))
+        .reduce((s, o) => s + o.totalAmount, 0),
     [filteredOrders]
   );
   const filteredTotalDue = useMemo(
-    () => filteredOrders.reduce((s, o) => s + Math.max(0, o.totalAmount - o.paidAmount), 0),
+    () =>
+      filteredOrders
+        .filter((o) => !isCancelledOrder(o))
+        .reduce((s, o) => s + Math.max(0, o.totalAmount - o.paidAmount), 0),
     [filteredOrders]
   );
 
@@ -617,7 +735,7 @@ export function OrdersView({
             <button
               type="button"
               onClick={onOpenQrScanner}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-xl btn-secondary transition-all active:scale-[0.97] whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-semibold rounded-xl btn-secondary transition-[transform,background-color,border-color,color] active:scale-[0.97] whitespace-nowrap"
             >
               <QrCode className="w-3.5 h-3.5 text-[#0071E3] dark:text-[#38BDF8]" />
               Scan QR
@@ -625,7 +743,7 @@ export function OrdersView({
           )}
           <button
             onClick={() => setShowCreate((v) => !v)}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-all active:scale-[0.97] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] transition-[transform,background-color,border-color,color] active:scale-[0.97] whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             {showCreate ? 'Close Intake' : 'New Order'}
@@ -772,6 +890,7 @@ export function OrdersView({
                 value={customerId}
                 onChange={(e) => {
                   setCustomerId(e.target.value);
+                  setAdvanceToUse(0);
                   updateDraftContextPrices(e.target.value, deliveryOptionId);
                 }}
                 className="w-full px-3 py-2 min-h-[40px] text-xs rounded-xl text-slate-900 dark:text-slate-100"
@@ -1165,14 +1284,53 @@ export function OrdersView({
               </div>
             </div>
 
-            <div className="md:col-span-6 p-3 rounded-xl liquid-glass-subtle">
+            <div className="md:col-span-6 p-3 rounded-xl liquid-glass-subtle space-y-3">
+              {availableCustomerAdvance > 0 && (
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                      Customer Advance Available: {formatMoney(availableCustomerAdvance, sym)}
+                    </p>
+                    <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                      Applied advance reduces cash/bank payment and posts DR 2100 Customer Advances.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.min(availableCustomerAdvance, draftTotal)}
+                      step="0.01"
+                      value={advanceToUse}
+                      onChange={(e) => setAdvanceToUse(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-24 px-2 py-1 min-h-[34px] text-xs font-mono rounded-lg border text-slate-900 dark:text-slate-100"
+                      aria-label="Customer advance amount to apply"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAdvanceToUse(
+                          Number(Math.min(availableCustomerAdvance, draftTotal).toFixed(2))
+                        )
+                      }
+                      className="px-2.5 py-1 min-h-[34px] text-[11px] font-semibold rounded-lg btn-secondary whitespace-nowrap"
+                    >
+                      Use Max
+                    </button>
+                  </div>
+                </div>
+              )}
               <SplitPaymentInput
                 accounts={state.accounts}
                 currencySymbol={sym}
                 splits={initialSplits}
                 onChange={setInitialSplits}
-                maxTotal={draftTotal}
-                label={`Initial Payment (${sym}) — Single or Split`}
+                maxTotal={remainingAfterAdvance}
+                label={
+                  effectiveAdvanceToUse > 0
+                    ? `Cash / Bank Payment (${sym}) — Remaining ${formatMoney(remainingAfterAdvance, sym)}`
+                    : `Initial Payment (${sym}) — Single or Split`
+                }
                 allowZero
                 onAddMoneyAccount={onAddMoneyAccount}
               />
@@ -1312,54 +1470,16 @@ export function OrdersView({
                       </td>
                     </tr>
                   ) : (
-                    filteredOrders.map((o) => {
-                      const due = Math.max(0, o.totalAmount - o.paidAmount);
-                      return (
-                        <tr
-                          key={o.id}
-                          onClick={() => setSelectedOrderId(o.id)}
-                          className="cursor-pointer"
-                        >
-                          <td className="py-2.5 px-3 font-mono font-semibold whitespace-nowrap">
-                            {o.id}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                            {new Date(o.createdAt).toLocaleDateString()}
-                          </td>
-                          <td className="py-2.5 px-3 font-medium">{o.customerName}</td>
-                          <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400">
-                            {o.deliveryOptionName}
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span className={getOrderStageBadgeStyle(o.stage, theme)}>
-                              {o.stage}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold">
-                            {formatMoney(o.totalAmount, sym)}
-                          </td>
-                          <td
-                            className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
-                              due > 0.01 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
-                            }`}
-                          >
-                            {due > 0.01 ? formatMoney(due, sym) : 'Paid'}
-                          </td>
-                          <td
-                            className="py-2.5 px-3 text-right whitespace-nowrap"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => onOpenDocument('token', o.id)}
-                              className="btn-secondary px-2 py-1 text-[11px] font-medium"
-                            >
-                              Token
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
+                    filteredOrders.map((o) => (
+                      <OrderTableRow
+                        key={o.id}
+                        order={o}
+                        sym={sym}
+                        theme={theme}
+                        onSelect={setSelectedOrderId}
+                        onOpenToken={handleOpenTokenDoc}
+                      />
+                    ))
                   )}
                 </tbody>
               </table>
@@ -1415,8 +1535,7 @@ export function OrdersView({
                         }
                       : null;
 
-              const orderCustomerPhone =
-                state.customers.find((c) => c.id === o.customerId)?.phone?.replace(/\D/g, '') || '';
+              const orderCustomerPhone = customerPhoneById.get(o.customerId) || '';
               const waText = encodeURIComponent(
                 `${state.settings.companyName || 'Rinse'} · Order ${o.id}\nCustomer: ${
                   o.customerName
@@ -1599,7 +1718,7 @@ export function OrdersView({
           )}
         </ExpandableHistoryCard>
 
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-7 space-y-4 min-w-0">
           {activeOrder ? (
             <>
               <div className="liquid-glass rounded-2xl p-3.5 sm:p-5 space-y-4">
@@ -1698,7 +1817,7 @@ export function OrdersView({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-end gap-2">
-                    {isOwner && onOwnerCustomizeOrder && (
+                    {isOwner && onOwnerCustomizeOrder && !isCancelledOrder(activeOrder) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1756,99 +1875,133 @@ export function OrdersView({
                       <Tag className="w-3.5 h-3.5 shrink-0" />
                       Print Token / QR
                     </button>
-                    {onRequestDelete && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isOwner) {
-                            onRequestDelete({
-                              itemType: 'Retail Order (Owner Override)',
-                              itemNameOrId: `${activeOrder.id} (${activeOrder.customerName})`,
-                              bodyText: `Permanently delete order ${activeOrder.id} (${formatMoney(
-                                activeOrder.totalAmount,
-                                sym
-                              )}) along with its linked invoice, customer due balance, and accounting journals?`,
-                              linkedInfo:
-                                'Owner override: Linked invoice, Sales/Collection journals, and customer due will be cleanly reversed.',
-                              accountingProtected: false,
-                              onConfirmDelete: () => onDeleteOrder?.(activeOrder.id),
+                    {onCancelOrder &&
+                      !isCancelledOrder(activeOrder) &&
+                      !activeOrder.isOpening &&
+                      (activeOrder.paidAmount > 0 || Boolean(activeOrder.invoiceId)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const linkedInv = state.invoices.find(
+                              (inv) => inv.id === activeOrder.invoiceId || inv.orderId === activeOrder.id
+                            );
+                            const ledgerPos = computeOrderLedgerPosition({
+                              order: activeOrder,
+                              invoice: linkedInv,
+                              accounts: state.accounts,
+                              journalEntries: state.journalEntries,
                             });
-                            return;
-                          }
-                          const hasPostedPaymentOrInvoice =
-                            activeOrder.paidAmount > 0 || Boolean(activeOrder.invoiceId);
-                          if (hasPostedPaymentOrInvoice || activeOrder.isOpening) {
-                            onRequestDelete({
-                              itemType: 'Posted Order',
-                              itemNameOrId: `${activeOrder.id} (${activeOrder.customerName})`,
-                              bodyText: `Order ${activeOrder.id} has an issued invoice (${
-                                activeOrder.invoiceId || 'N/A'
-                              }) or collected payments (${formatMoney(
-                                activeOrder.paidAmount,
-                                sym
-                              )}) posted to the ledger.`,
-                              linkedInfo:
-                                'Under double-entry accounting rules, posted orders cannot be plain-deleted. Reverse the sales/collection journal entry in Accounting instead.',
-                              accountingProtected: true,
-                              alternativeLabel: onGoToAccounting
-                                ? 'Reverse in Accounting'
-                                : undefined,
-                              onAlternative: onGoToAccounting,
-                            });
-                          } else {
+                            const cashPaid = Math.max(0, ledgerPos.netCashDebit);
+                            const firstCashAcc =
+                              ledgerPos.cashByAccount.find((c) => c.netDebit > 0)?.accountCode ||
+                              activeOrder.paymentSplits?.[0]?.accountCode ||
+                              defaultMoneyAccountCode;
+                            setCancelTargetOrder(activeOrder);
+                            setCancelDate(toDateInputValue());
+                            setCancelReason('');
+                            setCancelRefundMode('refund');
+                            setCancelRefundSplits(
+                              cashPaid > 0
+                                ? [
+                                    {
+                                      accountCode: firstCashAcc,
+                                      accountName: moneyAccounts.find((a) => a.code === firstCashAcc)?.name,
+                                      amount: cashPaid,
+                                    },
+                                  ]
+                                : []
+                            );
+                          }}
+                          className="inline-flex items-center justify-center min-h-[38px] gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-rose-300/60 dark:border-rose-400/35 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 active:scale-[0.97] whitespace-nowrap"
+                          title="Cancel order, void invoice & post dated reversing journal"
+                        >
+                          <Ban className="w-3.5 h-3.5 shrink-0" />
+                          Cancel Order
+                        </button>
+                      )}
+                    {onRequestDelete &&
+                      !isCancelledOrder(activeOrder) &&
+                      !activeOrder.isOpening &&
+                      !(activeOrder.paidAmount > 0 || Boolean(activeOrder.invoiceId)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
                             onRequestDelete({
                               itemType: 'Retail Order',
                               itemNameOrId: `${activeOrder.id} (${activeOrder.customerName})`,
                               bodyText: `Order ${activeOrder.id} for ${activeOrder.customerName} will be permanently deleted. This cannot be undone.`,
                               onConfirmDelete: () => onDeleteOrder?.(activeOrder.id),
                             });
-                          }
-                        }}
-                        className="inline-flex items-center justify-center min-h-[38px] gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 active:scale-[0.97]"
-                        title={isOwner ? 'Delete order & reverse ledger (Owner)' : 'Delete order'}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                          }}
+                          className="inline-flex items-center justify-center min-h-[38px] gap-1 px-2.5 py-1.5 text-xs font-medium rounded-xl border border-red-300/40 dark:border-red-400/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 active:scale-[0.97]"
+                          title="Delete unposted order"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                   </div>
                 </div>
 
+                {isCancelledOrder(activeOrder) && (
+                  <div className="p-3 rounded-xl border border-rose-300/50 dark:border-rose-400/30 bg-rose-500/10 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+                    <p className="font-semibold flex items-center gap-1.5">
+                      <Ban className="w-4 h-4 shrink-0" />
+                      Order Cancelled — Invoice Voided &amp; Sales Reversed
+                    </p>
+                    <p className="text-[11px] opacity-90">
+                      {activeOrder.cancelledAt ? `Cancelled on ${new Date(activeOrder.cancelledAt).toLocaleDateString()}. ` : ''}
+                      {activeOrder.cancelReason ? `Reason: ${activeOrder.cancelReason}. ` : ''}
+                      {activeOrder.cancelledRefundMode === 'refund' && (activeOrder.cancelledRefundAmount || 0) > 0
+                        ? `Refunded ${formatMoney(activeOrder.cancelledRefundAmount || 0, sym)}. `
+                        : ''}
+                      {activeOrder.cancelledRefundMode === 'advance' && (activeOrder.cancelledRefundAmount || 0) > 0
+                        ? `Kept ${formatMoney(activeOrder.cancelledRefundAmount || 0, sym)} as customer advance. `
+                        : ''}
+                      {(activeOrder.cancelledAdvanceReturned || 0) > 0
+                        ? `Returned applied advance ${formatMoney(activeOrder.cancelledAdvanceReturned || 0, sym)}.`
+                        : ''}
+                    </p>
+                  </div>
+                )}
+
                 {/* Stage Transition Controls */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {!activeOrder.physicallyReceived && (
-                    <button
-                      onClick={() =>
-                        onAdvanceStage(
-                          activeOrder.id,
-                          'Received',
-                          'Physical garment count verified at intake'
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.97]"
-                    >
-                      <PackageCheck className="w-3.5 h-3.5" />
-                      Confirm Physical Receipt
-                    </button>
-                  )}
-                  {activeOrder.stage === 'Received' && (
-                    <button
-                      onClick={() => onAdvanceStage(activeOrder.id, 'Processing', 'Loaded into wash batch')}
-                      className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] active:scale-[0.97]"
-                    >
-                      Start Processing
-                    </button>
-                  )}
-                  {activeOrder.stage === 'Processing' && (
-                    <button
-                      onClick={() =>
-                        onAdvanceStage(activeOrder.id, 'Ready to deliver', 'Pressing & QC complete')
-                      }
-                      className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] active:scale-[0.97]"
-                    >
-                      Mark Ready to Deliver
-                    </button>
-                  )}
-                </div>
+                {!isCancelledOrder(activeOrder) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!activeOrder.physicallyReceived && (
+                      <button
+                        onClick={() =>
+                          onAdvanceStage(
+                            activeOrder.id,
+                            'Received',
+                            'Physical garment count verified at intake'
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.97]"
+                      >
+                        <PackageCheck className="w-3.5 h-3.5" />
+                        Confirm Physical Receipt
+                      </button>
+                    )}
+                    {activeOrder.stage === 'Received' && (
+                      <button
+                        onClick={() => onAdvanceStage(activeOrder.id, 'Processing', 'Loaded into wash batch')}
+                        className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] active:scale-[0.97]"
+                      >
+                        Start Processing
+                      </button>
+                    )}
+                    {activeOrder.stage === 'Processing' && (
+                      <button
+                        onClick={() =>
+                          onAdvanceStage(activeOrder.id, 'Ready to deliver', 'Pressing & QC complete')
+                        }
+                        className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-[#0071E3] text-white hover:bg-[#0077ED] active:scale-[0.97]"
+                      >
+                        Mark Ready to Deliver
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Order Items & Partial Delivery */}
                 <div className="overflow-x-auto">
@@ -1960,7 +2113,8 @@ export function OrdersView({
                     )}
                   </div>
 
-                  {activeOrder.totalAmount - activeOrder.paidAmount > 0.01 && (
+                    {!isCancelledOrder(activeOrder) &&
+                      activeOrder.totalAmount - activeOrder.paidAmount > 0.01 && (
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -2174,7 +2328,7 @@ export function OrdersView({
       {/* Owner-Only Customize Order Modal */}
       {isOwner && customizeOrderOpen && activeOrder && onOwnerCustomizeOrder && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center p-2.5 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-start justify-center p-2.5 sm:p-6 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setCustomizeOrderOpen(false)}
         >
           <form
@@ -2626,7 +2780,7 @@ export function OrdersView({
       {/* Quantity Discount Rules Configuration Modal */}
       {showRulesModal && onUpdateQuantityDiscountRules && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setShowRulesModal(false)}
         >
           <div
@@ -2824,7 +2978,7 @@ export function OrdersView({
       {/* Mobile-Only (< 768px) Stage Filters Pull-to-Dismiss Crystal Bottom Sheet */}
       {mobileFilterOpen && (
         <div
-          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 backdrop-blur-[3px]"
+          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-[3px]"
           role="dialog"
           aria-modal="true"
           aria-label="Filter Retail Orders by Stage"
@@ -2877,6 +3031,235 @@ export function OrdersView({
           </div>
         </div>
       )}
+
+      {/* Cancel Order Modal */}
+      {cancelTargetOrder && (() => {
+        const linkedInv = state.invoices.find(
+          (inv) => inv.id === cancelTargetOrder.invoiceId || inv.orderId === cancelTargetOrder.id
+        );
+        const ledgerPos = computeOrderLedgerPosition({
+          order: cancelTargetOrder,
+          invoice: linkedInv,
+          accounts: state.accounts,
+          journalEntries: state.journalEntries,
+        });
+        const remainingRev = Math.max(0, ledgerPos.netRevenueCredit);
+        const remainingDue = Math.max(0, ledgerPos.netReceivableDebit);
+        const advApplied = Math.max(0, ledgerPos.netAdvanceDebit);
+        const cashPaid = Math.max(0, ledgerPos.netCashDebit);
+        const hasAnyPriorReversal =
+          ledgerPos.alreadyReversedRevenue > 0 ||
+          ledgerPos.alreadyReversedReceivable > 0 ||
+          ledgerPos.alreadyReversedCash > 0 ||
+          ledgerPos.alreadyReversedAdvance > 0;
+        const fullyReversed =
+          ledgerPos.hasLinkedJournals &&
+          Math.abs(ledgerPos.netRevenueCredit) < 0.01 &&
+          Math.abs(ledgerPos.netReceivableDebit) < 0.01 &&
+          Math.abs(ledgerPos.netCashDebit) < 0.01 &&
+          Math.abs(ledgerPos.netAdvanceDebit) < 0.01;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 dark:bg-black/65 md:backdrop-blur-xs p-4"
+            onClick={() => setCancelTargetOrder(null)}
+          >
+            <form
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!onCancelOrder) return;
+                const validSplits = cancelRefundSplits.filter((s) => Number(s.amount) > 0);
+                onCancelOrder({
+                  orderId: cancelTargetOrder.id,
+                  cancelDate,
+                  reason: cancelReason.trim(),
+                  refundMode: cashPaid > 0 ? cancelRefundMode : 'advance',
+                  refundAccountCode: validSplits[0]?.accountCode || defaultMoneyAccountCode,
+                  refundSplits:
+                    cashPaid > 0 && cancelRefundMode === 'refund' && validSplits.length > 0
+                      ? validSplits
+                      : undefined,
+                });
+                setCancelTargetOrder(null);
+              }}
+              className="w-full max-w-lg liquid-glass-elevated rounded-2xl p-5 space-y-4 border border-slate-200/80 dark:border-white/15"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <Ban className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                    Cancel Order {cancelTargetOrder.id}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {cancelTargetOrder.customerName} · Keeps order, voids invoice &amp; reverses only remaining ledger balances.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCancelTargetOrder(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  aria-label="Close cancel modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                    Cancellation Date
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={cancelDate}
+                    onChange={(e) => setCancelDate(e.target.value)}
+                    className="w-full px-3 py-2 min-h-[38px] text-xs font-mono rounded-xl border text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                    Reason
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="e.g. Customer cancelled pickup"
+                    className="w-full px-3 py-2 min-h-[38px] text-xs rounded-xl border text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl liquid-glass-subtle text-xs space-y-1 font-mono tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400 font-sans">Order Total</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {formatMoney(cancelTargetOrder.totalAmount, sym)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400 font-sans">Revenue Left to Reverse</span>
+                  <span className="text-slate-700 dark:text-slate-200">
+                    {formatMoney(remainingRev, sym)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400 font-sans">Unpaid Due Left to Clear</span>
+                  <span className="text-slate-700 dark:text-slate-200">
+                    {formatMoney(remainingDue, sym)}
+                  </span>
+                </div>
+                {advApplied > 0 && (
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                    <span className="font-sans">Applied Advance Left (auto-returned)</span>
+                    <span>{formatMoney(advApplied, sym)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-slate-400 font-sans">Cash / Bank Left to Refund</span>
+                  <span className="font-semibold text-rose-700 dark:text-rose-300">
+                    {formatMoney(cashPaid, sym)}
+                  </span>
+                </div>
+                {(hasAnyPriorReversal || fullyReversed) && (
+                  <p className="pt-1.5 mt-1 border-t border-slate-200/70 dark:border-white/10 font-sans text-[11px] text-amber-700 dark:text-amber-300">
+                    {fullyReversed
+                      ? 'Already fully reversed in the ledger — cancelling will only mark the order Cancelled and void the invoice without posting another reversal or refund.'
+                      : 'Previous reversals detected in the ledger — only remaining unreversed amounts will be posted, and already-reversed money will not be refunded again.'}
+                  </p>
+                )}
+                {!ledgerPos.hasLinkedJournals && (
+                  <p className="pt-1.5 mt-1 border-t border-slate-200/70 dark:border-white/10 font-sans text-[11px] text-amber-700 dark:text-amber-300">
+                    No posted journal entries were found for this order or invoice — no reversing journal or refund will be posted.
+                  </p>
+                )}
+              </div>
+
+              {cashPaid > 0 && (
+                <div className="space-y-2.5 text-xs">
+                  <p className="font-semibold text-slate-800 dark:text-slate-200">
+                    What should happen to the paid money ({formatMoney(cashPaid, sym)})?
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label
+                      className={`p-2.5 rounded-xl border cursor-pointer flex items-start gap-2 ${
+                        cancelRefundMode === 'refund'
+                          ? 'border-[#0071E3] bg-[#0071E3]/10'
+                          : 'border-slate-200/80 dark:border-white/15'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="cancelRefundMode"
+                        checked={cancelRefundMode === 'refund'}
+                        onChange={() => setCancelRefundMode('refund')}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <strong className="block text-slate-900 dark:text-slate-100">Refund paid money</strong>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Credits Cash / Bank account
+                        </span>
+                      </span>
+                    </label>
+                    <label
+                      className={`p-2.5 rounded-xl border cursor-pointer flex items-start gap-2 ${
+                        cancelRefundMode === 'advance'
+                          ? 'border-[#0071E3] bg-[#0071E3]/10'
+                          : 'border-slate-200/80 dark:border-white/15'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="cancelRefundMode"
+                        checked={cancelRefundMode === 'advance'}
+                        onChange={() => setCancelRefundMode('advance')}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        <strong className="block text-slate-900 dark:text-slate-100">Keep as customer advance</strong>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Credits 2100 Customer Advances
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                  {cancelRefundMode === 'refund' && (
+                    <SplitPaymentInput
+                      accounts={state.accounts}
+                      currencySymbol={sym}
+                      splits={cancelRefundSplits}
+                      onChange={setCancelRefundSplits}
+                      maxTotal={cashPaid}
+                      compact
+                      label="Refund From Account(s)"
+                      onAddMoneyAccount={onAddMoneyAccount}
+                    />
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelTargetOrder(null)}
+                  className="btn-secondary px-4 py-2 min-h-[38px] text-xs rounded-xl"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 min-h-[38px] text-xs font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700"
+                >
+                  Confirm Cancellation
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 }

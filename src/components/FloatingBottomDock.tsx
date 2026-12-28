@@ -244,7 +244,7 @@ export function FloatingBottomDock({
             type="button"
             disabled={!canAccessOrders}
             onClick={onSelectOrders}
-            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-all duration-150 active:scale-[0.95] disabled:opacity-40 ${
+            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.95] disabled:opacity-40 ${
               activeTab === 'orders'
                 ? 'text-[#0A84FF] dark:text-sky-300'
                 : 'text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
@@ -265,7 +265,7 @@ export function FloatingBottomDock({
             type="button"
             disabled={!canAccessCorporate}
             onClick={onSelectCorporate}
-            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-all duration-150 active:scale-[0.95] disabled:opacity-40 ${
+            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.95] disabled:opacity-40 ${
               activeTab === 'corporate'
                 ? 'text-[#0A84FF] dark:text-sky-300'
                 : 'text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
@@ -286,7 +286,7 @@ export function FloatingBottomDock({
             type="button"
             disabled={!canCreateOrders}
             onClick={onOpenQuickOrder}
-            className={`crystal-capsule relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[52px] py-1 px-1 rounded-full transition-all duration-200 active:scale-[0.94] disabled:opacity-40 ${
+            className={`crystal-capsule relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[52px] py-1 px-1 rounded-full transition-[transform,background-color,border-color,color] duration-200 active:scale-[0.94] disabled:opacity-40 ${
               activeTab === 'quick-order'
                 ? 'bg-gradient-to-b from-[#0A84FF] to-[#0066CC] text-white shadow-[0_8px_24px_rgba(22,119,232,0.52),inset_0_1.5px_1px_rgba(255,255,255,0.65)] ring-2 ring-sky-300/65 dark:ring-sky-400/55 -translate-y-0.5 border border-white/50'
                 : 'bg-gradient-to-b from-[#0A84FF] to-[#1677E8] text-white shadow-[0_6px_18px_rgba(22,119,232,0.38),inset_0_1.5px_1px_rgba(255,255,255,0.6)] border border-white/45 hover:brightness-105'
@@ -306,7 +306,7 @@ export function FloatingBottomDock({
             }}
             type="button"
             onClick={onOpenQrScan}
-            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-all duration-150 active:scale-[0.95] ${
+            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.95] ${
               activeTab === 'qr-scan'
                 ? 'text-[#0A84FF] dark:text-sky-300'
                 : 'text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
@@ -326,7 +326,7 @@ export function FloatingBottomDock({
             }}
             type="button"
             onClick={onToggleMenuSheet}
-            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-all duration-150 active:scale-[0.95] ${
+            className={`relative z-10 flex flex-col items-center justify-center gap-0.5 min-h-[50px] py-1.5 px-1 rounded-full transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.95] ${
               activeTab === 'menu'
                 ? 'text-[#0A84FF] dark:text-sky-300'
                 : 'text-slate-800 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white'
@@ -387,7 +387,7 @@ export function FloatingBottomDock({
         >
           {/* Tap outside closes quick sheet and restores standard bars */}
           <div
-            className="fixed inset-0 bg-slate-950/32 dark:bg-black/58 backdrop-blur-[4px]"
+            className="fixed inset-0 bg-slate-950/32 dark:bg-black/58 md:backdrop-blur-[4px]"
             onClick={handleDismissAndRestore}
           />
 

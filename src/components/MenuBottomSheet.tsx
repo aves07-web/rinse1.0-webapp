@@ -67,7 +67,7 @@ export function MenuBottomSheet({
     >
       {/* Dimmed Glass Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/35 dark:bg-black/60 backdrop-blur-[3px] transition-opacity"
+        className="fixed inset-0 bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-[3px] transition-opacity"
         onClick={onClose}
       />
 
@@ -97,7 +97,7 @@ export function MenuBottomSheet({
                 onClose();
                 onOpenSearch();
               }}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-2xl liquid-glass-subtle text-slate-700 dark:text-slate-200 hover:text-[#0071E3] dark:hover:text-sky-300 active:scale-[0.96] transition-all"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-2xl liquid-glass-subtle text-slate-700 dark:text-slate-200 hover:text-[#0071E3] dark:hover:text-sky-300 active:scale-[0.96] transition-[transform,background-color,border-color,color]"
               aria-label="Search orders, clients, tasks"
               title="Search (Ctrl+K)"
             >
@@ -106,7 +106,7 @@ export function MenuBottomSheet({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-2xl liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-all"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-2xl liquid-glass-subtle text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white active:scale-[0.96] transition-[transform,background-color,border-color,color]"
               aria-label="Close menu"
             >
               <X className="w-4 h-4" />
@@ -136,7 +136,7 @@ export function MenuBottomSheet({
                           onSelectSection(item.id);
                           onClose();
                         }}
-                        className={`flex items-center gap-2.5 min-h-[48px] px-3.5 py-2.5 rounded-2xl text-left text-xs font-semibold transition-all duration-150 active:scale-[0.97] border ${
+                        className={`flex items-center gap-2.5 min-h-[48px] px-3.5 py-2.5 rounded-2xl text-left text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] border ${
                           isActive
                             ? 'bg-[#0071E3] text-white border-[#0071E3] shadow-[0_8px_20px_rgba(0,113,227,0.30)]'
                             : 'liquid-glass-subtle text-slate-800 dark:text-slate-100 hover:border-[#0071E3]/50 dark:hover:border-sky-400/40'
@@ -171,7 +171,7 @@ export function MenuBottomSheet({
                 onClose();
                 onLogout();
               }}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold active:scale-[0.97] transition-[transform,background-color,border-color,color,box-shadow]"
             >
               <LogOut className="w-3.5 h-3.5" />
               Switch Account

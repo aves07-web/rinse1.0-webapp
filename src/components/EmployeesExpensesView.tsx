@@ -499,7 +499,7 @@ export function EmployeesExpensesView({
                     <option value="Wage">Daily Wage</option>
                     <option value="Overtime">Overtime</option>
                     <option value="Bonus">Bonus</option>
-                    <option value="Advance">Staff Advance</option>
+                    <option value="Advance">Staff Advance (Asset 1400 — not an expense)</option>
                   </LiquidGlassSelect>
                 </div>
                 <div>
@@ -517,6 +517,12 @@ export function EmployeesExpensesView({
                   </LiquidGlassSelect>
                 </div>
               </div>
+
+              {payType === 'Advance' && (
+                <p className="text-[11px] px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-800 dark:text-amber-200">
+                  Recorded as money owed by staff (DR 1400 Staff Advances Receivable / CR Cash or Bank), not an expense. Recovered when future salary is paid.
+                </p>
+              )}
 
               {selectedEmp && (
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl liquid-glass-subtle text-[11px] text-slate-600 dark:text-slate-300">
@@ -1932,7 +1938,7 @@ export function EmployeesExpensesView({
       {/* Owner Customize Payroll Modal */}
       {isOwner && editPayrollTarget && onOwnerCustomizePayroll && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setEditPayrollTarget(null)}
         >
           <form
@@ -1993,7 +1999,7 @@ export function EmployeesExpensesView({
                   <option value="Wage">Daily Wage</option>
                   <option value="Overtime">Overtime</option>
                   <option value="Bonus">Bonus</option>
-                  <option value="Advance">Staff Advance</option>
+                  <option value="Advance">Staff Advance (Asset 1400 — not an expense)</option>
                 </LiquidGlassSelect>
               </div>
               <div>
@@ -2075,7 +2081,7 @@ export function EmployeesExpensesView({
       {/* Owner Customize Expense Modal */}
       {isOwner && editExpenseTarget && onOwnerCustomizeExpense && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setEditExpenseTarget(null)}
         >
           <form
@@ -2244,7 +2250,7 @@ export function EmployeesExpensesView({
       {/* Apply Instant Salary Fine Modal */}
       {fineModalOpen && onApplyStaffFine && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setFineModalOpen(false)}
         >
           <form
@@ -2365,7 +2371,7 @@ export function EmployeesExpensesView({
       {/* Customize Staff Profile Modal */}
       {editEmpTarget && onUpdateEmployee && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs"
           onClick={() => setEditEmpTarget(null)}
         >
           <form

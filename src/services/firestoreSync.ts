@@ -26,7 +26,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
+  isBootstrappedAdminEmail,
   db,
   extractFirestoreErrorCode,
   handleFirestoreError,
@@ -242,11 +242,21 @@ export function hasRealBusinessRecords(raw: Partial<ErpState> | null | undefined
   return false;
 }
 
+const sharedTextEncoder = new TextEncoder();
+
 function estimateBytes(obj: unknown): number {
   try {
-    return new TextEncoder().encode(JSON.stringify(obj)).length;
+    return sharedTextEncoder.encode(JSON.stringify(obj)).length;
   } catch {
     return 0;
+  }
+}
+
+function estimateJsonStringBytes(json: string): number {
+  try {
+    return sharedTextEncoder.encode(json).length;
+  } catch {
+    return json.length;
   }
 }
 
@@ -281,211 +291,450 @@ interface SerializedSectionDoc {
   payload: Record<string, unknown>;
 }
 
-export function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
-  const clean = stripUndefinedDeep(state);
-  const docs: SerializedSectionDoc[] = [];
+interface CachedSectionResult {
+  deps: unknown[];
+  lengths: number[];
+  docs: SerializedSectionDoc[];
+  sectionHashes: Record<string, string>;
+  totalChunks: number;
+  entries: Array<[string, string]>;
+}
+
+export interface SerializedStateSectionHashesResult {
+  docs: SerializedSectionDoc[];
+  sectionHashes: Record<string, string>;
+  sectionTotalChunks: Record<string, number>;
+  businessJson: string;
+}
+
+const sectionResultCache = new Map<RinseSectionName, CachedSectionResult>();
+const stateResultWeakCache = new WeakMap<ErpState, SerializedStateSectionHashesResult>();
+const perItemByteCache = new WeakMap<object, number>();
+let serializationStats = {
+  sectionRecomputes: 0,
+  sectionCacheHits: 0,
+  stateWeakHits: 0,
+};
+
+export function clearSerializationCache(): void {
+  sectionResultCache.clear();
+  serializationStats = {
+    sectionRecomputes: 0,
+    sectionCacheHits: 0,
+    stateWeakHits: 0,
+  };
+}
+
+export function getSerializationCacheStats(): {
+  sectionRecomputes: number;
+  sectionCacheHits: number;
+  stateWeakHits: number;
+} {
+  return { ...serializationStats };
+}
+
+function splitArrayByBytesCached<T>(items: T[], maxBytes: number): T[][] {
+  if (items.length === 0) return [[]];
+  const chunks: T[][] = [];
+  let current: T[] = [];
+  let currentBytes = 2;
+
+  for (const item of items) {
+    let itemBytes: number;
+    if (item && typeof item === 'object') {
+      const cached = perItemByteCache.get(item as object);
+      if (cached !== undefined) {
+        itemBytes = cached;
+      } else {
+        itemBytes = estimateJsonStringBytes(JSON.stringify(item)) + 2;
+        perItemByteCache.set(item as object, itemBytes);
+      }
+    } else {
+      itemBytes = estimateBytes(item) + 2;
+    }
+    if (current.length > 0 && currentBytes + itemBytes > maxBytes) {
+      chunks.push(current);
+      current = [item];
+      currentBytes = itemBytes + 2;
+    } else {
+      current.push(item);
+      currentBytes += itemBytes;
+    }
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks.length > 0 ? chunks : [[]];
+}
+
+function depsMatch(prev: CachedSectionResult | undefined, deps: unknown[], lengths: number[]): boolean {
+  if (!prev) return false;
+  if (prev.deps.length !== deps.length || prev.lengths.length !== lengths.length) return false;
+  for (let i = 0; i < deps.length; i++) {
+    if (prev.deps[i] !== deps[i]) return false;
+  }
+  for (let i = 0; i < lengths.length; i++) {
+    if (prev.lengths[i] !== lengths[i]) return false;
+  }
+  return true;
+}
+
+function finalizeSectionDocs(
+  section: RinseSectionName,
+  docs: SerializedSectionDoc[],
+  deps: unknown[],
+  lengths: number[]
+): CachedSectionResult {
+  const sectionHashes: Record<string, string> = {};
+  const entries: Array<[string, string]> = [];
+  let totalChunks = 0;
+
+  for (const d of docs) {
+    const normalizedPayload = normalizeSectionPayloadForHash(d.section, d.payload);
+    const hashJson = JSON.stringify(normalizedPayload);
+    sectionHashes[d.docId] = hashJson;
+    if (d.section === 'blackbox') continue;
+    totalChunks = Math.max(totalChunks, Math.trunc(d.totalChunks));
+    if (d.section === 'tasks' && d.chunkIndex > 0) continue;
+    entries.push([d.docId, hashJson]);
+  }
+
+  return {
+    deps,
+    lengths,
+    docs,
+    sectionHashes,
+    totalChunks,
+    entries,
+  };
+}
+
+function getOrComputeSection(
+  section: RinseSectionName,
+  deps: unknown[],
+  buildDocs: () => SerializedSectionDoc[]
+): CachedSectionResult {
+  const lengths = deps.map((d) => (Array.isArray(d) ? d.length : -1));
+  const prev = sectionResultCache.get(section);
+  if (depsMatch(prev, deps, lengths)) {
+    serializationStats.sectionCacheHits += 1;
+    return prev!;
+  }
+  serializationStats.sectionRecomputes += 1;
+  const computed = finalizeSectionDocs(section, buildDocs(), deps, lengths);
+  sectionResultCache.set(section, computed);
+  return computed;
+}
+
+function computeAllSectionResults(state: ErpState): CachedSectionResult[] {
+  const results: CachedSectionResult[] = [];
 
   // 1. meta
-  docs.push({
-    docId: 'meta',
-    section: 'meta',
-    chunkIndex: 0,
-    totalChunks: 1,
-    payload: {
-      schemaVersion: clean.schemaVersion ?? 2,
-      lastUpdatedAt: clean.lastUpdatedAt || new Date().toISOString(),
-      lastUpdatedBy: clean.lastUpdatedBy || 'User',
-      openingBalancePromptDismissed: Boolean(clean.openingBalancePromptDismissed),
-    },
-  });
+  results.push(
+    getOrComputeSection(
+      'meta',
+      [
+        state.schemaVersion,
+        state.lastUpdatedAt,
+        state.lastUpdatedBy,
+        state.openingBalancePromptDismissed,
+      ],
+      () => [
+        {
+          docId: 'meta',
+          section: 'meta',
+          chunkIndex: 0,
+          totalChunks: 1,
+          payload: {
+            schemaVersion: state.schemaVersion ?? 2,
+            lastUpdatedAt: state.lastUpdatedAt || new Date().toISOString(),
+            lastUpdatedBy: state.lastUpdatedBy || 'User',
+            openingBalancePromptDismissed: Boolean(state.openingBalancePromptDismissed),
+          },
+        },
+      ]
+    )
+  );
 
   // 2. settings (guard oversized inline data URLs so doc stays well under 1MB)
-  const settingsCopy = { ...clean.settings };
-  if (settingsCopy.companyLogoDataUrl && estimateBytes(settingsCopy.companyLogoDataUrl) > 450_000) {
-    console.warn(
-      '[Rinse Sync] Company logo exceeds 450KB inline limit and was omitted from the Firestore settings document.'
-    );
-    delete settingsCopy.companyLogoDataUrl;
-    delete settingsCopy.companyLogoMimeType;
-  }
-  docs.push({
-    docId: 'settings',
-    section: 'settings',
-    chunkIndex: 0,
-    totalChunks: 1,
-    payload: {
-      settings: settingsCopy,
-      idFormats: clean.idFormats,
-      openingBalance: clean.openingBalance,
-    },
-  });
+  results.push(
+    getOrComputeSection(
+      'settings',
+      [state.settings, state.idFormats, state.openingBalance],
+      () => {
+        const cleanSettings = stripUndefinedDeep(state.settings);
+        const settingsCopy = { ...cleanSettings };
+        if (settingsCopy.companyLogoDataUrl && estimateBytes(settingsCopy.companyLogoDataUrl) > 450_000) {
+          console.warn(
+            '[Rinse Sync] Company logo exceeds 450KB inline limit and was omitted from the Firestore settings document.'
+          );
+          delete settingsCopy.companyLogoDataUrl;
+          delete settingsCopy.companyLogoMimeType;
+        }
+        return [
+          {
+            docId: 'settings',
+            section: 'settings',
+            chunkIndex: 0,
+            totalChunks: 1,
+            payload: stripUndefinedDeep({
+              settings: settingsCopy,
+              idFormats: state.idFormats,
+              openingBalance: state.openingBalance,
+            }),
+          },
+        ];
+      }
+    )
+  );
 
   // 3. security
-  docs.push({
-    docId: 'security',
-    section: 'security',
-    chunkIndex: 0,
-    totalChunks: 1,
-    payload: {
-      users: clean.users,
-      rolePermissions: clean.rolePermissions,
-    },
-  });
+  results.push(
+    getOrComputeSection('security', [state.users, state.rolePermissions], () => [
+      {
+        docId: 'security',
+        section: 'security',
+        chunkIndex: 0,
+        totalChunks: 1,
+        payload: stripUndefinedDeep({
+          users: state.users,
+          rolePermissions: state.rolePermissions,
+        }),
+      },
+    ])
+  );
 
   // 4. catalogue
-  docs.push({
-    docId: 'catalogue',
-    section: 'catalogue',
-    chunkIndex: 0,
-    totalChunks: 1,
-    payload: {
-      categories: clean.categories,
-      products: clean.products,
-      services: clean.services,
-      prices: clean.prices,
-      customerCustomPrices: clean.customerCustomPrices,
-      deliveryOptions: clean.deliveryOptions,
-    },
-  });
+  results.push(
+    getOrComputeSection(
+      'catalogue',
+      [
+        state.categories,
+        state.products,
+        state.services,
+        state.prices,
+        state.customerCustomPrices,
+        state.deliveryOptions,
+      ],
+      () => [
+        {
+          docId: 'catalogue',
+          section: 'catalogue',
+          chunkIndex: 0,
+          totalChunks: 1,
+          payload: stripUndefinedDeep({
+            categories: state.categories,
+            products: state.products,
+            services: state.services,
+            prices: state.prices,
+            customerCustomPrices: state.customerCustomPrices,
+            deliveryOptions: state.deliveryOptions,
+          }),
+        },
+      ]
+    )
+  );
 
   // 5. customers (chunkable)
-  const customerChunks = splitArrayByBytes(clean.customers, MAX_SECTION_BYTES);
-  customerChunks.forEach((items, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'customers' : `customers__${idx}`,
-      section: 'customers',
-      chunkIndex: idx,
-      totalChunks: customerChunks.length,
-      payload: { items },
-    });
-  });
+  results.push(
+    getOrComputeSection('customers', [state.customers], () => {
+      const cleanCustomers = stripUndefinedDeep(state.customers);
+      const chunks = splitArrayByBytesCached(cleanCustomers, MAX_SECTION_BYTES);
+      return chunks.map((items, idx) => ({
+        docId: idx === 0 ? 'customers' : `customers__${idx}`,
+        section: 'customers' as const,
+        chunkIndex: idx,
+        totalChunks: chunks.length,
+        payload: { items },
+      }));
+    })
+  );
 
   // 6. corporate (chunk corporateMovements if large)
-  const corpMovementChunks = splitArrayByBytes(clean.corporateMovements, MAX_SECTION_BYTES);
-  corpMovementChunks.forEach((movements, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'corporate' : `corporate__${idx}`,
-      section: 'corporate',
-      chunkIndex: idx,
-      totalChunks: corpMovementChunks.length,
-      payload:
-        idx === 0
-          ? {
-              corporateCustomers: clean.corporateCustomers,
-              corporateRewashRecords: clean.corporateRewashRecords || [],
-              corporateMovements: movements,
-            }
-          : { corporateMovements: movements },
-    });
-  });
+  results.push(
+    getOrComputeSection(
+      'corporate',
+      [state.corporateCustomers, state.corporateRewashRecords, state.corporateMovements],
+      () => {
+        const cleanCorpCustomers = stripUndefinedDeep(state.corporateCustomers);
+        const cleanRewash = stripUndefinedDeep(state.corporateRewashRecords || []);
+        const cleanMovements = stripUndefinedDeep(state.corporateMovements);
+        const chunks = splitArrayByBytesCached(cleanMovements, MAX_SECTION_BYTES);
+        return chunks.map((movements, idx) => ({
+          docId: idx === 0 ? 'corporate' : `corporate__${idx}`,
+          section: 'corporate' as const,
+          chunkIndex: idx,
+          totalChunks: chunks.length,
+          payload:
+            idx === 0
+              ? {
+                  corporateCustomers: cleanCorpCustomers,
+                  corporateRewashRecords: cleanRewash,
+                  corporateMovements: movements,
+                }
+              : { corporateMovements: movements },
+        }));
+      }
+    )
+  );
 
   // 7. orders (chunkable)
-  const orderChunks = splitArrayByBytes(clean.orders, MAX_SECTION_BYTES);
-  orderChunks.forEach((items, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'orders' : `orders__${idx}`,
-      section: 'orders',
-      chunkIndex: idx,
-      totalChunks: orderChunks.length,
-      payload: { items },
-    });
-  });
+  results.push(
+    getOrComputeSection('orders', [state.orders], () => {
+      const cleanOrders = stripUndefinedDeep(state.orders);
+      const chunks = splitArrayByBytesCached(cleanOrders, MAX_SECTION_BYTES);
+      return chunks.map((items, idx) => ({
+        docId: idx === 0 ? 'orders' : `orders__${idx}`,
+        section: 'orders' as const,
+        chunkIndex: idx,
+        totalChunks: chunks.length,
+        payload: { items },
+      }));
+    })
+  );
 
   // 8. invoices (chunkable; never save inline logoSnapshotDataUrl in Firestore)
-  const sanitizedInvoices = clean.invoices.map((inv) =>
-    stripInvoiceLogoSnapshot(inv as unknown as Record<string, unknown>) as unknown as ErpState['invoices'][number]
+  results.push(
+    getOrComputeSection('invoices', [state.invoices], () => {
+      const cleanInvoices = stripUndefinedDeep(state.invoices);
+      const sanitizedInvoices = cleanInvoices.map(
+        (inv) =>
+          stripInvoiceLogoSnapshot(inv as unknown as Record<string, unknown>) as unknown as ErpState['invoices'][number]
+      );
+      const chunks = splitArrayByBytesCached(sanitizedInvoices, MAX_SECTION_BYTES);
+      return chunks.map((items, idx) => ({
+        docId: idx === 0 ? 'invoices' : `invoices__${idx}`,
+        section: 'invoices' as const,
+        chunkIndex: idx,
+        totalChunks: chunks.length,
+        payload: { items },
+      }));
+    })
   );
-  const invoiceChunks = splitArrayByBytes(sanitizedInvoices, MAX_SECTION_BYTES);
-  invoiceChunks.forEach((items, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'invoices' : `invoices__${idx}`,
-      section: 'invoices',
-      chunkIndex: idx,
-      totalChunks: invoiceChunks.length,
-      payload: { items },
-    });
-  });
 
   // 9. accounting (chunk journalEntries)
-  const journalChunks = splitArrayByBytes(clean.journalEntries, MAX_SECTION_BYTES);
-  journalChunks.forEach((entries, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'accounting' : `accounting__${idx}`,
-      section: 'accounting',
-      chunkIndex: idx,
-      totalChunks: journalChunks.length,
-      payload:
-        idx === 0
-          ? {
-              accounts: clean.accounts,
-              journalEntries: entries,
-            }
-          : { journalEntries: entries },
-    });
-  });
+  results.push(
+    getOrComputeSection('accounting', [state.accounts, state.journalEntries], () => {
+      const cleanAccounts = stripUndefinedDeep(state.accounts);
+      const cleanJournals = stripUndefinedDeep(state.journalEntries);
+      const chunks = splitArrayByBytesCached(cleanJournals, MAX_SECTION_BYTES);
+      return chunks.map((entries, idx) => ({
+        docId: idx === 0 ? 'accounting' : `accounting__${idx}`,
+        section: 'accounting' as const,
+        chunkIndex: idx,
+        totalChunks: chunks.length,
+        payload:
+          idx === 0
+            ? {
+                accounts: cleanAccounts,
+                journalEntries: entries,
+              }
+            : { journalEntries: entries },
+      }));
+    })
+  );
 
   // 10. inventory (chunk stockMovements)
-  const stockChunks = splitArrayByBytes(clean.stockMovements, MAX_SECTION_BYTES);
-  stockChunks.forEach((movements, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'inventory' : `inventory__${idx}`,
-      section: 'inventory',
-      chunkIndex: idx,
-      totalChunks: stockChunks.length,
-      payload:
-        idx === 0
-          ? {
-              suppliers: clean.suppliers,
-              chemicals: clean.chemicals,
-              stockMovements: movements,
-            }
-          : { stockMovements: movements },
-    });
-  });
+  results.push(
+    getOrComputeSection(
+      'inventory',
+      [state.suppliers, state.chemicals, state.stockMovements],
+      () => {
+        const cleanSuppliers = stripUndefinedDeep(state.suppliers);
+        const cleanChemicals = stripUndefinedDeep(state.chemicals);
+        const cleanStock = stripUndefinedDeep(state.stockMovements);
+        const chunks = splitArrayByBytesCached(cleanStock, MAX_SECTION_BYTES);
+        return chunks.map((movements, idx) => ({
+          docId: idx === 0 ? 'inventory' : `inventory__${idx}`,
+          section: 'inventory' as const,
+          chunkIndex: idx,
+          totalChunks: chunks.length,
+          payload:
+            idx === 0
+              ? {
+                  suppliers: cleanSuppliers,
+                  chemicals: cleanChemicals,
+                  stockMovements: movements,
+                }
+              : { stockMovements: movements },
+        }));
+      }
+    )
+  );
 
   // 11. employees (chunk payrollRecords)
-  const payrollChunks = splitArrayByBytes(clean.payrollRecords, MAX_SECTION_BYTES);
-  payrollChunks.forEach((records, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'employees' : `employees__${idx}`,
-      section: 'employees',
-      chunkIndex: idx,
-      totalChunks: payrollChunks.length,
-      payload:
-        idx === 0
-          ? {
-              employees: clean.employees,
-              payrollRecords: records,
-              staffFines: clean.staffFines || [],
-              expenses: clean.expenses,
-            }
-          : { payrollRecords: records },
-    });
-  });
+  results.push(
+    getOrComputeSection(
+      'employees',
+      [state.employees, state.payrollRecords, state.staffFines, state.expenses],
+      () => {
+        const cleanEmployees = stripUndefinedDeep(state.employees);
+        const cleanPayroll = stripUndefinedDeep(state.payrollRecords);
+        const cleanFines = stripUndefinedDeep(state.staffFines || []);
+        const cleanExpenses = stripUndefinedDeep(state.expenses);
+        const chunks = splitArrayByBytesCached(cleanPayroll, MAX_SECTION_BYTES);
+        return chunks.map((records, idx) => ({
+          docId: idx === 0 ? 'employees' : `employees__${idx}`,
+          section: 'employees' as const,
+          chunkIndex: idx,
+          totalChunks: chunks.length,
+          payload:
+            idx === 0
+              ? {
+                  employees: cleanEmployees,
+                  payrollRecords: records,
+                  staffFines: cleanFines,
+                  expenses: cleanExpenses,
+                }
+              : { payrollRecords: records },
+        }));
+      }
+    )
+  );
 
   // 12. tasks (chunk notifications if large)
-  const notificationChunks = splitArrayByBytes(clean.notifications, MAX_SECTION_BYTES);
-  notificationChunks.forEach((notifs, idx) => {
-    docs.push({
-      docId: idx === 0 ? 'tasks' : `tasks__${idx}`,
-      section: 'tasks',
-      chunkIndex: idx,
-      totalChunks: notificationChunks.length,
-      payload:
-        idx === 0
-          ? {
-              tasks: clean.tasks,
-              notifications: notifs,
-              notificationRules: clean.notificationRules,
-            }
-          : { notifications: notifs },
-    });
-  });
+  results.push(
+    getOrComputeSection(
+      'tasks',
+      [state.tasks, state.notifications, state.notificationRules],
+      () => {
+        const cleanTasks = stripUndefinedDeep(state.tasks);
+        const cleanNotifs = stripUndefinedDeep(state.notifications);
+        const cleanRules = stripUndefinedDeep(state.notificationRules);
+        const chunks = splitArrayByBytesCached(cleanNotifs, MAX_SECTION_BYTES);
+        return chunks.map((notifs, idx) => ({
+          docId: idx === 0 ? 'tasks' : `tasks__${idx}`,
+          section: 'tasks' as const,
+          chunkIndex: idx,
+          totalChunks: chunks.length,
+          payload:
+            idx === 0
+              ? {
+                  tasks: cleanTasks,
+                  notifications: notifs,
+                  notificationRules: cleanRules,
+                }
+              : { notifications: notifs },
+        }));
+      }
+    )
+  );
 
+  return results;
+}
+
+export function serializeErpStateToSections(state: ErpState): SerializedSectionDoc[] {
+  const sections = computeAllSectionResults(state);
+  const docs: SerializedSectionDoc[] = [];
+  for (const s of sections) {
+    for (const d of s.docs) docs.push(d);
+  }
   // Legacy `blackbox` chunks in `rinse_state` are kept read-only forever and NEVER serialized,
   // rewritten, or deleted. All new audit entries are stored in `rinse_audit` (one doc per action).
   return docs;
 }
+
+
 
 const HASH_EXCLUDED_KEYS = new Set([
   'lastUpdatedAt',
@@ -530,28 +779,26 @@ function normalizeSectionPayloadForHash(
   return stripHashExcludedKeys(payload) as Record<string, unknown>;
 }
 
-export function serializeStateSectionHashes(state: ErpState): {
-  docs: SerializedSectionDoc[];
-  sectionHashes: Record<string, string>;
-  sectionTotalChunks: Record<string, number>;
-  businessJson: string;
-} {
-  const docs = serializeErpStateToSections(state);
+export function serializeStateSectionHashes(state: ErpState): SerializedStateSectionHashesResult {
+  const cachedWhole = stateResultWeakCache.get(state);
+  if (cachedWhole) {
+    serializationStats.stateWeakHits += 1;
+    return cachedWhole;
+  }
+
+  const sections = computeAllSectionResults(state);
+  const docs: SerializedSectionDoc[] = [];
   const sectionHashes: Record<string, string> = {};
   const sectionTotalChunks: Record<string, number> = {};
   const entries: Array<[string, string]> = [];
 
-  for (const d of docs) {
-    const normalizedPayload = normalizeSectionPayloadForHash(d.section, d.payload);
-    const hashJson = JSON.stringify(normalizedPayload);
-    sectionHashes[d.docId] = hashJson;
-    if (d.section === 'blackbox') continue;
-    sectionTotalChunks[d.section] = Math.max(
-      sectionTotalChunks[d.section] || 0,
-      Math.trunc(d.totalChunks)
-    );
-    if (d.section === 'tasks' && d.chunkIndex > 0) continue;
-    entries.push([d.docId, hashJson]);
+  for (const s of sections) {
+    for (const d of s.docs) docs.push(d);
+    Object.assign(sectionHashes, s.sectionHashes);
+    if (s.docs.length > 0 && s.docs[0].section !== 'blackbox') {
+      sectionTotalChunks[s.docs[0].section] = s.totalChunks;
+    }
+    for (const entry of s.entries) entries.push(entry);
   }
 
   // Include every non-audit section's chunk count in businessJson so chunk-count
@@ -562,12 +809,14 @@ export function serializeStateSectionHashes(state: ErpState): {
   }
 
   entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return {
+  const result: SerializedStateSectionHashesResult = {
     docs,
     sectionHashes,
     sectionTotalChunks,
     businessJson: JSON.stringify(entries),
   };
+  stateResultWeakCache.set(state, result);
+  return result;
 }
 
 export function computeBusinessStateHash(state: ErpState): string {
@@ -942,7 +1191,7 @@ export async function ensureWorkspaceAccess(
     };
   }
 
-  const isBootstrappedAdmin = email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+  const isBootstrappedAdmin = isBootstrappedAdminEmail(email, user.emailVerified);
 
   // Fast path: reuse verified workspace context from sessionStorage (saves 3–4 Firestore reads per reload)
   if (!opts?.forceRefresh) {

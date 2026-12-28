@@ -650,7 +650,7 @@ export function SettingsView({
                       key={sz}
                       type="button"
                       onClick={() => onUpdateSettings({ companyLogoSize: sz })}
-                      className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-all ${
+                      className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors ${
                         logoSize === sz
                           ? 'liquid-glass text-[#0071E3] dark:text-[#38BDF8] font-semibold'
                           : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -724,7 +724,7 @@ export function SettingsView({
                   onUpdateSettings({ appearanceTheme: t.id });
                   setStatusMessage(`Appearance theme switched to "${t.label}".`);
                 }}
-                className={`text-left p-4 rounded-2xl border transition-all ${
+                className={`text-left p-4 rounded-2xl border transition-[background-color,border-color,color,box-shadow] ${
                   selected
                     ? 'liquid-glass-elevated border-[#0071E3] dark:border-[#38BDF8] ring-2 ring-[#0071E3]/25 dark:ring-[#38BDF8]/25'
                     : 'liquid-glass-subtle hover:bg-white/35 dark:hover:bg-white/[0.07]'
@@ -770,7 +770,7 @@ export function SettingsView({
                     key={r}
                     type="button"
                     onClick={() => setManagedRole(r)}
-                    className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-all whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[34px] text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                       managedRole === r
                         ? 'liquid-glass text-slate-900 dark:text-slate-100 font-semibold'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -1650,7 +1650,7 @@ export function SettingsView({
       {/* Sample A4 Invoice Preview Modal */}
       {samplePreviewOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-slate-900/45 dark:bg-black/60 backdrop-blur-xs overflow-y-auto"
+          className="no-print fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 bg-slate-900/45 dark:bg-black/60 md:backdrop-blur-xs overflow-y-auto"
           onClick={() => setSamplePreviewOpen(false)}
         >
           <div

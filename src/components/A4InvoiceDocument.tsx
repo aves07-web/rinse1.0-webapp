@@ -66,6 +66,29 @@ export const A4InvoiceDocument = forwardRef<HTMLDivElement, A4InvoiceDocumentPro
       >
         {/* Top Flow: Header + Customer/Billing Details + Items Table + Totals */}
         <div>
+          {invoice.status === 'Voided' && (
+            <div
+              style={{
+                marginBottom: '14px',
+                padding: '8px 14px',
+                borderRadius: '8px',
+                border: '1.5px solid #DC2626',
+                backgroundColor: '#FEF2F2',
+                color: '#991B1B',
+                fontSize: '12px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <span>VOIDED INVOICE — ORDER CANCELLED</span>
+              <span style={{ fontWeight: 500, fontSize: '11px' }}>
+                {invoice.voidReason || (invoice.voidedAt ? `Voided ${new Date(invoice.voidedAt).toLocaleDateString()}` : '')}
+              </span>
+            </div>
+          )}
           {/* Header */}
           <div
             style={{

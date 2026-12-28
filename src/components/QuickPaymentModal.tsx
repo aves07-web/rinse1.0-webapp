@@ -203,7 +203,7 @@ export function QuickPaymentModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#172033]/40 dark:bg-black/65 backdrop-blur-[2px]"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#172033]/40 dark:bg-black/65 md:backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -258,7 +258,7 @@ export function QuickPaymentModal({
                     if (tab.id === 'customer') handleCustomerChange(selectedCustomerId || state.customers[0]?.id || '');
                     if (tab.id === 'corporate') handleCorpChange(selectedCorpId || state.corporateCustomers[0]?.id || '');
                   }}
-                  className={`flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-white/65 dark:bg-white/14 text-slate-950 dark:text-white shadow-2xs border border-white/60 dark:border-white/20 font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'

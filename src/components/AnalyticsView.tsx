@@ -21,7 +21,9 @@ import {
   extractLocalDateKey,
   formatMoney,
   getMoneySourceAccounts,
+  isCancelledOrder,
   isDateKeyInRange,
+  isVoidedInvoice,
 } from '../utils/accounting';
 import { getCorporateBrandColor } from '../utils/migration';
 import { useScrollMetrics } from '../hooks/useScrollMetrics';
@@ -294,14 +296,20 @@ export function AnalyticsView({
 
   const isInRange = (iso: string) => isDateKeyInRange(iso, fromDate, toDate);
 
-  // Strictly exclude Opening Balance / Opening Adjustment records from Sales & Expense analytics
+  // Strictly exclude Opening Balance / Cancelled / Voided records from Sales & Expense analytics
   const operationalOrders = useMemo(
-    () => state.orders.filter((o) => !o.isOpening && isInRange(o.createdAt)),
+    () =>
+      state.orders.filter(
+        (o) => !o.isOpening && !isCancelledOrder(o) && isInRange(o.createdAt)
+      ),
     [state.orders, fromDate, toDate]
   );
 
   const operationalInvoices = useMemo(
-    () => state.invoices.filter((inv) => !inv.isOpening && isInRange(inv.issuedAt)),
+    () =>
+      state.invoices.filter(
+        (inv) => !inv.isOpening && !isVoidedInvoice(inv) && isInRange(inv.issuedAt)
+      ),
     [state.invoices, fromDate, toDate]
   );
 
@@ -521,35 +529,8 @@ export function AnalyticsView({
     return [...billedRows, ...unbilledRows];
   }, [drillSlice, operationalOrders, operationalInvoices, operationalMovements, sym]);
 
-  // --- CHART 2: EXPENSE CATEGORY PIE ---
+  // --- CHART 2: EXPENSE CATEGORY PIE (strictly from ledger P&L expense accounts) ---
   const expensePieData = useMemo(() => {
-    const map = new Map<string, number>();
-
-    // Operating expenses (exclude opening)
-    for (const exp of operationalExpenses) {
-      if (exp.category === 'Owner Draw') continue;
-      map.set(exp.category, (map.get(exp.category) || 0) + exp.amount);
-    }
-
-    // Chemical consumptions / issues (exclude opening)
-    for (const sm of state.stockMovements) {
-      if (!isInRange(sm.date)) continue;
-      if (sm.type === 'Consumed' || sm.type === 'Issued' || sm.type === 'Damaged') {
-        const cost = Number((sm.qty * sm.unitCost).toFixed(2));
-        if (cost > 0) {
-          map.set('Chemicals', (map.get('Chemicals') || 0) + cost);
-        }
-      }
-    }
-
-    // Staff salaries / payroll (exclude advances & owner draw)
-    for (const pr of state.payrollRecords) {
-      if (!isInRange(pr.date)) continue;
-      if (pr.type !== 'Advance' && pr.netPaid > 0) {
-        map.set('Staff Salaries', (map.get('Staff Salaries') || 0) + pr.netPaid);
-      }
-    }
-
     const palette = [
       '#1677E8',
       '#0D9B72',
@@ -561,14 +542,16 @@ export function AnalyticsView({
       '#64748B',
       '#F97316',
     ];
-    return Array.from(map.entries())
-      .map(([name, value], i) => ({
-        name,
-        value: Number(value.toFixed(2)),
+    return periodPnlSummary.expenseAccounts
+      .filter((acc) => acc.amount > 0.001)
+      .map((acc, i) => ({
+        code: acc.code,
+        name: acc.name,
+        value: Number(acc.amount.toFixed(2)),
         color: palette[i % palette.length],
       }))
       .sort((a, b) => b.value - a.value);
-  }, [operationalExpenses, state.stockMovements, state.payrollRecords, fromDate, toDate]);
+  }, [periodPnlSummary.expenseAccounts]);
 
   const totalExpensePie = useMemo(
     () => expensePieData.reduce((s, d) => s + d.value, 0),
@@ -582,59 +565,31 @@ export function AnalyticsView({
 
   const expenseDrillRecords = useMemo(() => {
     if (!expenseDrillCategory) return [];
+    const targetAcc = state.accounts.find((a) => a.name === expenseDrillCategory && a.type === 'Expense');
+    if (targetAcc) {
+      const rows: Array<{ id: string; date: string; title: string; detail: string; amount: number }> = [];
+      for (const je of state.journalEntries) {
+        if (je.isOpening || !isInRange(je.date)) continue;
+        let net = 0;
+        for (const l of je.lines) {
+          if (l.accountCode === targetAcc.code) {
+            net += Number(l.debit || 0) - Number(l.credit || 0);
+          }
+        }
+        if (Math.abs(net) > 0.001) {
+          rows.push({
+            id: je.id,
+            date: je.date,
+            title: je.description || targetAcc.name,
+            detail: `${je.category} · ${je.reference || targetAcc.code}`,
+            amount: Number(net.toFixed(2)),
+          });
+        }
+      }
+      return rows.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }
     const accountLabel = (code: string) =>
       accountNameByCode.get(code) || (code ? `Account ${code}` : 'Operating Expense');
-    if (expenseDrillCategory === 'Chemicals') {
-      const fromStock = state.stockMovements
-        .filter(
-          (sm) =>
-            isInRange(sm.date) &&
-            (sm.type === 'Consumed' || sm.type === 'Issued' || sm.type === 'Damaged') &&
-            sm.qty * sm.unitCost > 0
-        )
-        .map((sm) => ({
-          id: sm.id,
-          date: sm.date,
-          title: sm.itemName,
-          detail: `${sm.type} · ${sm.qty} units`,
-          amount: Number((sm.qty * sm.unitCost).toFixed(2)),
-        }));
-      const directChem = operationalExpenses
-        .filter((e) => e.category === 'Chemicals')
-        .map((e) => ({
-          id: e.id,
-          date: e.date,
-          title: e.description || e.category,
-          detail: e.reference || accountLabel(e.paymentAccountCode),
-          amount: e.amount,
-        }));
-      return [...fromStock, ...directChem].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      );
-    }
-    if (expenseDrillCategory === 'Staff Salaries') {
-      const fromPayroll = state.payrollRecords
-        .filter((pr) => isInRange(pr.date) && pr.type !== 'Advance' && pr.netPaid > 0)
-        .map((pr) => ({
-          id: pr.id,
-          date: pr.date,
-          title: pr.employeeName,
-          detail: `${pr.type} · ${pr.note || accountLabel(pr.paymentAccountCode)}`,
-          amount: pr.netPaid,
-        }));
-      const directSalary = operationalExpenses
-        .filter((e) => e.category === 'Staff Salaries')
-        .map((e) => ({
-          id: e.id,
-          date: e.date,
-          title: e.description || e.category,
-          detail: e.reference || accountLabel(e.paymentAccountCode),
-          amount: e.amount,
-        }));
-      return [...fromPayroll, ...directSalary].sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      );
-    }
     return operationalExpenses
       .filter((e) => e.category === expenseDrillCategory)
       .map((e) => ({
@@ -645,7 +600,7 @@ export function AnalyticsView({
         amount: e.amount,
       }))
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [expenseDrillCategory, operationalExpenses, state.stockMovements, state.payrollRecords, accountNameByCode, fromDate, toDate]);
+  }, [expenseDrillCategory, state.accounts, state.journalEntries, operationalExpenses, accountNameByCode, fromDate, toDate]);
 
   const expensePieOption = useMemo<echarts.EChartsOption>(
     () => ({
@@ -1318,7 +1273,7 @@ export function AnalyticsView({
     [histogramData, histTab, chartColors]
   );
 
-  const netSalesRevenue = periodPnlSummary.totalRevenue || periodPnlSummary.netSalesBilled;
+  const netSalesRevenue = periodPnlSummary.totalRevenue;
   const effectiveCardClass = 'liquid-glass rounded-2xl';
 
   return (
@@ -1355,7 +1310,7 @@ export function AnalyticsView({
             <button
               type="button"
               onClick={() => onNavigate('accounting', { accountingTab: 'drawCashIn' })}
-              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/35 dark:border-sky-400/35 text-[#1677E8] dark:text-[#38BDF8] hover:bg-[#1677E8]/20 dark:hover:bg-sky-500/28 transition-all"
+              className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium rounded-xl bg-[#1677E8]/12 dark:bg-sky-500/18 border border-[#1677E8]/35 dark:border-sky-400/35 text-[#1677E8] dark:text-[#38BDF8] hover:bg-[#1677E8]/20 dark:hover:bg-sky-500/28 transition-[background-color,border-color,color,box-shadow]"
             >
               <ArrowUpRight className="w-3.5 h-3.5" />
               Sudden Add / Deduct
@@ -1428,7 +1383,7 @@ export function AnalyticsView({
                 key={p}
                 type="button"
                 onClick={() => applyPreset(p)}
-                className={`h-8 px-2.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 ${
+                className={`h-8 px-2.5 text-xs font-medium rounded-xl transition-colors whitespace-nowrap shrink-0 ${
                   preset === p
                     ? 'btn-primary'
                     : 'btn-secondary'
@@ -2061,7 +2016,7 @@ export function AnalyticsView({
       {/* Mobile-Only (< 768px) Analytics Filters Pull-to-Dismiss Crystal Bottom Sheet */}
       {mobileFiltersOpen && (
         <div
-          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 backdrop-blur-[3px]"
+          className="no-print md:hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-[3px]"
           role="dialog"
           aria-modal="true"
           aria-label="Analytics Filters"

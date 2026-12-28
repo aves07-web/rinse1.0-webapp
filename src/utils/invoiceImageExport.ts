@@ -1,4 +1,3 @@
-import html2canvas from 'html2canvas';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -201,6 +200,7 @@ export async function captureA4InvoiceCanvas(
     }
 
     const captureHeight = Math.max(A4_MIN_HEIGHT_PX, Math.ceil(captureNode.scrollHeight));
+    const { default: html2canvas } = await import('html2canvas');
 
     const canvas = await html2canvas(captureNode, {
       width: A4_WIDTH_PX,

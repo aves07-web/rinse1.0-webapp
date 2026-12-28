@@ -59,7 +59,7 @@ export function ConfirmDeleteModal({ request, onCancel }: ConfirmDeleteModalProp
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 backdrop-blur-xs"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/35 dark:bg-black/60 md:backdrop-blur-xs"
       onClick={onCancel}
       role="dialog"
       aria-modal="true"
