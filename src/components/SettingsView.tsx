@@ -60,6 +60,7 @@ import { getLogoMaxHeightPx, THEME_OPTIONS } from '../utils/theme';
 import { ScaledA4InvoicePreview } from './A4InvoiceDocument';
 import { DeleteConfirmationRequest } from './ConfirmDeleteModal';
 import { DryRunPanel } from './DryRunPanel';
+import type { DailyBackupMetadata } from '../services/dailyBackup';
 
 interface SettingsViewProps {
   state: ErpState;
@@ -91,6 +92,8 @@ interface SettingsViewProps {
   onGoogleSignIn?: () => Promise<void>;
   onGoogleSignOut?: () => Promise<void>;
   onForceFirestoreSync?: () => Promise<void>;
+  dailyBackups?: DailyBackupMetadata[];
+  onLoadDailyBackup?: (dateKey: string) => Promise<ErpState | null>;
 }
 
 const SECTION_OPTIONS: Array<{ id: Exclude<NavSection, 'blackbox'>; label: string }> = [
@@ -210,6 +213,8 @@ export function SettingsView({
   onGoogleSignIn,
   onGoogleSignOut,
   onForceFirestoreSync,
+  dailyBackups = [],
+  onLoadDailyBackup,
 }: SettingsViewProps) {
   const isOwner = currentUserRole === 'Owner';
 
@@ -1596,7 +1601,7 @@ export function SettingsView({
                 <button
                   onClick={async () => {
                     await onTriggerBackup();
-                    setStatusMessage('Backup timestamp saved & queued for Firestore cloud sync.');
+                    setStatusMessage('Daily backup saved locally & backup timestamp queued for cloud sync.');
                   }}
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-primary"
                 >
@@ -1616,6 +1621,84 @@ export function SettingsView({
                   <input type="file" accept=".json" onChange={handleUploadRestore} className="hidden" />
                 </label>
               </div>
+
+              {dailyBackups.length > 0 && (
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700/60 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    Saved Daily Snapshots (keeps latest 14 days on this device)
+                  </p>
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                    {dailyBackups.map((b) => (
+                      <div
+                        key={b.dateKey}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/50 px-3 py-2 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            {b.dateKey}{' '}
+                            <span className="font-normal text-slate-500 dark:text-slate-400">
+                              ({b.source === 'auto' ? 'Auto' : 'Manual'} ·{' '}
+                              {new Date(b.createdAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                              )
+                            </span>
+                          </div>
+                          <div className="text-slate-500 dark:text-slate-400 font-mono">
+                            {b.recordCounts.orders} ord · {b.recordCounts.customers} cust ·{' '}
+                            {b.recordCounts.invoices} inv · {Math.max(1, Math.round(b.byteSize / 1024))} KB
+                          </div>
+                        </div>
+                        {onLoadDailyBackup && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const snapshot = await onLoadDailyBackup(b.dateKey);
+                                if (!snapshot) {
+                                  setStatusMessage(`Could not load backup for ${b.dateKey}.`);
+                                  return;
+                                }
+                                const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+                                  type: 'application/json',
+                                });
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = `rinse-daily-backup-${b.dateKey}.json`;
+                                a.click();
+                                URL.revokeObjectURL(url);
+                                setStatusMessage(`Downloaded daily backup ${b.dateKey}.`);
+                              }}
+                              className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-[11px] font-medium rounded-lg btn-secondary"
+                            >
+                              <Download className="w-3 h-3" />
+                              JSON
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const snapshot = await onLoadDailyBackup(b.dateKey);
+                                if (!snapshot) {
+                                  setStatusMessage(`Could not load backup for ${b.dateKey}.`);
+                                  return;
+                                }
+                                await onRestoreState(snapshot);
+                                setStatusMessage(`Restored daily backup from ${b.dateKey}.`);
+                              }}
+                              className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-[11px] font-medium rounded-lg btn-secondary"
+                            >
+                              <Undo2 className="w-3 h-3" />
+                              Restore
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

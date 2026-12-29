@@ -45,6 +45,8 @@ import {
   computeBusinessStateHash,
   computeSectionHashes,
   ensureWorkspaceAccess,
+  evaluateCloudWriteSafety,
+  extractSectionFieldCountsFromState,
   fetchRinseStateFromCache,
   fetchRinseStateFromServer,
   extractNewAuditEvents,
@@ -58,8 +60,19 @@ import {
   subscribeRinseState,
   unsubscribeActiveRinseStateListener,
   uploadPendingAuditEvents,
+  type EmptiedSectionWarning,
+  type IncompleteSectionInfo,
+  type RinseSectionName,
+  type SectionFieldCounts,
   type WorkspaceContext,
 } from './services/firestoreSync';
+import {
+  createDailyBackupNow,
+  getDailyBackupByDate,
+  listDailyBackups,
+  runDailyAutoBackupIfDue,
+  type DailyBackupMetadata,
+} from './services/dailyBackup';
 import {
   canClearStuckPendingState,
   computeBoundedRestoreBackoffMs,
@@ -670,6 +683,10 @@ export default function App() {
   const lastLocalEditAtMsRef = useRef<number>(0);
   const localEditBaseRevisionRef = useRef<number>(0);
   const serverConfirmedOnceRef = useRef<boolean>(false);
+  const allSectionsLoadedFromServerRef = useRef<boolean>(false);
+  const serverConfirmedEmptyDatabaseRef = useRef<boolean>(false);
+  const lastServerSectionCountsRef = useRef<SectionFieldCounts>({});
+  const adminConfirmedEmptyKeysRef = useRef<Set<string>>(new Set());
   const listenerGuardRef = useRef(createSingleListenerGuard());
   const attachSnapshotListenerOnceRef = useRef<(() => void) | null>(null);
   const restoreUploadFailedRef = useRef<boolean>(false);
@@ -707,6 +724,14 @@ export default function App() {
     'disconnected' | 'connecting' | 'synced' | 'unauthorized' | 'error'
   >('disconnected');
   const [firestoreStatusMessage, setFirestoreStatusMessage] = useState('');
+  const [allSectionsLoadedFromServer, setAllSectionsLoadedFromServer] = useState(false);
+  const [dailyBackups, setDailyBackups] = useState<DailyBackupMetadata[]>([]);
+  const [emptiedSectionConfirm, setEmptiedSectionConfirm] = useState<{
+    warnings: EmptiedSectionWarning[];
+    pendingState: ErpState;
+    reason: string;
+    forceAll: boolean;
+  } | null>(null);
   const [syncNextRetryAt, setSyncNextRetryAt] = useState<number | null>(null);
   const [isSyncWriting, setIsSyncWriting] = useState(false);
   const [hasLocalPendingChanges, setHasLocalPendingChanges] = useState(false);
@@ -835,6 +860,12 @@ export default function App() {
         pendingFollowupFlushRef.current = false;
         startupSyncStartedUidRef.current = null;
         serverConfirmedOnceRef.current = false;
+        allSectionsLoadedFromServerRef.current = false;
+        serverConfirmedEmptyDatabaseRef.current = false;
+        lastServerSectionCountsRef.current = {};
+        adminConfirmedEmptyKeysRef.current.clear();
+        setAllSectionsLoadedFromServer(false);
+        setEmptiedSectionConfirm(null);
         setServerConfirmed(false);
         setWorkspaceContext(null);
         setFirestoreStatus('disconnected');
@@ -844,6 +875,53 @@ export default function App() {
     });
     return () => unsubscribeAuth();
   }, []);
+
+  // Load saved daily backup metadata on mount (local IndexedDB only; zero Firestore reads/writes)
+  useEffect(() => {
+    let cancelled = false;
+    void listDailyBackups().then((list) => {
+      if (!cancelled) setDailyBackups(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Trigger daily automatic local backup once all sections load from the server (and when tab returns on a new day).
+  // Zero polling and zero Firestore writes — snapshots stay safely in IndexedDB scoped by database ID.
+  useEffect(() => {
+    if (!allSectionsLoadedFromServer) return;
+    let cancelled = false;
+    const maybeRunDailyBackup = async () => {
+      try {
+        const res = await runDailyAutoBackupIfDue({
+          state: latestStateRef.current,
+          allSectionsLoadedFromServer: allSectionsLoadedFromServerRef.current,
+        });
+        if (!cancelled && res.created) {
+          const updated = await listDailyBackups();
+          if (!cancelled) setDailyBackups(updated);
+        }
+      } catch (err) {
+        console.warn('[Rinse Backup] Daily automatic backup failed (non-fatal):', err);
+      }
+    };
+    void maybeRunDailyBackup();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void maybeRunDailyBackup();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      cancelled = true;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
+  }, [allSectionsLoadedFromServer]);
 
   // Flush any pending 3500ms debounced or unsynced edits immediately to IndexedDB outbox on
   // visibilitychange (hidden), pagehide, and beforeunload so no final input is ever lost.
@@ -1043,6 +1121,11 @@ export default function App() {
             businessJson: string;
             fromCache?: boolean;
             hasPendingWrites?: boolean;
+            isComplete?: boolean;
+            loadedSections?: RinseSectionName[];
+            missingSections?: RinseSectionName[];
+            incompleteSections?: IncompleteSectionInfo[];
+            sectionFieldCounts?: SectionFieldCounts;
           }
         ) => {
           if (cancelled) return;
@@ -1052,6 +1135,31 @@ export default function App() {
             const isFromCache = Boolean(remote.fromCache);
             const hasPendingWrites = Boolean(remote.hasPendingWrites);
             const isServerConfirmed = !isFromCache && !hasPendingWrites;
+            const isComplete = remote.isComplete !== false;
+
+            // HARD SAFETY GATE: Never accept a partial or truncated snapshot as the sync baseline
+            // and never allow writes until ALL 12 non-audit sections have loaded completely from server.
+            if (!isComplete) {
+              const missingList = remote.missingSections || [];
+              const incompleteList = (remote.incompleteSections || []).map(
+                (i) => `${i.section} (${i.loadedChunks}/${i.expectedChunks})`
+              );
+              const detailParts: string[] = [];
+              if (missingList.length > 0) detailParts.push(`missing: ${missingList.join(', ')}`);
+              if (incompleteList.length > 0) detailParts.push(`incomplete: ${incompleteList.join(', ')}`);
+              console.warn('[Rinse Sync] Blocked partial cloud snapshot:', detailParts.join('; '));
+              if (isServerConfirmed) {
+                allSectionsLoadedFromServerRef.current = false;
+                setAllSectionsLoadedFromServer(false);
+              }
+              serverConfirmedOnceRef.current = false;
+              setServerConfirmed(false);
+              setFirestoreStatus('error');
+              setFirestoreStatusMessage(
+                `Partial cloud data received (${detailParts.join('; ') || 'incomplete sections'}) — sync paused until all sections load.`
+              );
+              return;
+            }
 
             // Check EVERY source of pending local edits — never overwrite local state or clear outbox
             // while IndexedDB outbox, debounced writes, or in-flight writes exist.
@@ -1133,6 +1241,11 @@ export default function App() {
             if (decision.action === 'merge-with-local') {
               // Incoming server data MUST be merged with unsaved local edits — never replace them!
               lastSnapshotFromCacheRef.current = false;
+              allSectionsLoadedFromServerRef.current = true;
+              serverConfirmedEmptyDatabaseRef.current = false;
+              setAllSectionsLoadedFromServer(true);
+              lastServerSectionCountsRef.current =
+                remote.sectionFieldCounts || extractSectionFieldCountsFromState(remote.state);
               firestoreDocIdsRef.current = remote.docIds;
               lastSyncedJsonRef.current = remote.businessJson;
               lastSyncedDocsRef.current = remote.sectionHashes;
@@ -1242,8 +1355,14 @@ export default function App() {
             }
 
             // Snapshot is confirmed from server (fromCache === false, hasPendingWrites === false),
-            // strictly no pending local edits/outbox exist, and it is NOT older than local state.
+            // strictly complete (all 12 non-audit sections present), no pending local edits/outbox exist,
+            // and it is NOT older than local state.
             lastSnapshotFromCacheRef.current = false;
+            allSectionsLoadedFromServerRef.current = true;
+            serverConfirmedEmptyDatabaseRef.current = false;
+            setAllSectionsLoadedFromServer(true);
+            lastServerSectionCountsRef.current =
+              remote.sectionFieldCounts || extractSectionFieldCountsFromState(remote.state);
             firestoreDocIdsRef.current = remote.docIds;
             lastSyncedJsonRef.current = remote.businessJson;
             lastSyncedDocsRef.current = remote.sectionHashes;
@@ -1303,6 +1422,11 @@ export default function App() {
             }
 
             lastSnapshotFromCacheRef.current = false;
+            // Empty database: never upload an untouched default shell; only explicit restore/migration with real data
+            serverConfirmedEmptyDatabaseRef.current = true;
+            allSectionsLoadedFromServerRef.current = false;
+            setAllSectionsLoadedFromServer(false);
+            lastServerSectionCountsRef.current = {};
             const emptySeedSerialized = serializeStateSectionHashes(INITIAL_ERP_STATE);
             remoteSyncRevisionRef.current = 0;
             syncedRevisionRef.current = 0;
@@ -1313,7 +1437,7 @@ export default function App() {
             serverConfirmedOnceRef.current = true;
             setServerConfirmed(true);
             setFirestoreStatus('synced');
-            setFirestoreStatusMessage('Connected · Ready for business records');
+            setFirestoreStatusMessage('Connected · Ready for business records (empty shell protected)');
             setSyncErrorDismissed(false);
           } finally {
             isApplyingRemoteSnapshotRef.current = false;
@@ -1399,6 +1523,8 @@ export default function App() {
             sectionHashes: Record<string, string>;
             sectionTotalChunks?: Record<string, number>;
             businessJson: string;
+            isComplete?: boolean;
+            sectionFieldCounts?: SectionFieldCounts;
           } | null = null;
           let serverConfirmedEmpty = false;
 
@@ -1411,7 +1537,15 @@ export default function App() {
               });
               if (cancelled) return;
               if (serverRes.status === 'data') {
-                serverSnapshot = serverRes.snapshot;
+                if (serverRes.snapshot.isComplete !== false) {
+                  serverSnapshot = serverRes.snapshot;
+                } else {
+                  console.warn(
+                    '[Rinse Sync] Outbox restore blocked: server returned partial sections',
+                    serverRes.snapshot.missingSections,
+                    serverRes.snapshot.incompleteSections
+                  );
+                }
               } else {
                 serverConfirmedEmpty = true;
               }
@@ -1495,6 +1629,12 @@ export default function App() {
           try {
             if (serverSnapshot) {
               lastSnapshotFromCacheRef.current = false;
+              allSectionsLoadedFromServerRef.current = true;
+              serverConfirmedEmptyDatabaseRef.current = false;
+              setAllSectionsLoadedFromServer(true);
+              lastServerSectionCountsRef.current =
+                serverSnapshot.sectionFieldCounts ||
+                extractSectionFieldCountsFromState(serverSnapshot.state);
               firestoreDocIdsRef.current = serverSnapshot.docIds;
               lastSyncedJsonRef.current = serverSnapshot.businessJson;
               lastSyncedDocsRef.current = serverSnapshot.sectionHashes;
@@ -1507,6 +1647,10 @@ export default function App() {
               localEditBaseRevisionRef.current = serverSnapshot.syncRevision;
             } else if (serverConfirmedEmpty) {
               lastSnapshotFromCacheRef.current = false;
+              serverConfirmedEmptyDatabaseRef.current = true;
+              allSectionsLoadedFromServerRef.current = false;
+              setAllSectionsLoadedFromServer(false);
+              lastServerSectionCountsRef.current = {};
               const emptySerialized = serializeStateSectionHashes(INITIAL_ERP_STATE);
               lastSyncedJsonRef.current = emptySerialized.businessJson;
               lastSyncedDocsRef.current = emptySerialized.sectionHashes;
@@ -2310,6 +2454,63 @@ export default function App() {
         return;
       }
 
+      const safetyCheck = evaluateCloudWriteSafety({
+        allSectionsLoadedFromServer: allSectionsLoadedFromServerRef.current,
+        serverConfirmedEmptyDatabase: serverConfirmedEmptyDatabaseRef.current,
+        allowFirstMigrationOrRestoreOnEmptyDb: forceAll,
+        nextState: targetState,
+        previousCounts:
+          Object.keys(lastServerSectionCountsRef.current).length > 0
+            ? lastServerSectionCountsRef.current
+            : undefined,
+        isAdmin: activeWs.isAdmin,
+        adminConfirmedEmptySections:
+          activeWs.isAdmin && adminConfirmedEmptyKeysRef.current.size > 0,
+        confirmedEmptyKeys:
+          activeWs.isAdmin && adminConfirmedEmptyKeysRef.current.size > 0
+            ? adminConfirmedEmptyKeysRef.current
+            : undefined,
+      });
+
+      if (!safetyCheck.allowed) {
+        dirtyForFirestoreRef.current = true;
+        setLocalPending(true);
+        if (safetyCheck.reason === 'partial-load-blocked') {
+          pendingFollowupFlushRef.current = true;
+          setFirestoreStatus('connecting');
+          setFirestoreStatusMessage(safetyCheck.message);
+          if (manual) {
+            showToast(safetyCheck.message, 'warning');
+            if (startFirestoreSyncRef.current) {
+              void startFirestoreSyncRef.current({ forceServer: true });
+            }
+          }
+          return;
+        }
+        if (safetyCheck.reason === 'empty-state-blocked') {
+          setFirestoreStatus('error');
+          setFirestoreStatusMessage(safetyCheck.message);
+          if (manual) {
+            showToast(safetyCheck.message, 'warning');
+          }
+          return;
+        }
+        // would-empty-section
+        setFirestoreStatus('error');
+        setFirestoreStatusMessage(safetyCheck.message);
+        if (activeWs.isAdmin && safetyCheck.emptiedSections?.length) {
+          setEmptiedSectionConfirm({
+            warnings: safetyCheck.emptiedSections,
+            pendingState: targetState,
+            reason: writeReason,
+            forceAll,
+          });
+        } else {
+          showToast(safetyCheck.message, 'error');
+        }
+        return;
+      }
+
       if (saveTimerRef.current !== null && typeof window !== 'undefined') {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
@@ -2339,6 +2540,11 @@ export default function App() {
           lastUpdatedBy: activeUserNameRef.current,
         };
 
+        const confirmedKeysSnapshot =
+          activeWs.isAdmin && adminConfirmedEmptyKeysRef.current.size > 0
+            ? Array.from(adminConfirmedEmptyKeysRef.current)
+            : undefined;
+
         const result = await withWriteTimeout(
           saveStateToFirestoreBatch({
             state: stampedState,
@@ -2362,6 +2568,14 @@ export default function App() {
             blackBoxModified: false,
             pendingAuditEvents: pendingAuditsSnapshot,
             reason: writeReason,
+            allSectionsLoadedFromServer: allSectionsLoadedFromServerRef.current,
+            serverConfirmedEmptyDatabase: serverConfirmedEmptyDatabaseRef.current,
+            previousSectionCounts:
+              Object.keys(lastServerSectionCountsRef.current).length > 0
+                ? lastServerSectionCountsRef.current
+                : undefined,
+            adminConfirmedEmptySections: Boolean(confirmedKeysSnapshot),
+            confirmedEmptyKeys: confirmedKeysSnapshot,
           }),
           12_000
         );
@@ -2522,6 +2736,13 @@ export default function App() {
                 blackBoxModified: false,
                 pendingAuditEvents: pendingAuditEventsRef.current,
                 reason: 'stale-revision-merge',
+                allSectionsLoadedFromServer: latestRemote.isComplete !== false,
+                serverConfirmedEmptyDatabase: false,
+                previousSectionCounts:
+                  latestRemote.sectionFieldCounts ||
+                  extractSectionFieldCountsFromState(latestRemote.state),
+                adminConfirmedEmptySections: Boolean(confirmedKeysSnapshot),
+                confirmedEmptyKeys: confirmedKeysSnapshot,
               }),
               12_000
             );
@@ -2612,6 +2833,47 @@ export default function App() {
           effectiveTargetState = confirmedFromMerge.mergedState;
         }
 
+        if (
+          effectiveResult.abortedReason === 'partial-load-blocked' ||
+          effectiveResult.abortedReason === 'empty-state-blocked' ||
+          effectiveResult.abortedReason === 'would-empty-section'
+        ) {
+          skipImmediateFollowup = true;
+          dirtyForFirestoreRef.current = true;
+          setLocalPending(true);
+          serverConfirmedOnceRef.current = false;
+          setServerConfirmed(false);
+          if (effectiveResult.abortedReason === 'would-empty-section') {
+            const warnings = effectiveResult.emptiedSections || [];
+            const names = warnings.map((w) => `${w.label} (${w.previousCount} -> 0)`).join(', ');
+            const msg = activeWs.isAdmin
+              ? `Blocked overwriting non-empty cloud section(s): ${names}. Admin confirmation required.`
+              : `Blocked overwriting non-empty cloud section(s): ${names}. Ask a verified Admin to confirm.`;
+            setFirestoreStatus('error');
+            setFirestoreStatusMessage(msg);
+            if (activeWs.isAdmin && warnings.length > 0) {
+              setEmptiedSectionConfirm({
+                warnings,
+                pendingState: effectiveTargetState,
+                reason: writeReason,
+                forceAll,
+              });
+            } else {
+              showToast(msg, 'error');
+            }
+          } else {
+            const msg =
+              effectiveResult.abortedReason === 'empty-state-blocked'
+                ? 'Refused to upload empty default data to cloud storage.'
+                : 'Cloud sync paused until all sections finish loading from the server.';
+            setFirestoreStatus(
+              effectiveResult.abortedReason === 'empty-state-blocked' ? 'error' : 'connecting'
+            );
+            setFirestoreStatusMessage(msg);
+          }
+          return;
+        }
+
         if (effectiveResult.abortedReason === 'not-synced-yet' && !forceAll) {
           skipImmediateFollowup = true;
           dirtyForFirestoreRef.current = true;
@@ -2651,6 +2913,11 @@ export default function App() {
           lastSyncedTotalChunksRef.current = effectiveResult.sectionTotalChunks;
         }
         lastSyncedJsonRef.current = effectiveResult.businessJson;
+        lastServerSectionCountsRef.current = extractSectionFieldCountsFromState(effectiveTargetState);
+        allSectionsLoadedFromServerRef.current = true;
+        serverConfirmedEmptyDatabaseRef.current = false;
+        setAllSectionsLoadedFromServer(true);
+        adminConfirmedEmptyKeysRef.current.clear();
         lastSnapshotFromCacheRef.current = false;
         syncedRevisionRef.current = effectiveConfirmedRev;
         remoteSyncRevisionRef.current = Math.max(remoteSyncRevisionRef.current, effectiveConfirmedRev);
@@ -9804,6 +10071,26 @@ export default function App() {
         }
         if (res.status === 'data') {
           const remote = res.snapshot;
+          if (remote.isComplete === false) {
+            const missingList = remote.missingSections || [];
+            const incompleteList = (remote.incompleteSections || []).map(
+              (i) => `${i.section} (${i.loadedChunks}/${i.expectedChunks})`
+            );
+            const details = [
+              ...(missingList.length > 0 ? [`missing: ${missingList.join(', ')}`] : []),
+              ...(incompleteList.length > 0 ? [`incomplete: ${incompleteList.join(', ')}`] : []),
+            ].join('; ');
+            allSectionsLoadedFromServerRef.current = false;
+            setAllSectionsLoadedFromServer(false);
+            serverConfirmedOnceRef.current = false;
+            setServerConfirmed(false);
+            setFirestoreStatus('error');
+            setFirestoreStatusMessage(
+              `Partial cloud data received (${details || 'incomplete sections'}) — sync paused until all sections load.`
+            );
+            showToast('Partial cloud data received — sync stayed paused to protect your records.', 'warning');
+            return;
+          }
           const remoteUpdatedAtMs =
             typeof remote.remoteUpdatedAtMs === 'number' ? remote.remoteUpdatedAtMs : 0;
           const isStale =
@@ -9818,6 +10105,11 @@ export default function App() {
           isApplyingRemoteSnapshotRef.current = true;
           try {
             lastSnapshotFromCacheRef.current = false;
+            allSectionsLoadedFromServerRef.current = true;
+            serverConfirmedEmptyDatabaseRef.current = false;
+            setAllSectionsLoadedFromServer(true);
+            lastServerSectionCountsRef.current =
+              remote.sectionFieldCounts || extractSectionFieldCountsFromState(remote.state);
             firestoreDocIdsRef.current = remote.docIds;
             lastSyncedJsonRef.current = remote.businessJson;
             lastSyncedDocsRef.current = remote.sectionHashes;
@@ -9841,10 +10133,14 @@ export default function App() {
           }
         } else {
           lastSnapshotFromCacheRef.current = false;
+          serverConfirmedEmptyDatabaseRef.current = true;
+          allSectionsLoadedFromServerRef.current = false;
+          setAllSectionsLoadedFromServer(false);
+          lastServerSectionCountsRef.current = {};
           serverConfirmedOnceRef.current = true;
           setServerConfirmed(true);
           setFirestoreStatus('synced');
-          setFirestoreStatusMessage('Connected · Ready for business records');
+          setFirestoreStatusMessage('Connected · Ready for business records (empty shell protected)');
           setSyncErrorDismissed(false);
           showToast('Connected to Firestore (no remote records yet).');
         }
@@ -10826,11 +11122,22 @@ export default function App() {
                 if (!requireAction(activePerms.actions.canManageBackups, 'trigger system backups')) {
                   return;
                 }
+                await createDailyBackupNow({
+                  state: latestStateRef.current,
+                  source: 'manual',
+                });
+                const updatedList = await listDailyBackups();
+                setDailyBackups(updatedList);
                 const nowIso = new Date().toISOString();
                 commitState((prev) => ({
                   ...prev,
                   settings: { ...prev.settings, lastBackupAt: nowIso },
                 }));
+              }}
+              dailyBackups={dailyBackups}
+              onLoadDailyBackup={async (dateKey: string) => {
+                const entry = await getDailyBackupByDate(dateKey);
+                return entry ? entry.state : null;
               }}
               onExportFullBackup={async () => {
                 if (!requireAction(activePerms.actions.canManageBackups, 'export system backups')) {
@@ -11079,6 +11386,77 @@ export default function App() {
         request={deleteRequest}
         onCancel={() => setDeleteRequest(null)}
       />
+
+      {/* Admin-only confirmation when a save would replace non-empty cloud section(s) with empty data */}
+      {emptiedSectionConfirm && workspaceContext?.isAdmin && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="emptied-section-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-amber-300/70 dark:border-amber-500/40 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
+            <div className="space-y-1">
+              <h2
+                id="emptied-section-title"
+                className="text-base font-bold text-slate-900 dark:text-slate-100"
+              >
+                Confirm Replacing Non-Empty Cloud Data
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                This sync was blocked because one or more non-empty cloud sections would be
+                replaced with empty lists:
+              </p>
+            </div>
+            <ul className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-700/40 p-3 space-y-1 text-xs text-amber-900 dark:text-amber-200">
+              {emptiedSectionConfirm.warnings.map((w) => (
+                <li key={w.key} className="flex items-center justify-between gap-2 font-medium">
+                  <span>{w.label}</span>
+                  <span className="font-mono">
+                    {w.previousCount} &rarr; 0
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Only confirm if you intentionally deleted every record in these section(s). Otherwise,
+              cancel and refresh from the server to protect your cloud data.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmptiedSectionConfirm(null);
+                  if (startFirestoreSyncRef.current) {
+                    void startFirestoreSyncRef.current({ forceServer: true });
+                  }
+                }}
+                className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl btn-secondary"
+              >
+                Cancel &amp; Keep Cloud Data
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const pending = emptiedSectionConfirm;
+                  for (const w of pending.warnings) {
+                    adminConfirmedEmptyKeysRef.current.add(w.key);
+                  }
+                  setEmptiedSectionConfirm(null);
+                  void flushPendingSyncQueue(pending.pendingState, {
+                    manual: true,
+                    forceAll: pending.forceAll,
+                    reason: `${pending.reason}:admin-confirmed-empty`,
+                  });
+                }}
+                className="min-h-[40px] px-3.5 py-2 text-xs font-semibold rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
+              >
+                Confirm Empty Overwrite
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Order Creation Floating Liquid Glass Sheet */}
       {canCreateOrders && (

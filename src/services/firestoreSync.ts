@@ -111,6 +111,31 @@ export interface WorkspaceInviteRecord {
   roleNote: string;
 }
 
+export interface IncompleteSectionInfo {
+  section: RinseSectionName;
+  expectedChunks: number;
+  loadedChunks: number;
+  missingChunkZero: boolean;
+}
+
+export interface SectionCompletenessReport {
+  isComplete: boolean;
+  loadedSections: RinseSectionName[];
+  missingSections: RinseSectionName[];
+  incompleteSections: IncompleteSectionInfo[];
+}
+
+export interface EmptiedSectionWarning {
+  section: RinseSectionName;
+  field: string;
+  key: string; // `${section}:${field}`
+  label: string;
+  previousCount: number;
+  nextCount: number;
+}
+
+export type SectionFieldCounts = Partial<Record<string, number>>;
+
 export interface RemoteStateSnapshot {
   state: ErpState;
   syncRevision: number;
@@ -122,6 +147,11 @@ export interface RemoteStateSnapshot {
   businessJson: string;
   fromCache?: boolean;
   hasPendingWrites?: boolean;
+  isComplete?: boolean;
+  loadedSections?: RinseSectionName[];
+  missingSections?: RinseSectionName[];
+  incompleteSections?: IncompleteSectionInfo[];
+  sectionFieldCounts?: SectionFieldCounts;
 }
 
 function normalizeId(raw: string): string {
@@ -874,6 +904,9 @@ export async function assembleErpStateFromDocs(
   }
   if (maxRevision === 0) maxRevision = 1;
 
+  const completeness = evaluateSectionCompleteness(rawDocs);
+  const sectionFieldCounts = extractSectionFieldCountsFromDocs(rawDocs);
+
   // Keep only active chunks bounded by chunk 0's totalChunks so any leftover tail chunks
   // never duplicate stale rows and never pollute active docIds or sectionTotalChunks.
   const activeChunksBySection = new Map<
@@ -1072,6 +1105,11 @@ export async function assembleErpStateFromDocs(
     sectionHashes,
     sectionTotalChunks,
     businessJson,
+    isComplete: completeness.isComplete,
+    loadedSections: completeness.loadedSections,
+    missingSections: completeness.missingSections,
+    incompleteSections: completeness.incompleteSections,
+    sectionFieldCounts,
   };
 }
 
@@ -1579,6 +1617,301 @@ export function recordWriteTimeoutFailure(): number {
 
 export function resetWriteTimeoutFailures(): void {
   consecutiveWriteTimeouts = 0;
+}
+
+export interface TrackedListFieldSpec {
+  section: RinseSectionName;
+  docId: string;
+  stateKey: keyof ErpState;
+  payloadKey: string;
+  label: string;
+  chunked: boolean;
+}
+
+export const TRACKED_LIST_FIELDS: TrackedListFieldSpec[] = [
+  { section: 'orders', docId: 'orders', stateKey: 'orders', payloadKey: 'items', label: 'Orders', chunked: true },
+  { section: 'invoices', docId: 'invoices', stateKey: 'invoices', payloadKey: 'items', label: 'Invoices', chunked: true },
+  { section: 'customers', docId: 'customers', stateKey: 'customers', payloadKey: 'items', label: 'Customers', chunked: true },
+  { section: 'corporate', docId: 'corporate', stateKey: 'corporateCustomers', payloadKey: 'corporateCustomers', label: 'Corporate Customers', chunked: false },
+  { section: 'corporate', docId: 'corporate', stateKey: 'corporateMovements', payloadKey: 'corporateMovements', label: 'Corporate Movements', chunked: true },
+  { section: 'corporate', docId: 'corporate', stateKey: 'corporateRewashRecords', payloadKey: 'corporateRewashRecords', label: 'Corporate Rewash Records', chunked: false },
+  { section: 'accounting', docId: 'accounting', stateKey: 'accounts', payloadKey: 'accounts', label: 'Chart of Accounts', chunked: false },
+  { section: 'accounting', docId: 'accounting', stateKey: 'journalEntries', payloadKey: 'journalEntries', label: 'Journal Entries', chunked: true },
+  { section: 'catalogue', docId: 'catalogue', stateKey: 'categories', payloadKey: 'categories', label: 'Categories', chunked: false },
+  { section: 'catalogue', docId: 'catalogue', stateKey: 'products', payloadKey: 'products', label: 'Products', chunked: false },
+  { section: 'catalogue', docId: 'catalogue', stateKey: 'services', payloadKey: 'services', label: 'Services', chunked: false },
+  { section: 'catalogue', docId: 'catalogue', stateKey: 'prices', payloadKey: 'prices', label: 'Prices', chunked: false },
+  { section: 'catalogue', docId: 'catalogue', stateKey: 'customerCustomPrices', payloadKey: 'customerCustomPrices', label: 'Custom Prices', chunked: false },
+  { section: 'catalogue', docId: 'catalogue', stateKey: 'deliveryOptions', payloadKey: 'deliveryOptions', label: 'Delivery Options', chunked: false },
+  { section: 'inventory', docId: 'inventory', stateKey: 'suppliers', payloadKey: 'suppliers', label: 'Suppliers', chunked: false },
+  { section: 'inventory', docId: 'inventory', stateKey: 'chemicals', payloadKey: 'chemicals', label: 'Chemicals', chunked: false },
+  { section: 'inventory', docId: 'inventory', stateKey: 'stockMovements', payloadKey: 'stockMovements', label: 'Stock Movements', chunked: true },
+  { section: 'employees', docId: 'employees', stateKey: 'employees', payloadKey: 'employees', label: 'Employees', chunked: false },
+  { section: 'employees', docId: 'employees', stateKey: 'payrollRecords', payloadKey: 'payrollRecords', label: 'Payroll Records', chunked: true },
+  { section: 'employees', docId: 'employees', stateKey: 'staffFines', payloadKey: 'staffFines', label: 'Staff Fines', chunked: false },
+  { section: 'employees', docId: 'employees', stateKey: 'expenses', payloadKey: 'expenses', label: 'Expenses', chunked: false },
+  { section: 'tasks', docId: 'tasks', stateKey: 'tasks', payloadKey: 'tasks', label: 'Tasks', chunked: false },
+  { section: 'security', docId: 'security', stateKey: 'users', payloadKey: 'users', label: 'Staff Accounts', chunked: false },
+];
+
+export function extractSectionFieldCountsFromState(state: Partial<ErpState>): SectionFieldCounts {
+  const counts: SectionFieldCounts = {};
+  for (const spec of TRACKED_LIST_FIELDS) {
+    const val = state[spec.stateKey];
+    counts[`${spec.section}:${spec.stateKey}`] = Array.isArray(val) ? val.length : 0;
+  }
+  return counts;
+}
+
+export function extractSectionFieldCountsFromDocs(
+  rawDocs: Array<{ id: string; data: Record<string, unknown> }>
+): SectionFieldCounts {
+  const counts: SectionFieldCounts = {};
+  const bySection = new Map<
+    RinseSectionName,
+    Array<{ chunkIndex: number; totalChunks: number; syncRevision: number; payload: Record<string, unknown> }>
+  >();
+
+  for (const d of rawDocs) {
+    const section = d.data.section as RinseSectionName | undefined;
+    if (!section || section === 'blackbox' || !NON_AUDIT_SECTIONS.includes(section)) continue;
+    const chunkIndex = typeof d.data.chunkIndex === 'number' ? Math.trunc(d.data.chunkIndex) : 0;
+    const totalChunks =
+      typeof d.data.totalChunks === 'number' && d.data.totalChunks >= 1
+        ? Math.trunc(d.data.totalChunks)
+        : 1;
+    const syncRevision = typeof d.data.syncRevision === 'number' ? d.data.syncRevision : 1;
+    const payload =
+      d.data.payload && typeof d.data.payload === 'object' && !Array.isArray(d.data.payload)
+        ? (d.data.payload as Record<string, unknown>)
+        : {};
+    const list = bySection.get(section) || [];
+    const existingIdx = list.findIndex((item) => item.chunkIndex === chunkIndex);
+    if (existingIdx >= 0) {
+      if (syncRevision >= list[existingIdx].syncRevision) {
+        list[existingIdx] = { chunkIndex, totalChunks, syncRevision, payload };
+      }
+    } else {
+      list.push({ chunkIndex, totalChunks, syncRevision, payload });
+    }
+    bySection.set(section, list);
+  }
+
+  for (const spec of TRACKED_LIST_FIELDS) {
+    const chunks = bySection.get(spec.section);
+    if (!chunks || chunks.length === 0) continue;
+    chunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+    const chunk0 = chunks.find((c) => c.chunkIndex === 0);
+    if (!chunk0) continue;
+    const active = chunks.filter((c) => c.chunkIndex < chunk0.totalChunks);
+    if (spec.chunked) {
+      let total = 0;
+      for (const c of active) {
+        const arr = c.payload[spec.payloadKey];
+        if (Array.isArray(arr)) total += arr.length;
+      }
+      counts[`${spec.section}:${spec.stateKey}`] = total;
+    } else {
+      const arr = chunk0.payload[spec.payloadKey];
+      if (Array.isArray(arr)) {
+        counts[`${spec.section}:${spec.stateKey}`] = arr.length;
+      }
+    }
+  }
+  return counts;
+}
+
+/**
+ * Verifies that every non-audit section (`NON_AUDIT_SECTIONS`) has chunk 0 AND
+ * every chunk index in `0 .. chunk0.totalChunks - 1` loaded from Firestore.
+ */
+export function evaluateSectionCompleteness(
+  rawDocs: Array<{ id: string; data: Record<string, unknown> }>
+): SectionCompletenessReport {
+  const bySection = new Map<
+    RinseSectionName,
+    Map<number, { totalChunks: number; syncRevision: number }>
+  >();
+
+  for (const d of rawDocs) {
+    const data = d.data;
+    const section = data.section as RinseSectionName | undefined;
+    if (!section || section === 'blackbox' || !NON_AUDIT_SECTIONS.includes(section)) continue;
+    const chunkIndex = typeof data.chunkIndex === 'number' ? Math.trunc(data.chunkIndex) : 0;
+    const totalChunks =
+      typeof data.totalChunks === 'number' && data.totalChunks >= 1
+        ? Math.trunc(data.totalChunks)
+        : 1;
+    const syncRevision = typeof data.syncRevision === 'number' ? data.syncRevision : 1;
+    const map = bySection.get(section) || new Map();
+    const prev = map.get(chunkIndex);
+    if (!prev || syncRevision >= prev.syncRevision) {
+      map.set(chunkIndex, { totalChunks, syncRevision });
+    }
+    bySection.set(section, map);
+  }
+
+  const loadedSections: RinseSectionName[] = [];
+  const missingSections: RinseSectionName[] = [];
+  const incompleteSections: IncompleteSectionInfo[] = [];
+
+  for (const section of NON_AUDIT_SECTIONS) {
+    const map = bySection.get(section);
+    if (!map || map.size === 0) {
+      missingSections.push(section);
+      continue;
+    }
+    const chunk0 = map.get(0);
+    if (!chunk0) {
+      const maxExpected = Math.max(...Array.from(map.values()).map((v) => v.totalChunks), map.size);
+      incompleteSections.push({
+        section,
+        expectedChunks: maxExpected,
+        loadedChunks: map.size,
+        missingChunkZero: true,
+      });
+      continue;
+    }
+    let presentCount = 0;
+    for (let i = 0; i < chunk0.totalChunks; i += 1) {
+      if (map.has(i)) presentCount += 1;
+    }
+    if (presentCount < chunk0.totalChunks) {
+      incompleteSections.push({
+        section,
+        expectedChunks: chunk0.totalChunks,
+        loadedChunks: presentCount,
+        missingChunkZero: false,
+      });
+      continue;
+    }
+    loadedSections.push(section);
+  }
+
+  return {
+    isComplete: missingSections.length === 0 && incompleteSections.length === 0,
+    loadedSections,
+    missingSections,
+    incompleteSections,
+  };
+}
+
+/**
+ * Detects any tracked list field that previously had > 0 records and would now
+ * be overwritten with 0 records.
+ */
+export function detectEmptiedSections(params: {
+  nextState: Partial<ErpState>;
+  previousCounts?: SectionFieldCounts;
+  confirmedKeys?: ReadonlySet<string> | string[];
+}): EmptiedSectionWarning[] {
+  const { nextState, previousCounts, confirmedKeys } = params;
+  if (!previousCounts) return [];
+  const confirmedSet =
+    confirmedKeys instanceof Set
+      ? confirmedKeys
+      : Array.isArray(confirmedKeys)
+        ? new Set(confirmedKeys)
+        : null;
+
+  const warnings: EmptiedSectionWarning[] = [];
+  for (const spec of TRACKED_LIST_FIELDS) {
+    const key = `${spec.section}:${spec.stateKey}`;
+    const prevCount = previousCounts[key];
+    if (typeof prevCount !== 'number' || prevCount <= 0) continue;
+    const nextVal = nextState[spec.stateKey];
+    const nextCount = Array.isArray(nextVal) ? nextVal.length : 0;
+    if (nextCount === 0) {
+      if (confirmedSet && confirmedSet.has(key)) continue;
+      warnings.push({
+        section: spec.section,
+        field: String(spec.stateKey),
+        key,
+        label: spec.label,
+        previousCount: prevCount,
+        nextCount: 0,
+      });
+    }
+  }
+  return warnings;
+}
+
+export type CloudWriteSafetyResult =
+  | { allowed: true }
+  | {
+      allowed: false;
+      reason: 'partial-load-blocked' | 'empty-state-blocked' | 'would-empty-section';
+      message: string;
+      emptiedSections?: EmptiedSectionWarning[];
+    };
+
+/**
+ * Pure safety gate executed before any cloud write to `rinse_state`.
+ * Blocks writes from empty/default shells, blocks writes before all sections
+ * have loaded from the server, and refuses to replace non-empty sections
+ * with empty ones unless a verified admin explicitly confirms.
+ */
+export function evaluateCloudWriteSafety(params: {
+  allSectionsLoadedFromServer: boolean;
+  serverConfirmedEmptyDatabase?: boolean;
+  allowFirstMigrationOrRestoreOnEmptyDb?: boolean;
+  nextState: Partial<ErpState>;
+  previousCounts?: SectionFieldCounts;
+  isAdmin?: boolean;
+  adminConfirmedEmptySections?: boolean;
+  confirmedEmptyKeys?: ReadonlySet<string> | string[];
+}): CloudWriteSafetyResult {
+  const {
+    allSectionsLoadedFromServer,
+    serverConfirmedEmptyDatabase = false,
+    allowFirstMigrationOrRestoreOnEmptyDb = false,
+    nextState,
+    previousCounts,
+    isAdmin = false,
+    adminConfirmedEmptySections = false,
+    confirmedEmptyKeys,
+  } = params;
+
+  const canWriteOnConfirmedEmptyDb =
+    serverConfirmedEmptyDatabase && allowFirstMigrationOrRestoreOnEmptyDb;
+
+  if (!allSectionsLoadedFromServer && !canWriteOnConfirmedEmptyDb) {
+    return {
+      allowed: false,
+      reason: 'partial-load-blocked',
+      message:
+        'Cloud sync is paused until all sections have finished loading from the server. Your edits are saved safely on this device.',
+    };
+  }
+
+  if (serverConfirmedEmptyDatabase && !hasRealBusinessRecords(nextState)) {
+    return {
+      allowed: false,
+      reason: 'empty-state-blocked',
+      message:
+        'Refused to upload an empty default workspace to cloud storage.',
+    };
+  }
+
+  const emptied = detectEmptiedSections({
+    nextState,
+    previousCounts,
+    confirmedKeys: isAdmin && adminConfirmedEmptySections ? confirmedEmptyKeys : undefined,
+  });
+
+  if (emptied.length > 0 && !(isAdmin && adminConfirmedEmptySections && !confirmedEmptyKeys)) {
+    const names = emptied.map((w) => `${w.label} (${w.previousCount} -> 0)`).join(', ');
+    return {
+      allowed: false,
+      reason: 'would-empty-section',
+      message: isAdmin
+        ? `Blocked overwriting non-empty cloud section(s) with empty data: ${names}. Admin confirmation required.`
+        : `Blocked overwriting non-empty cloud section(s) with empty data: ${names}. Ask a verified Admin to confirm.`,
+      emptiedSections: emptied,
+    };
+  }
+
+  return { allowed: true };
 }
 
 export function evaluateRevisionGuard(params: {
@@ -2125,6 +2458,11 @@ export async function saveStateToFirestoreBatch(params: {
   blackBoxModified?: boolean;
   pendingAuditEvents?: BlackBoxEvent[];
   reason?: string;
+  allSectionsLoadedFromServer?: boolean;
+  serverConfirmedEmptyDatabase?: boolean;
+  previousSectionCounts?: SectionFieldCounts;
+  adminConfirmedEmptySections?: boolean;
+  confirmedEmptyKeys?: ReadonlySet<string> | string[];
 }): Promise<{
   docIds: string[];
   sectionHashes: Record<string, string>;
@@ -2134,8 +2472,16 @@ export async function saveStateToFirestoreBatch(params: {
   auditWrittenCount: number;
   confirmedAuditEventIds: string[];
   isServerConfirmedWrite: boolean;
-  abortedReason?: 'unchanged-hash' | 'not-synced-yet' | 'stale-revision' | 'quota-exhausted';
+  abortedReason?:
+    | 'unchanged-hash'
+    | 'not-synced-yet'
+    | 'stale-revision'
+    | 'quota-exhausted'
+    | 'partial-load-blocked'
+    | 'empty-state-blocked'
+    | 'would-empty-section';
   remoteRevision?: number;
+  emptiedSections?: EmptiedSectionWarning[];
 }> {
   const {
     state,
@@ -2152,6 +2498,11 @@ export async function saveStateToFirestoreBatch(params: {
     forceAll = false,
     pendingAuditEvents = [],
     reason = 'user-edit',
+    allSectionsLoadedFromServer,
+    serverConfirmedEmptyDatabase = false,
+    previousSectionCounts,
+    adminConfirmedEmptySections = false,
+    confirmedEmptyKeys,
   } = params;
   const {
     docs: serializedDocs,
@@ -2159,6 +2510,36 @@ export async function saveStateToFirestoreBatch(params: {
     sectionTotalChunks,
     businessJson,
   } = serializeStateSectionHashes(state);
+
+  const allowEmptyOverwrite = Boolean(workspace.isAdmin && adminConfirmedEmptySections);
+
+  // Kill-switch #0a: block writes from partial loads, empty default shells, or emptied sections
+  if (typeof allSectionsLoadedFromServer === 'boolean' || previousSectionCounts) {
+    const safety = evaluateCloudWriteSafety({
+      allSectionsLoadedFromServer: allSectionsLoadedFromServer ?? true,
+      serverConfirmedEmptyDatabase,
+      allowFirstMigrationOrRestoreOnEmptyDb: forceAll,
+      nextState: state,
+      previousCounts: previousSectionCounts,
+      isAdmin: workspace.isAdmin,
+      adminConfirmedEmptySections: allowEmptyOverwrite,
+      confirmedEmptyKeys,
+    });
+    if (!safety.allowed) {
+      return {
+        docIds: knownDocIds.filter((id) => !isLegacyBlackBoxDocId(id)),
+        sectionHashes: lastSyncedDocs || sectionHashes,
+        sectionTotalChunks: lastSyncedTotalChunks || sectionTotalChunks,
+        businessJson,
+        writtenCount: 0,
+        auditWrittenCount: 0,
+        confirmedAuditEventIds: [],
+        isServerConfirmedWrite: false,
+        abortedReason: safety.reason,
+        emptiedSections: safety.emptiedSections,
+      };
+    }
+  }
 
   // Kill-switch #0: if session quota circuit breaker is tripped (real resource-exhausted only), stop immediately
   if (isSessionQuotaExhausted()) {
@@ -2372,6 +2753,14 @@ export async function saveStateToFirestoreBatch(params: {
       transactionOps = metaOp ? [metaOp, ...tailNonMeta] : tailNonMeta;
     }
 
+    const candidateEmptySpecs = TRACKED_LIST_FIELDS.filter((spec) => {
+      const nextVal = state[spec.stateKey];
+      return !Array.isArray(nextVal) || nextVal.length === 0;
+    });
+    const candidateEmptyDocIds = Array.from(
+      new Set(candidateEmptySpecs.map((spec) => spec.docId))
+    ).filter((docId) => ops.some((op) => op.kind === 'set' && op.docId === docId));
+
     const txResult = await runTransaction(db, async (transaction) => {
       // Strictly server-authoritative reads inside the Firestore transaction — all reads BEFORE writes!
       const metaSnap = await transaction.get(metaRef);
@@ -2386,10 +2775,61 @@ export async function saveStateToFirestoreBatch(params: {
       if (!guard.allowed) {
         return {
           aborted: true as const,
+          reason: 'stale-revision' as const,
           remoteRevision: guard.remoteRevision,
+          emptiedSections: [] as EmptiedSectionWarning[],
           inlineWrittenAudit: 0,
           inlineConfirmedIds: [] as string[],
         };
+      }
+
+      // Server-side guard: never upload an empty/default shell into an empty database
+      if (!metaSnap.exists() && !hasRealBusinessRecords(state)) {
+        return {
+          aborted: true as const,
+          reason: 'empty-state-blocked' as const,
+          remoteRevision: 0,
+          emptiedSections: [] as EmptiedSectionWarning[],
+          inlineWrittenAudit: 0,
+          inlineConfirmedIds: [] as string[],
+        };
+      }
+
+      // Server-side guard: ONLY when an outgoing doc sets a tracked list to empty (0),
+      // read that live server chunk 0 inside the transaction to confirm we are not
+      // accidentally wiping non-empty cloud data. Zero extra reads on normal saves.
+      if (candidateEmptyDocIds.length > 0 && metaSnap.exists()) {
+        const liveSnaps = await Promise.all(
+          candidateEmptyDocIds.map((id) => transaction.get(doc(db, RINSE_STATE_COLLECTION, id)))
+        );
+        const liveRawDocs: Array<{ id: string; data: Record<string, unknown> }> = [];
+        for (let i = 0; i < candidateEmptyDocIds.length; i += 1) {
+          const snap = liveSnaps[i];
+          if (snap.exists()) {
+            liveRawDocs.push({
+              id: candidateEmptyDocIds[i],
+              data: snap.data() as Record<string, unknown>,
+            });
+          }
+        }
+        if (liveRawDocs.length > 0) {
+          const liveCounts = extractSectionFieldCountsFromDocs(liveRawDocs);
+          const emptiedLive = detectEmptiedSections({
+            nextState: state,
+            previousCounts: liveCounts,
+            confirmedKeys: allowEmptyOverwrite ? confirmedEmptyKeys : undefined,
+          });
+          if (emptiedLive.length > 0 && !(allowEmptyOverwrite && !confirmedEmptyKeys)) {
+            return {
+              aborted: true as const,
+              reason: 'would-empty-section' as const,
+              remoteRevision: liveRemoteRev,
+              emptiedSections: emptiedLive,
+              inlineWrittenAudit: 0,
+              inlineConfirmedIds: [] as string[],
+            };
+          }
+        }
       }
 
       // Check existing inline audit docs so retries never hit append-only `update` deny rule
@@ -2424,7 +2864,9 @@ export async function saveStateToFirestoreBatch(params: {
 
       return {
         aborted: false as const,
+        reason: null,
         remoteRevision: safeRevision,
+        emptiedSections: [] as EmptiedSectionWarning[],
         inlineWrittenAudit,
         inlineConfirmedIds,
       };
@@ -2440,8 +2882,9 @@ export async function saveStateToFirestoreBatch(params: {
         auditWrittenCount: 0,
         confirmedAuditEventIds: [],
         isServerConfirmedWrite: false,
-        abortedReason: 'stale-revision',
+        abortedReason: txResult.reason,
         remoteRevision: txResult.remoteRevision,
+        emptiedSections: txResult.emptiedSections,
       };
     }
 
